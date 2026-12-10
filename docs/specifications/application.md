@@ -128,6 +128,8 @@ One sandbox configuration is shared by all languages. No capability is granted u
 | Output size | 10 kB, shared cap across stdout + stderr | C |
 | Limit exceeded | Terminate execution → runtime / resource-limit error | C |
 | WASI runtime | Wasmtime, embedded via Go bindings | C (2026-12-09) |
+| Process isolation | Module compilation, instantiation and guest execution run in one child process per request, so they can be killed together | C (2026-12-10) |
+| Child process memory | 256 MB, `RLIMIT_DATA` set by the child before it compiles the module; separate from the 10 MB guest limit | C (initial, 2026-12-10) |
 | Output cap enforcement | The 10 kB cap must be enforced while output is written, not after the guest exits | C; mechanism **V** (A8) |
 | Imports and runtime configuration | `poll_oneoff`, `path_*`, `fd_prestat_*`, `fd_readdir`, `sock_*` denied at the import check; no inherited stdin / environment / arguments; profiling never changes this configuration: [`rules/security.md`](../../rules/security.md) §2 | C (2026-12-09) |
 
@@ -152,8 +154,8 @@ Values are configuration with defaults, not hard-coded constants.
 |---|---:|---|---|
 | Admission (slot wait) | 0 — reject immediately | Prevent unbounded waiting | Service busy (§3.2) |
 | Compilation | 15 s | Bound compiler resource usage | Compilation error |
-| Runtime initialization | 5 s | Bound WASM preparation (module compilation, instantiation) | Internal error; enforcement **V** (A10) |
-| WASI execution | 5 s | Bound user code execution (subject) | Runtime / resource-limit error |
+| Runtime initialization | 5 s | Bound WASM preparation (child start, module compilation) | Internal error; the child process (§5) is killed (A10) |
+| WASI execution | 5 s | Bound user code execution (subject), including instantiation, which can run the guest start section (2026-12-10) | Runtime / resource-limit error |
 | IPFS upload | 5 s | Bound external dependency latency | Partial success (upload failed) |
 | HTTP request (`POST /api/run`) | 35 s | Bound the whole synchronous request | Internal error |
 | Availability verification (bonus) | 30 s | Bound the asynchronous availability check | Verification failure recorded |
@@ -271,6 +273,6 @@ This table is the single source for profiling failure isolation.
 | A7 | Whether availability latency measured from the in-cluster peer reflects public-network propagation | **V** |
 | A8 | How the Wasmtime Go bindings enforce the 10 kB output cap during writes (bindings may only support file-backed stdout; candidates: in-memory pipe, size-limited tmpfs) | **V** |
 | A9 | Whether epoch interruption terminates a guest blocked in a host call (e.g. WASI `poll_oneoff` sleep); otherwise an outer wall-clock watchdog is required. `poll_oneoff` is denied at the import check (2026-12-09), which removes the sleep path; other blocking host calls remain to be checked | **V** |
-| A10 | How the runtime initialization timeout is enforced, since host-side module compilation is not covered by epoch interruption | **V** |
+| A10 | How the runtime initialization timeout is enforced, since host-side module compilation is not covered by epoch interruption | C: resolved → run in a child process and kill it on expiry (§5, 2026-12-10) |
 | A11 | SQLite busy timeout for short URL generation | **D** |
 | A12 | Handling of pins created by an IPFS upload that timed out on the backend side. MUST be decided before the IPFS upload stage is implemented (human request 2026-12-09) | **D** |

@@ -1,0 +1,309 @@
+linear10000      src=  229 B clang=  0.33s status=0 wasm=90132 
+branch10000      src=  270 B clang=  0.50s status=0 wasm=160132 
+call10000        src=  217 B clang=  0.32s status=0 wasm=120130 
+linear100000     src=  230 B clang=  2.21s status=0 wasm=720133 
+branch100000     src=  271 B clang=  3.81s status=0 wasm=1420133 
+call100000       src=  218 B clang=  2.16s status=0 wasm=1020131 
+linear400000     src=  230 B clang=  8.24s status=0 wasm=2820135 
+branch400000     src=  271 B clang= 14.69s status=0 wasm=5620135 
+call400000       src=  218 B clang=  8.18s status=0 wasm=4020133 
+linear700000     src=  230 B clang= 14.36s status=0 wasm=4920135 
+branch700000     src=  271 B clang= 15.01s status=124 wasm=- 
+call700000       src=  218 B clang= 14.26s status=0 wasm=7020133 
+macro12-O0       src=  362 B clang=  1.18s status=0 wasm=339521 
+macro12-O2       src=  362 B clang= 10.52s status=0 wasm=220667 
+functions12      src=  449 B clang=  2.50s status=0 wasm=20008 
+macro15-O0       src=  422 B clang= 10.01s status=0 wasm=2575939 
+macro15-O2       src=  422 B clang= 15.01s status=124 wasm=- 
+functions15      src=  509 B clang= 15.01s status=124 wasm=- 
+macro17-O0       src=  462 B clang= 15.01s status=124 wasm=- 
+macro17-O2       src=  462 B clang= 15.01s status=124 wasm=- 
+functions17      src=  549 B clang= 15.01s status=124 wasm=- 
+=== RUN   TestA10CompileTimes
+    a10_test.go:169: branch10000.wasm       opt=speed wasm=  160132 B time=  2.91s peak=   70 MB artifact=   194920 B killed=false err=<nil>
+    a10_test.go:169: branch10000.wasm       opt=none  wasm=  160132 B time=  1.36s peak=   67 MB artifact=   199016 B killed=false err=<nil>
+    a10_test.go:169: branch100000.wasm      opt=speed wasm= 1420133 B time= 60.11s peak=  548 MB artifact=        0 B killed=true err=<nil>
+    a10_test.go:169: branch100000.wasm      opt=none  wasm= 1420133 B time= 60.10s peak=  515 MB artifact=        0 B killed=true err=<nil>
+    a10_test.go:169: branch400000.wasm      opt=speed wasm= 5620135 B time= 60.23s peak= 2032 MB artifact=        0 B killed=true err=<nil>
+    a10_test.go:169: branch400000.wasm      opt=none  wasm= 5620135 B time= 60.18s peak= 1950 MB artifact=        0 B killed=true err=<nil>
+    a10_test.go:169: call10000.wasm         opt=speed wasm=  120130 B time=  0.15s peak=   39 MB artifact=   174440 B killed=false err=<nil>
+    a10_test.go:169: call10000.wasm         opt=none  wasm=  120130 B time=  0.14s peak=   37 MB artifact=   174440 B killed=false err=<nil>
+    a10_test.go:169: call100000.wasm        opt=speed wasm= 1020131 B time=  1.50s peak=  240 MB artifact=  1620328 B killed=false err=<nil>
+    a10_test.go:169: call100000.wasm        opt=none  wasm= 1020131 B time=  1.49s peak=  238 MB artifact=  1620328 B killed=false err=<nil>
+    a10_test.go:169: call400000.wasm        opt=speed wasm= 4020133 B time=  6.21s peak=  966 MB artifact=  6445424 B killed=false err=<nil>
+    a10_test.go:169: call400000.wasm        opt=none  wasm= 4020133 B time=  6.02s peak=  923 MB artifact=  6445424 B killed=false err=<nil>
+    a10_test.go:169: call700000.wasm        opt=speed wasm= 7020133 B time= 11.28s peak= 1613 MB artifact= 11270512 B killed=false err=<nil>
+    a10_test.go:169: call700000.wasm        opt=none  wasm= 7020133 B time= 10.27s peak= 1599 MB artifact= 11274608 B killed=false err=<nil>
+    a10_test.go:169: functions12.wasm       opt=speed wasm=   20008 B time=  0.01s peak=   63 MB artifact=    14520 B killed=false err=<nil>
+    a10_test.go:169: functions12.wasm       opt=none  wasm=   20008 B time=  0.01s peak=   63 MB artifact=    14520 B killed=false err=<nil>
+    a10_test.go:169: linear10000.wasm       opt=speed wasm=   90132 B time=  0.35s peak=   63 MB artifact=    14688 B killed=false err=<nil>
+    a10_test.go:169: linear10000.wasm       opt=none  wasm=   90132 B time=  0.05s peak=   63 MB artifact=    63848 B killed=false err=<nil>
+    a10_test.go:169: linear100000.wasm      opt=speed wasm=  720133 B time=  3.65s peak=  465 MB artifact=    14688 B killed=false err=<nil>
+    a10_test.go:169: linear100000.wasm      opt=none  wasm=  720133 B time=  0.42s peak=   81 MB artifact=   518504 B killed=false err=<nil>
+    a10_test.go:169: linear400000.wasm      opt=speed wasm= 2820135 B time= 15.25s peak= 1814 MB artifact=    14688 B killed=false err=<nil>
+    a10_test.go:169: linear400000.wasm      opt=none  wasm= 2820135 B time=  1.67s peak=  274 MB artifact=  2046312 B killed=false err=<nil>
+    a10_test.go:169: linear700000.wasm      opt=speed wasm= 4920135 B time= 25.45s peak= 1979 MB artifact=    14688 B killed=false err=<nil>
+    a10_test.go:169: linear700000.wasm      opt=none  wasm= 4920135 B time=  2.95s peak=  476 MB artifact=  3574136 B killed=false err=<nil>
+    a10_test.go:169: macro12-O0.wasm        opt=speed wasm=  339521 B time=  0.60s peak=   83 MB artifact=   342216 B killed=false err=<nil>
+    a10_test.go:169: macro12-O0.wasm        opt=none  wasm=  339521 B time=  0.58s peak=  108 MB artifact=   690376 B killed=false err=<nil>
+    a10_test.go:169: macro12-O2.wasm        opt=speed wasm=  220667 B time=  0.29s peak=   65 MB artifact=   211136 B killed=false err=<nil>
+    a10_test.go:169: macro12-O2.wasm        opt=none  wasm=  220667 B time=  0.86s peak=   66 MB artifact=   293056 B killed=false err=<nil>
+    a10_test.go:169: macro15-O0.wasm        opt=speed wasm= 2575939 B time=  4.98s peak=  477 MB artifact=  2648264 B killed=false err=<nil>
+    a10_test.go:169: macro15-O0.wasm        opt=none  wasm= 2575939 B time=  4.73s peak=  682 MB artifact=  5437648 B killed=false err=<nil>
+--- PASS: TestA10CompileTimes (343.81s)
+=== RUN   TestA10HelperKilledAtTimeout
+    a10_test.go:182: killed=true after 5.05567636s
+--- PASS: TestA10HelperKilledAtTimeout (5.06s)
+=== RUN   TestA10AbandonedInProcess
+    a10_test.go:216: abandoned at 5 s; finished at 5.000931052s (err=<nil>), 11µs CPU burnt after the timeout
+--- PASS: TestA10AbandonedInProcess (5.00s)
+=== RUN   TestA10HelperOverhead
+    a10_test.go:240: median: in process 6.531929ms, helper + deserialize 13.801203ms
+--- PASS: TestA10HelperOverhead (0.47s)
+=== RUN   TestA10MemoryLimitedHelper
+    a10_test.go:264: hello, executes=false, RLIMIT_AS=512 MB: exited normally=false output="0 bytes"
+    a10_test.go:264: hello, executes=false, RLIMIT_AS=1024 MB: exited normally=false output="0 bytes"
+    a10_test.go:264: hello, executes=false, RLIMIT_AS=1536 MB: exited normally=false output="0 bytes"
+    a10_test.go:264: hello, executes=false, RLIMIT_AS=2048 MB: exited normally=true output="39296 bytes"
+    a10_test.go:264: hello, executes=false, RLIMIT_AS=3072 MB: exited normally=true output="39296 bytes"
+    a10_test.go:264: hello, executes=false, RLIMIT_AS=4096 MB: exited normally=true output="39296 bytes"
+    a10_test.go:264: hello, executes=false, RLIMIT_AS=6144 MB: exited normally=true output="39296 bytes"
+    a10_test.go:264: hello, executes=false, RLIMIT_AS=8192 MB: exited normally=true output="39296 bytes"
+    a10_test.go:264: hello, executes=false, RLIMIT_AS=16384 MB: exited normally=true output="39296 bytes"
+    a10_test.go:264: hello, executes=true, RLIMIT_AS=512 MB: exited normally=false output=""
+    a10_test.go:264: hello, executes=true, RLIMIT_AS=1024 MB: exited normally=false output=""
+    a10_test.go:264: hello, executes=true, RLIMIT_AS=1536 MB: exited normally=false output=""
+    a10_test.go:264: hello, executes=true, RLIMIT_AS=2048 MB: exited normally=true output="refused \"\""
+    a10_test.go:264: hello, executes=true, RLIMIT_AS=3072 MB: exited normally=true output="refused \"\""
+    a10_test.go:264: hello, executes=true, RLIMIT_AS=4096 MB: exited normally=true output="refused \"\""
+    a10_test.go:264: hello, executes=true, RLIMIT_AS=6144 MB: exited normally=true output="refused \"\""
+    a10_test.go:264: hello, executes=true, RLIMIT_AS=8192 MB: exited normally=true output="exited \"hello, world\\n\""
+    a10_test.go:264: hello, executes=true, RLIMIT_AS=16384 MB: exited normally=true output="exited \"hello, world\\n\""
+    a10_test.go:269: branch400000, RLIMIT_AS=2048 MB: peak=97 MB err=signal: aborted (core dumped)
+        memory allocation of 4194304 bytes failed
+        note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+--- PASS: TestA10MemoryLimitedHelper (0.58s)
+=== RUN   TestA10ChildCompilesAndExecutes
+    a10_test.go:280: median 14.779861ms, last output exited "hello, world\n"
+--- PASS: TestA10ChildCompilesAndExecutes (0.31s)
+=== RUN   TestA8OutputCap
+=== RUN   TestA8OutputCap/hello
+    a8_test.go:34: exited stdout=13 stderr=0 in 357.79µs
+=== RUN   TestA8OutputCap/exact_cap
+    a8_test.go:34: exited stdout=10240 stderr=0 in 262.403µs
+=== RUN   TestA8OutputCap/cap_plus_one
+    a8_test.go:34: output-exceeded stdout=10240 stderr=0 in 286.955µs
+=== RUN   TestA8OutputCap/huge_write
+    a8_test.go:34: output-exceeded stdout=10240 stderr=0 in 272.057µs
+=== RUN   TestA8OutputCap/flood
+    a8_test.go:34: output-exceeded stdout=10240 stderr=0 in 486.028µs
+=== RUN   TestA8OutputCap/flood_both
+    a8_test.go:34: output-exceeded stdout=5120 stderr=5120 in 16.552274ms
+--- PASS: TestA8OutputCap (0.04s)
+    --- PASS: TestA8OutputCap/hello (0.01s)
+    --- PASS: TestA8OutputCap/exact_cap (0.00s)
+    --- PASS: TestA8OutputCap/cap_plus_one (0.00s)
+    --- PASS: TestA8OutputCap/huge_write (0.00s)
+    --- PASS: TestA8OutputCap/flood (0.01s)
+    --- PASS: TestA8OutputCap/flood_both (0.02s)
+=== RUN   TestA8GuestVisibleBehaviour
+    a8_test.go:46: bad_fd: exited trap="" stdout="-1 1\n" stderr=""
+    a8_test.go:46: closed_stdout: exited trap="" stdout="x" stderr="1\n"
+    a8_test.go:46: print_then_spin: timed-out trap="" stdout="before\n" stderr=""
+    a8_test.go:46: print_then_trap: trapped trap="code 9" stdout="before\n" stderr=""
+--- PASS: TestA8GuestVisibleBehaviour (1.10s)
+=== RUN   TestA8CandidateRegularFile
+    a8_test.go:83: regular file after a 1 s flood: timed-out, 73855156 bytes written
+--- PASS: TestA8CandidateRegularFile (1.02s)
+=== RUN   TestA9BlockedHostCallOnFullPipe
+    a8_test.go:108: still blocked 4.00044474s after start, deadline was 1 s: epochs do not interrupt a blocked host call
+    a8_test.go:113: after draining: timed-out at 4.000834022s
+--- PASS: TestA9BlockedHostCallOnFullPipe (4.01s)
+=== RUN   TestA9Deadline
+=== RUN   TestA9Deadline/spin
+    a9_test.go:32: timed-out after 4.999169978s
+=== RUN   TestA9Deadline/spin_yield
+    a9_test.go:32: timed-out after 4.997776759s
+=== RUN   TestA9Deadline/spin_random
+    a9_test.go:32: timed-out after 5.099531304s
+=== RUN   TestA9Deadline/spin_memset
+    a9_test.go:32: timed-out after 4.996102279s
+=== RUN   TestA9Deadline/spin_empty_write
+    a9_test.go:32: timed-out after 4.997580826s
+=== RUN   TestA9Deadline/spin_stdin
+    a9_test.go:32: timed-out after 4.997692072s
+=== RUN   TestA9Deadline/spin_vectors
+    a9_test.go:32: timed-out after 5.005997811s
+=== RUN   TestA9Deadline/spin_constructor
+    a9_test.go:32: timed-out after 4.990914945s
+=== RUN   TestA9Deadline/print_then_spin
+    a9_test.go:32: timed-out after 4.993640701s
+--- PASS: TestA9Deadline (45.10s)
+    --- PASS: TestA9Deadline/spin (5.00s)
+    --- PASS: TestA9Deadline/spin_yield (5.00s)
+    --- PASS: TestA9Deadline/spin_random (5.10s)
+    --- PASS: TestA9Deadline/spin_memset (5.00s)
+    --- PASS: TestA9Deadline/spin_empty_write (5.00s)
+    --- PASS: TestA9Deadline/spin_stdin (5.00s)
+    --- PASS: TestA9Deadline/spin_vectors (5.01s)
+    --- PASS: TestA9Deadline/spin_constructor (4.99s)
+    --- PASS: TestA9Deadline/print_then_spin (5.00s)
+=== RUN   TestA9StartSectionLoop
+    a9_test.go:48: timed-out after 4.999015664s
+--- PASS: TestA9StartSectionLoop (5.00s)
+=== RUN   TestA9ConcurrentSpinners
+    a9_test.go:66: neighbour during 12 spinners: exited in 527.546µs
+    a9_test.go:60: timed-out after 4.991615522s
+    a9_test.go:60: timed-out after 4.991517607s
+    a9_test.go:60: timed-out after 4.99187404s
+    a9_test.go:60: timed-out after 4.992259819s
+    a9_test.go:60: timed-out after 4.991919144s
+    a9_test.go:60: timed-out after 4.99212082s
+    a9_test.go:60: timed-out after 4.992277094s
+    a9_test.go:60: timed-out after 4.99237221s
+    a9_test.go:60: timed-out after 4.992802494s
+    a9_test.go:60: timed-out after 4.992585525s
+    a9_test.go:60: timed-out after 4.996028515s
+    a9_test.go:60: timed-out after 4.999165016s
+--- PASS: TestA9ConcurrentSpinners (5.01s)
+=== RUN   TestTrapsLeaveHostAlive
+    a9_test.go:90: recurse: trapped exit=0 trap="code 0" stdout=""
+    a9_test.go:90: divide_zero: trapped exit=0 trap="code 7" stdout=""
+    a9_test.go:90: out_of_bounds: trapped exit=0 trap="code 1" stdout=""
+    a9_test.go:90: abort: trapped exit=0 trap="code 9" stdout=""
+    a9_test.go:90: exit3: exited exit=3 trap="" stdout=""
+    a9_test.go:90: malloc20: exited exit=0 trap="" stdout="1\n"
+    a9_test.go:90: static20: refused exit=0 trap="memory minimum size of 337 pages exceeds memory limits" stdout=""
+    a9_test.go:90: hello: exited exit=0 trap="" stdout="hello, world\n"
+--- PASS: TestTrapsLeaveHostAlive (0.08s)
+=== RUN   TestPatchedRuntimeIsLinked
+--- PASS: TestPatchedRuntimeIsLinked (0.02s)
+=== RUN   TestR4SharedEngine
+=== RUN   TestR4SharedEngine/hello
+    r4_test.go:59: round 1, 1000 runs: native +896 kB, mapped +256 kB, goroutines 4
+    r4_test.go:59: round 2, 1000 runs: native +256 kB, mapped +256 kB, goroutines 4
+    r4_test.go:59: round 3, 1000 runs: native +500 kB, mapped +0 kB, goroutines 4
+    r4_test.go:59: round 4, 1000 runs: native +244 kB, mapped +0 kB, goroutines 4
+=== RUN   TestR4SharedEngine/flood
+    r4_test.go:59: round 1, 1000 runs: native -84 kB, mapped +66440 kB, goroutines 4
+    r4_test.go:59: round 2, 1000 runs: native +440 kB, mapped +320 kB, goroutines 4
+    r4_test.go:59: round 3, 1000 runs: native -12 kB, mapped +66184 kB, goroutines 4
+    r4_test.go:59: round 4, 1000 runs: native +244 kB, mapped +66152 kB, goroutines 4
+=== RUN   TestR4SharedEngine/divide_zero
+    r4_test.go:59: round 1, 1000 runs: native +104 kB, mapped +0 kB, goroutines 4
+    r4_test.go:59: round 2, 1000 runs: native +104 kB, mapped +64 kB, goroutines 4
+    r4_test.go:59: round 3, 1000 runs: native +136 kB, mapped +0 kB, goroutines 4
+    r4_test.go:59: round 4, 1000 runs: native +104 kB, mapped +0 kB, goroutines 4
+=== RUN   TestR4SharedEngine/exit3
+    r4_test.go:59: round 1, 1000 runs: native +256 kB, mapped +0 kB, goroutines 4
+    r4_test.go:59: round 2, 1000 runs: native +256 kB, mapped +0 kB, goroutines 4
+    r4_test.go:59: round 3, 1000 runs: native +256 kB, mapped +0 kB, goroutines 4
+    r4_test.go:59: round 4, 1000 runs: native +384 kB, mapped +0 kB, goroutines 4
+=== RUN   TestR4SharedEngine/static20
+    r4_test.go:59: round 1, 1000 runs: native +2176 kB, mapped +0 kB, goroutines 4
+    r4_test.go:59: round 2, 1000 runs: native +128 kB, mapped +0 kB, goroutines 4
+    r4_test.go:59: round 3, 1000 runs: native +128 kB, mapped +0 kB, goroutines 4
+    r4_test.go:59: round 4, 1000 runs: native +128 kB, mapped +0 kB, goroutines 4
+--- PASS: TestR4SharedEngine (125.73s)
+    --- PASS: TestR4SharedEngine/hello (26.87s)
+    --- PASS: TestR4SharedEngine/flood (27.93s)
+    --- PASS: TestR4SharedEngine/divide_zero (6.38s)
+    --- PASS: TestR4SharedEngine/exit3 (6.31s)
+    --- PASS: TestR4SharedEngine/static20 (58.23s)
+=== RUN   TestR4EnginePerRun
+    r4_test.go:65: round 1, 1000 runs: native +4736 kB, mapped +0 kB, goroutines 2
+    r4_test.go:65: round 2, 1000 runs: native +4736 kB, mapped +0 kB, goroutines 2
+    r4_test.go:65: round 3, 1000 runs: native +5856 kB, mapped +320 kB, goroutines 2
+    r4_test.go:65: round 4, 1000 runs: native +5832 kB, mapped +512 kB, goroutines 2
+--- PASS: TestR4EnginePerRun (28.20s)
+=== RUN   TestR4EnginePerRunWithGC
+    r4_test.go:69: round 1, 1000 runs: native +5640 kB, mapped +0 kB, goroutines 2
+    r4_test.go:69: round 2, 1000 runs: native +2288 kB, mapped +0 kB, goroutines 2
+    r4_test.go:69: round 3, 1000 runs: native +496 kB, mapped +0 kB, goroutines 2
+    r4_test.go:69: round 4, 1000 runs: native +1568 kB, mapped +0 kB, goroutines 2
+--- PASS: TestR4EnginePerRunWithGC (28.31s)
+=== RUN   TestR4SharedEngineWithGC
+    r4_test.go:75: round 1, 1000 runs: native +164 kB, mapped +0 kB, goroutines 3
+    r4_test.go:75: round 2, 1000 runs: native +120 kB, mapped +0 kB, goroutines 3
+    r4_test.go:75: round 3, 1000 runs: native +64 kB, mapped +0 kB, goroutines 3
+    r4_test.go:75: round 4, 1000 runs: native +128 kB, mapped +0 kB, goroutines 3
+--- PASS: TestR4SharedEngineWithGC (26.86s)
+=== RUN   TestR4ImportListing
+    r4_test.go:93: round 1, 1000 runs: native +1920 kB, mapped +0 kB, goroutines 3
+    r4_test.go:93: round 2, 1000 runs: native +3968 kB, mapped +0 kB, goroutines 3
+    r4_test.go:93: round 3, 1000 runs: native +3968 kB, mapped +0 kB, goroutines 3
+    r4_test.go:93: round 4, 1000 runs: native +4096 kB, mapped +0 kB, goroutines 3
+--- PASS: TestR4ImportListing (0.05s)
+=== RUN   TestR4ControlWithoutModuleClose
+    r4_test.go:103: round 1, 1000 runs: native +45440 kB, mapped +40000 kB, goroutines 3
+    r4_test.go:103: round 2, 1000 runs: native +45688 kB, mapped +40000 kB, goroutines 3
+    r4_test.go:103: round 3, 1000 runs: native +42848 kB, mapped +40000 kB, goroutines 3
+    r4_test.go:103: round 4, 1000 runs: native +44536 kB, mapped +40000 kB, goroutines 3
+--- PASS: TestR4ControlWithoutModuleClose (25.21s)
+=== RUN   TestR4DoubleCloseAndUseAfterClose
+    r4_test.go:118: use after close panics with object has been closed already
+--- PASS: TestR4DoubleCloseAndUseAfterClose (0.01s)
+PASS
+ok  	ft_lgtm/poc/wasmtime-go	651.022s
+=== RUN   TestA8OutputCap
+=== RUN   TestA8OutputCap/hello
+    a8_test.go:34: exited stdout=13 stderr=0 in 1.132852ms
+=== RUN   TestA8OutputCap/exact_cap
+    a8_test.go:34: exited stdout=10240 stderr=0 in 319.772µs
+=== RUN   TestA8OutputCap/cap_plus_one
+    a8_test.go:34: output-exceeded stdout=10240 stderr=0 in 505.126µs
+=== RUN   TestA8OutputCap/huge_write
+    a8_test.go:34: output-exceeded stdout=10240 stderr=0 in 343.395µs
+=== RUN   TestA8OutputCap/flood
+    a8_test.go:34: output-exceeded stdout=10240 stderr=0 in 1.017674ms
+=== RUN   TestA8OutputCap/flood_both
+    a8_test.go:34: output-exceeded stdout=5120 stderr=5120 in 78.383568ms
+--- PASS: TestA8OutputCap (0.11s)
+    --- PASS: TestA8OutputCap/hello (0.01s)
+    --- PASS: TestA8OutputCap/exact_cap (0.00s)
+    --- PASS: TestA8OutputCap/cap_plus_one (0.00s)
+    --- PASS: TestA8OutputCap/huge_write (0.00s)
+    --- PASS: TestA8OutputCap/flood (0.01s)
+    --- PASS: TestA8OutputCap/flood_both (0.09s)
+=== RUN   TestA8GuestVisibleBehaviour
+    a8_test.go:46: bad_fd: exited trap="" stdout="-1 1\n" stderr=""
+    a8_test.go:46: closed_stdout: exited trap="" stdout="x" stderr="1\n"
+    a8_test.go:46: print_then_spin: timed-out trap="" stdout="before\n" stderr=""
+    a8_test.go:46: print_then_trap: trapped trap="code 9" stdout="before\n" stderr=""
+--- PASS: TestA8GuestVisibleBehaviour (1.11s)
+=== RUN   TestA8CandidateRegularFile
+    a8_test.go:83: regular file after a 1 s flood: timed-out, 74879712 bytes written
+--- PASS: TestA8CandidateRegularFile (1.02s)
+=== RUN   TestA9BlockedHostCallOnFullPipe
+    a8_test.go:108: still blocked 4.00057819s after start, deadline was 1 s: epochs do not interrupt a blocked host call
+    a8_test.go:113: after draining: timed-out at 4.002302852s
+--- PASS: TestA9BlockedHostCallOnFullPipe (4.01s)
+=== RUN   TestA9ConcurrentSpinners
+    a9_test.go:66: neighbour during 12 spinners: exited in 446.78µs
+    a9_test.go:60: timed-out after 4.99881624s
+    a9_test.go:60: timed-out after 4.997569166s
+    a9_test.go:60: timed-out after 4.997550253s
+    a9_test.go:60: timed-out after 4.999045135s
+    a9_test.go:60: timed-out after 4.997957695s
+    a9_test.go:60: timed-out after 4.998377181s
+    a9_test.go:60: timed-out after 4.998891825s
+    a9_test.go:60: timed-out after 4.999693333s
+    a9_test.go:60: timed-out after 4.998776588s
+    a9_test.go:60: timed-out after 4.998711408s
+    a9_test.go:60: timed-out after 4.998978656s
+    a9_test.go:60: timed-out after 4.998817258s
+--- PASS: TestA9ConcurrentSpinners (5.02s)
+=== RUN   TestTrapsLeaveHostAlive
+    a9_test.go:90: recurse: trapped exit=0 trap="code 0" stdout=""
+    a9_test.go:90: divide_zero: trapped exit=0 trap="code 7" stdout=""
+    a9_test.go:90: out_of_bounds: trapped exit=0 trap="code 1" stdout=""
+    a9_test.go:90: abort: trapped exit=0 trap="code 9" stdout=""
+    a9_test.go:90: exit3: exited exit=3 trap="" stdout=""
+    a9_test.go:90: malloc20: exited exit=0 trap="" stdout="1\n"
+    a9_test.go:90: static20: refused exit=0 trap="memory minimum size of 337 pages exceeds memory limits" stdout=""
+    a9_test.go:90: hello: exited exit=0 trap="" stdout="hello, world\n"
+--- PASS: TestTrapsLeaveHostAlive (0.08s)
+=== RUN   TestPatchedRuntimeIsLinked
+--- PASS: TestPatchedRuntimeIsLinked (0.09s)
+PASS
+ok  	ft_lgtm/poc/wasmtime-go	12.508s

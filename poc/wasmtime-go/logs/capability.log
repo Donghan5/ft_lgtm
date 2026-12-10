@@ -1,0 +1,8 @@
+=== RUN   TestNoFilesystemOrNetwork
+    capability_test.go:12: open_files: exited "done\n"
+    capability_test.go:12: use_socket: exited "done\n"
+--- PASS: TestNoFilesystemOrNetwork (0.14s)
+=== RUN   TestPatchedRuntimeIsLinked
+--- PASS: TestPatchedRuntimeIsLinked (0.02s)
+PASS
+ok  	ft_lgtm/poc/wasmtime-go	0.170s
