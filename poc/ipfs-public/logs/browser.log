@@ -1,0 +1,30 @@
+== 2026-12-10T16:06:23+00:00
+link:     https://ipfs.io/ipfs/bafybeicte76q2seovemrr7ep745yfd5zgo4v3wmxbs6kclgldpp67ydi7q/
+expected: main.c and output.txt; output.txt says "hello 2a0418a281d49b81"
+pinata:   ok after 49 s
+peers:    413
+
+== 2026-12-10T16:07:16+00:00
+link:     https://ipfs.io/ipfs/bafybeifr7fbn5c5nsto35akvhf2ten4g5h4uwha65lv5gsdansvsh6np5a/
+expected: main.c and output.txt; output.txt says "hello 4d47d36df5a23f20"
+pinata:   ok after 21 s
+peers:    345
+
+== 2026-12-10T16:07:53+00:00
+link:     https://ipfs.io/ipfs/bafybeidstypxtf7n4yxwrukouxkxottq3wrdu6hfjjacuvvf5yn5xnxcfa/
+expected: main.c and output.txt; output.txt says "hello 0ebd3411e314474b"
+pinata:   ok after 7 s
+peers:    266
+
+== 2026-12-10T18:32:12+00:00
+link:     https://ipfs.io/ipfs/bafybeidcscqz6ncdfnaippi7wolclh7eekmt6vday3noxk3nuj3t5dtep4/
+expected: main.c and output.txt; output.txt says "hello dae7edb6247cbd75"
+== 2026-12-10T18:34:30+00:00
+link:     https://ipfs.io/ipfs/bafybeiegcb7hwri2fnrgo3rlmazlb3zz6e4o2a7s4zgtmuuuayl4kcf6ky/
+expected: main.c and output.txt; output.txt says "hello 4e13b5334e1583a8"
+== 2026-12-10T18:47:02+00:00
+link:     https://ipfs.io/ipfs/bafybeicr2ca2n55um7tenqpwdxu4rhdaoendo5pqeraxyjonb7rkvqiufe/
+expected: main.c and output.txt; output.txt says "hello e0a50ce981e0efe9"
+pinata:   not reachable in 120 s
+peers:    24
+

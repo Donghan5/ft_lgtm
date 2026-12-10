@@ -1,0 +1,6 @@
+libp2p_holepunch_outcomes_total{num_attempts="1",outcome="success",side="initiator"} 6
+libp2p_holepunch_outcomes_total{num_attempts="1",outcome="success",side="receiver"} 1
+libp2p_holepunch_outcomes_total{num_attempts="3",outcome="failed",side="initiator"} 7
+
+libp2p_holepunch_address_outcomes_total{ipv="ip4",num_attempts="1",outcome="success",side="initiator",transport="quic-v1"} 7
+libp2p_holepunch_address_outcomes_total{ipv="ip4",num_attempts="1",outcome="success",side="receiver",transport="quic-v1"} 2
