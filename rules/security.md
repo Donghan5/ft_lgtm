@@ -1,0 +1,153 @@
+# Security Rules
+
+Security constraints for untrusted code handling, the cluster, data and agents. Rule levels: **MUST** / **SHOULD** /
+**MAY**. Enforcement status: §10. Status tags (**C** / **P** / **V** / **D**): `docs/specifications/application.md`.
+Changing a rule here, or Kubernetes security posture, RBAC or network policies, requires approval (`AGENTS.md` §5).
+
+Threat model: anyone who can reach `lgtm.local` submits arbitrary source code, which is processed twice — by the
+compiler (an ordinary process in the backend container) and by the WASI runtime. The deployment is a single local VM.
+
+| Layer | Protects against | Section |
+|---|---|---|
+| Compiler isolation | File reads and embedding at compile time, inherited environment, resource exhaustion | §1 |
+| WASI runtime | Network, filesystem, memory, time and output abuse at run time (subject V.1.3) | §2 |
+| Application | Information leaks in responses, open redirects, unintended publication | §3 |
+| Kubernetes | Privilege, exposure and lateral movement after an escape | §4, §5 |
+| Data and telemetry | Secret and user-content leaks | §6 |
+| Supply chain | Vulnerable or tampered dependencies | §7 |
+| Agent execution | Damage or leaks caused by agents while developing | §8 |
+
+Optional profiling and every bonus feature operate inside these rules; none of them may relax a mandatory restriction.
+
+## 1. Compiler isolation
+
+| ID | Rule | Level |
+|---|---|---|
+| B1 | The backend builds the compiler argv; the request can choose only the language. No user-supplied flags | MUST |
+| B2 | `cmd.Env` is an explicit allowlist; the backend environment is never inherited | MUST |
+| B3 | The workspace has a random name and mode `0700` under a parent directory with mode `0711`; the compiler cwd is the workspace and the source is passed as the relative path `main.c` | MUST |
+| B4 | Resource limits (`RLIMIT_CPU`, `RLIMIT_AS`, `RLIMIT_FSIZE`, `RLIMIT_NOFILE`, `RLIMIT_NPROC`) are applied by re-executing the backend binary as a helper subcommand that calls `setrlimit` and then `exec`s the compiler. `RLIMIT_NPROC` counts per UID (backend threads included): leave a margin and allow at least 2 processes (clang + `wasm-ld`). Values: **D** until measured. Process group and reaping: R3 | MUST |
+| B5 | Landlock restricts the compiler to read-only toolchain paths and read / write on its own workspace (this also blocks `/proc` and other workspaces). Kernel support, compatibility with `seccompProfile: RuntimeDefault`, and whether `golang.org/x/sys/unix` suffices (otherwise `go-landlock`, a runtime dependency requiring approval) are **V**. Becomes MUST once validated; if validation fails, §9 residual risks apply | **V** |
+| B6 | Bubblewrap, nsjail and per-slot UIDs are not used (they need user namespaces or `CAP_SETUID`, contradicting K1) | MUST |
+
+## 2. WASI runtime
+
+Two layers: the post-compile import check (`application.md` §4) and the runtime configuration (`application.md` §5).
+
+| ID | Rule | Level |
+|---|---|---|
+| I1 | Allowed imports, from `wasi_snapshot_preview1` only: fd I/O (`fd_write`, `fd_read`, `fd_close`, `fd_seek`, `fd_fdstat_get`), `proc_exit`, `args_get`, `args_sizes_get`, `environ_get`, `environ_sizes_get`, `clock_time_get`, `clock_res_get`, `random_get`, `sched_yield`. Only function imports are allowed. Denied: `path_*`, `fd_prestat_*`, `fd_readdir` (filesystem), `sock_*` (network), `poll_oneoff` (a blocking host call is not interrupted by epochs, A9). Any other import is rejected. The rejection names the denied import. The list is a single source of truth (J1); confirmed for C by the A2 PoC (**C**, 2026-12-10; `application.md` §4.1) | MUST |
+| I2 | Wasmtime `Config`, `Linker`, `WasiConfig` and store limits are built at one construction point in `internal/wasm` | MUST |
+| I3 | Memory is capped at 10 MB by the store limiter; a module declaring a larger initial memory is a resource-limit error. Table elements and instance counts are bounded too | MUST |
+| I4 | No inherited stdin, environment or arguments (arguments: program name only); no on-disk module cache; unneeded wasm features (threads, component model) disabled | MUST |
+| I5 | Profiling (**P**) never adds or relaxes capabilities, preopens, imports or limits; the sandbox configuration is identical with and without profiling | MUST |
+
+## 3. Application
+
+| ID | Rule | Level |
+|---|---|---|
+| S1 | Two size caps: HTTP body cap in `internal/httpapi`, source size cap in `internal/run`; the body cap exceeds the source cap. Values: A3, **D** | MUST |
+| S2 | A response carries only the outcome, guest stdout / stderr and truncation flag, compiler diagnostics, trap kind, exit code, CID / IPFS URL and short URL (bonus). Never Go error strings, host paths or wrapped internal messages. An internal error returns a fixed message and the `trace_id` | MUST |
+| S3 | Diagnostics contain no host path. Compilation (`-c`) and linking are separate steps using relative paths inside the workspace (B3), with crash diagnostics disabled, so no temporary path appears; the toolchain path prefix is removed before the response (A2 PoC, 2026-12-10) | MUST |
+| S4 | `GET /s/:short_id` builds `Location` from the configured gateway base and the re-validated CID, never from a stored string (bonus; applies when implemented) | MUST |
+| S5 | The IPFS directory contains only the source and the execution output | MUST |
+| S6 | Frontend and API share the origin `lgtm.local`; no CORS headers. Responses set `Content-Security-Policy: default-src 'self'` and `X-Content-Type-Options: nosniff` (where they are set: decided at implementation) | MUST |
+| S7 | The UI states that Run publishes code and output publicly and permanently on IPFS (`DESIGN.md` §7) | MUST |
+
+## 4. Kubernetes
+
+| ID | Rule | Level |
+|---|---|---|
+| K1 | Frontend, backend, IPFS node and verification peer: `runAsNonRoot`, `allowPrivilegeEscalation: false`, `capabilities.drop: [ALL]`, `seccompProfile: RuntimeDefault`, `readOnlyRootFilesystem: true`. Writable paths only through emptyDir or PVC; the workspace emptyDir has a `sizeLimit`. Whether the Kubo image runs under these settings is **V**; if not, it moves to the K2 table | MUST |
+| K2 | Third-party workloads (Grafana, Loki, Tempo, Mimir, Collector, kube-state-metrics, Node Exporter) keep upstream defaults; every setting weaker than K1 is listed in the table below with its reason | MUST |
+| K3 | `automountServiceAccountToken: false`, except the Collector and kube-state-metrics | MUST |
+| K4 | RBAC verbs are `get`, `list`, `watch` only; no wildcards; no access to `secrets`. Only the two bindings in `infrastructure.md` §7 exist | MUST |
+| K5 | `ipfs.lgtm.local` routes to the gateway port 8080 only; the RPC API (`/api/v0`, port 5001) is never exposed by any route. The gateway stays read-only | MUST |
+| K6 | No NodePort or LoadBalancer Service except swarm 4001 (its exposure mechanism: **D**) | MUST |
+
+K2 exceptions (filled in when manifests are written):
+
+| Workload | Setting weaker than K1 | Reason |
+|---|---|---|
+| Node Exporter | Host PID namespace, read-only host mounts | Host metrics (`infrastructure.md` §3) |
+
+## 5. Network policies
+
+Enforcement by the k3s network policy controller is **V**; verified by deny tests (`rules/testing.md` §5).
+
+| ID | Rule | Level |
+|---|---|---|
+| N1 | The application namespace has a default-deny ingress policy plus explicit allows (ingress controller → frontend / backend / IPFS gateway; backend → IPFS RPC, and verification peer RPC once Deep IPFS is implemented) | MUST |
+| N2 | Backend egress is limited to IPFS RPC, verification peer RPC (Deep IPFS bonus), the Collector and DNS. IPFS node egress is unrestricted (public swarm) | MUST |
+| N3 | Mimir, Loki and Tempo accept ingress only from the Collector (write) and Grafana (query); the Collector accepts OTLP only from in-cluster producers | MUST |
+
+How the verification peer is prevented from peering directly with the IPFS node remains **D** (`infrastructure.md` §6).
+
+## 6. Secrets, data and telemetry
+
+| ID | Rule | Level |
+|---|---|---|
+| X1 | The backend holds no secret in environment variables, files or mounts. The compiler runs under the same UID and can read `/proc/1/environ` until B5 is validated | MUST |
+| X2 | The Kubo RPC API has no auth token (it would violate X1); it is protected by N1 only | MUST |
+| X3 | Secrets are never committed. The Makefile generates them at deploy time into Kubernetes Secrets; values are never printed or logged | MUST |
+| X4 | SQLite stores only short ID → CID. Queries are parameterized; no SQL built from strings. Database file mode `0600`; the PVC is mounted by the backend only | MUST |
+| X5 | Compiler diagnostics and guest stdout / stderr are never recorded in logs, spans or metrics (diagnostics quote source lines). Only sizes, truncation flag, exit code and outcome are recorded | MUST |
+| X6 | Client IP and User-Agent are not recorded; HTTP instrumentation defaults (`client.address`, `user_agent.original`) are removed (where: decided at implementation) | MUST |
+| X7 | Collector, Mimir, Loki and Tempo endpoints are unauthenticated, protected by N3, and never exposed outside the cluster | MUST |
+| X8 | Grafana requires login; anonymous access is disabled; the admin password is generated per X3 | MUST |
+
+## 7. Supply chain
+
+| ID | Rule | Level |
+|---|---|---|
+| SC1 | Everything is pinned: `go.sum`; committed npm lockfile installed with `npm ci`; base images by digest; Helm chart versions; Kubo version | MUST |
+| SC2 | Binaries and archives downloaded in Dockerfiles (wasi-sdk, clang) are verified by checksum; no `curl \| sh` | MUST |
+| SC3 | Gate tools (Makefile targets) and, once CI exists, CI actions are pinned by commit SHA or checksum, never by mutable tag | MUST |
+| SC4 | A runtime dependency approval request (`AGENTS.md` §3) includes a known-vulnerability lookup | MUST |
+
+Pre-approved security scanners (`AGENTS.md` §3), each pinned per SC3:
+
+| Tool | Scope | Fails on |
+|---|---|---|
+| `govulncheck` | Go dependencies, reachable vulnerabilities | Any finding |
+| `gosec` (golangci-lint linter) | Go security patterns (X4, file modes, `exec`) | Any finding |
+| `npm audit --omit=dev` | Frontend production dependencies | High or above |
+| Trivy | Image CVEs; Kubernetes manifest misconfiguration (K1–K6); repository secrets (X3) | CVE: HIGH / CRITICAL with a fix available; misconfiguration not listed in the K2 table; any secret |
+
+## 8. Agent execution
+
+Reviewer isolation: `agent-workflow.md` §7.
+
+| ID | Rule | Level |
+|---|---|---|
+| G1 | Malicious or resource-exhausting fixtures (fork loops, endless loops, `/proc` or path includes) are built only for the wasm target and run only in the project sandbox or the backend container inside the VM; never compiled or run natively | MUST |
+| G2 | Sandbox settings (§1, §2, K1, §5, limits) are never relaxed, even temporarily, for debugging or tests. If relaxation seems necessary, stop and report (`AGENTS.md` §6) | MUST |
+| G3 | Agents never read Kubernetes Secret resources or print secret values; only existence and metadata may be checked | MUST |
+| G4 | Target `.claude/settings.json` rules: deny `kubectl get secret*` / `kubectl describe secret*`, reads of `**/.env*`, direct `codex` / `agy` / `claude` execution, database CLIs (e.g. `sqlite3`); ask for `git commit` / `git push`. Path- and pattern-based denies can be bypassed and do not replace G1–G3. Implementation requires approval | Not implemented |
+
+## 9. Residual risks
+
+| Risk | Condition | Handling |
+|---|---|---|
+| Compiler reads other concurrent workspaces or `/proc/1/environ` | Until B5 is validated | Mitigated by B3 and X1; stated in README and at evaluation if B5 fails |
+| IPFS storage exhaustion through repeated runs (every upload is pinned) | Always | Per-upload size bounded by S1; stated in README. Rate limiting is revisited when bonus work starts |
+| Network policies not enforced | Until §5 enforcement is validated | Deny tests; do not claim isolation before they pass |
+
+## 10. Enforcement map
+
+Status: nothing is configured yet. Until a mechanism is configured, the rule is enforced only by review.
+
+| Rule | Mechanism | Status |
+|---|---|---|
+| B1–B4, S3 | Compiler adapter tests (env contents, workspace modes, limits applied, fork / file-read fixtures per G1) | Not configured |
+| B5 | Landlock PoC | **V** |
+| I1 | Import-check tests with fixtures importing each denied function | Not configured |
+| I2–I5 | Sandbox tests (memory, time, output, no preopen); I5 configuration comparison test | Not configured |
+| S1, S2, S4, S6 | `internal/httpapi` tests (oversized body, internal error body, redirect target, headers) | Not configured |
+| X4 | `gosec` | Not configured |
+| X5, X6 | Telemetry tests asserting absent attributes and log fields | Not configured |
+| K1–K6, X3 | Trivy misconfiguration and secret scan | Not configured |
+| N1–N3 | Network policy deny tests in the cluster | **V** |
+| SC1–SC4, dependencies | `govulncheck`, `npm audit`, Trivy image scan; review | Not configured |
+| G4 | `.claude/settings.json` | Not implemented |
+| S5, S7, X1, X2, X7, X8, G1–G3 | Review (Codex diff, Gemini consistency) | Review only |
