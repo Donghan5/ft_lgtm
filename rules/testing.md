@@ -81,7 +81,7 @@ A requirement is complete (L3) only when every evidence item in its row is satis
 | Backend | Receive code, compile to WASM, run in WASI, capture output, return results | `POST /api/run` with success, compile-error and runtime-trap examples returns the expected outcomes | A |
 | Security | No network, no filesystem, 10 MB memory, 5 s time, 10 kB output | One violation fixture per limit returns the expected outcome | A |
 | IPFS | Directory with source and output; link `ipfs.lgtm.local/ipfs/<CID>` | Gateway listing of the CID holds both files with matching content | A |
-| IPFS | Same CID resolves on public gateways | `ipfs.io/ipfs/<CID>` opened from a different device or network | M |
+| IPFS | Same CID resolves on public gateways | `ipfs.orbitor.dev/ipfs/<CID>` opened from a different device or network | M |
 | Traces | Root, compilation, execution and IPFS upload spans; errors marked; code identifier | Tempo through Grafana (TS16): span names, error status on a failing run, `source.hash` on every run including failures, `ipfs.cid` on successful uploads | A |
 | Metrics | Successful, failed and total executions | Mimir through Grafana (TS16): values change by the expected delta across the smoke runs | A |
 | Dashboards | Dashboard 1 (3 panels), Dashboard 2 (4 panels) | Dashboards provisioned (A); every panel shows data (M) | A + M |

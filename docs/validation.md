@@ -10,7 +10,7 @@ Result values: `pass`, `fail`, `not run`.
 | # | Item | Procedure | Expected result | Result | Date |
 |---|---|---|---|---|---|
 | M1 | Fresh-VM deployment | New VM → `make` → `kubectl get pods -A` | Completes without manual steps; all pods Ready | not run | — |
-| M2 | Public gateway | Run a program; open `https://ipfs.io/ipfs/<CID>` from a different device and network | Directory with source and output, same content as `ipfs.lgtm.local` | not run | — |
+| M2 | Public gateway | Run a program; open `https://ipfs.orbitor.dev/ipfs/<CID>` from a different device and network | Directory with source and output, same content as `ipfs.lgtm.local` | not run | — |
 | M3 | Dashboard 1 data | Open the metrics dashboard after `make check` | Successful, failed and total execution panels show data | not run | — |
 | M4 | Dashboard 2 data | Open the traces dashboard after `make check` | Trace duration over time, slowest executions, mean and longest duration panels show data | not run | — |
 | M5 | Logs for this span | Open a trace from M4 → a span → "Logs for this span" | Correlated logs of that span are shown | not run | — |

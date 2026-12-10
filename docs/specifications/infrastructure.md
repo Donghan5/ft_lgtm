@@ -100,7 +100,7 @@ Access modes and storage class are **D**.
 |---|---|
 | The IPFS node joins the public IPFS network through the swarm port so content is retrievable from public gateways by CID | C |
 | If the VM is behind NAT without UPnP / IPv6, the limitation must be explained at evaluation (subject suggests a mobile network or remote server) | C (subject) |
-| External check: open `ipfs.io/ipfs/<CID>` from a different device or network; the in-cluster verification peer does not replace this check | C (subject) |
+| External check: open `<CID>` on a public gateway (`ipfs.orbitor.dev`, 2026-12-10; the subject suggests `ipfs.io`) from a different device or network; the in-cluster verification peer does not replace this check | C (subject) |
 | The verification peer must not peer directly with the IPFS node; it discovers providers and retrieves content through the external peer network | C |
 | The verification peer uses an ephemeral repository | C |
 | Verification peer RPC is reachable only from inside the cluster | C |

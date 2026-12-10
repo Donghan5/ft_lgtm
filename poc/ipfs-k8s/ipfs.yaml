@@ -1,0 +1,141 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ipfs-poc
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ipfs
+  namespace: ipfs-poc
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ipfs-init
+  namespace: ipfs-poc
+data:
+  peering.sh: |
+    ipfs config --json Peering.Peers '[{
+      "ID": "12D3KooWJ4n4UXup2uKPptckUN8twsHxh1NAu2ahqSjzZkGmkHRb",
+      "Addrs": ["/ip4/185.191.117.102/udp/4001/quic-v1", "/ip4/185.191.117.102/tcp/4001"]
+    }]'
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ipfs
+  namespace: ipfs-poc
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: {app: ipfs}
+  template:
+    metadata:
+      labels: {app: ipfs}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 100
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: kubo
+          image: ipfs/kubo:v0.43.2@sha256:31b965f24ee47e3cb3832a5e3973f5102dd643932a9621a8c2fd7dbe5a0a799b
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          ports:
+            - {containerPort: 4001, hostPort: 4001, protocol: TCP}
+            - {containerPort: 4001, hostPort: 4001, protocol: UDP}
+            - {containerPort: 5001}
+            - {containerPort: 8080}
+          readinessProbe:
+            tcpSocket: {port: 8080}
+            periodSeconds: 2
+          volumeMounts:
+            - {name: repo, mountPath: /data/ipfs}
+            - {name: tmp, mountPath: /tmp}
+            - {name: init, mountPath: /container-init.d, readOnly: true}
+      volumes:
+        - name: repo
+          persistentVolumeClaim: {claimName: ipfs}
+        - name: tmp
+          emptyDir: {sizeLimit: 64Mi}
+        - name: init
+          configMap: {name: ipfs-init}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ipfs-rpc
+  namespace: ipfs-poc
+spec:
+  selector: {app: ipfs}
+  ports: [{port: 5001}]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ipfs-gateway
+  namespace: ipfs-poc
+spec:
+  selector: {app: ipfs}
+  ports: [{port: 8080}]
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ipfs-gateway
+  namespace: ipfs-poc
+spec:
+  rules:
+    - host: ipfs.lgtm.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service: {name: ipfs-gateway, port: {number: 8080}}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: ipfs-poc
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ipfs
+  namespace: ipfs-poc
+spec:
+  podSelector:
+    matchLabels: {app: ipfs}
+  policyTypes: [Ingress]
+  ingress:
+    - ports:
+        - {port: 4001, protocol: TCP}
+        - {port: 4001, protocol: UDP}
+    - from:
+        - podSelector:
+            matchLabels: {app: backend}
+      ports: [{port: 5001}]
+    - from:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: kube-system}
+          podSelector:
+            matchLabels: {app.kubernetes.io/name: traefik}
+      ports: [{port: 8080}]

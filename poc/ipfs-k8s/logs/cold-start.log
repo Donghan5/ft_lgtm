@@ -1,0 +1,19 @@
+[A1 immediate] 19:56:16 bafybeig73abbo6gxp7xdpnfpnhckor3dadmbs3bq46xyecp3da4ivsaade FAIL error code: 504
+ 504 relays=18 connected=0
+   relay ready after 54s
+[B1 after-relay] 19:57:51 bafybeifiypbbyfcsqayls5imy4kg3shdsrdbs2aik5oejy62aifsczx6k4 OK after 33s relays=16 connected=1
+[B1 second-upload] 19:57:53 bafybeiad23lzjuwd4ouob2do64w3rj6nuxkxhbxh6qowmfwln4u5d26xwm OK after 1s relays=16 connected=1
+[C1 peering] 19:58:39 bafybeicyyr7cj4udhdkbshuhefrfesyak6oejujemmoqxprkamkklcftj4 OK after 33s relays=0 connected=1
+[A2 immediate] 20:00:57 bafybeiaseruhtqhisnwpfixmwm2hgqcm5hg5xoodzljiaw4w7xv72ushcm FAIL error code: 504
+ 504 relays=16 connected=0
+   relay ready after 59s
+[B2 after-relay] 20:02:37 bafybeicvwpao5igssg43lbabr4cdkocoxqnq65exkxf3k7rphvpkr5ljcu OK after 33s relays=15 connected=1
+[B2 second-upload] 20:02:39 bafybeibd4ahurizbs7a3lotcvy3y4ydsx4ddgphzjbb3le2enm5nsm6wji OK after 1s relays=15 connected=1
+[C2 peering] 20:03:25 bafybeihgpbq6mcfukv4bfyewgapmza7jj3w7zr2onmppiditvubjjupl2e OK after 33s relays=0 connected=1
+[A3 immediate] 20:05:44 bafybeift7yktm4vvswmwgx35dibveaawtebwu2vnxrrpggr53scrz3qzvi FAIL error code: 504
+ 504 relays=15 connected=0
+   relay ready after 33s
+[B3 after-relay] 20:07:30 bafybeif5skgjk6u4eppdjv3do3xlo6zpfldnfuinaxlg43huu7odnufg6u OK after 65s relays=30 connected=1
+[B3 second-upload] 20:07:32 bafybeighnbtnm5ia3cpxa5777ntcat4sv5cqawdv5u2ajd4oj7focxmxju OK after 1s relays=30 connected=1
+[C3 peering] 20:08:18 bafybeig64jmsudchdjkzkibzfa5z3qysmmkuujr2vsoudzcjsic2bvppbq OK after 33s relays=0 connected=1
+DONE

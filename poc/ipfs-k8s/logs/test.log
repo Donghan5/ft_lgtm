@@ -1,0 +1,66 @@
+deployment "ipfs" successfully rolled out
+pod/backend condition met
+pod/ipfs-5d6dfb6dcc-j984h condition met
+pod/stranger condition met
+relay ready after 57 s
+Sourcing '/container-init.d/peering.sh'...
+[
+  {
+    "Addrs": [
+      "/ip4/185.191.117.102/udp/4001/quic-v1",
+      "/ip4/185.191.117.102/tcp/4001"
+    ],
+    "ID": "12D3KooWJ4n4UXup2uKPptckUN8twsHxh1NAu2ahqSjzZkGmkHRb"
+  }
+]
+== 2026-12-10T20:14:06+00:00
+PASS  upload through RPC: http://ipfs.lgtm.local/ipfs/bafybeiftybnscdjziiapl3tymbbslhfj5xjeotvlvpkunygirletxpzdoi/
+PASS  ipfs.lgtm.local lists main.c
+PASS  ipfs.lgtm.local lists output.txt
+PASS  output.txt content matches
+PASS  RPC not served on ipfs.lgtm.local
+PASS  other pod cannot reach RPC
+PASS  other pod cannot reach gateway
+PASS  kubo runs as non-root
+PASS  root filesystem is read-only
+PASS  content survives pod restart
+PASS  new file opens on ipfs.orbitor.dev after pod restart (waited 61 s)
+INFO  open on another device: https://ipfs.orbitor.dev/ipfs/bafybeidfdtdumc7w5zjoacxunjdi6cm27tekekm33tqc4dunzhpcki3lcu/
+relay ready after 40 s
+PASS  new file opens on ipfs.orbitor.dev after relay ready (waited 1 s)
+INFO  open on another device: https://ipfs.orbitor.dev/ipfs/bafybeidle3zhb4swmq3x4befhvu2aaazq44oicvhhwpr63go4jhobkkasi/
+failures: 0
+== 2026-12-10T20:15:56+00:00
+PASS  upload through RPC: http://ipfs.lgtm.local/ipfs/bafybeifekxc6normdwmb44dygh7tjvjekvfuqx2fhvmvxolb6z4epthphi/
+PASS  ipfs.lgtm.local lists main.c
+PASS  ipfs.lgtm.local lists output.txt
+PASS  output.txt content matches
+PASS  RPC not served on ipfs.lgtm.local
+PASS  other pod cannot reach RPC
+PASS  other pod cannot reach gateway
+PASS  kubo runs as non-root
+PASS  root filesystem is read-only
+PASS  content survives pod restart
+PASS  new file opens on ipfs.orbitor.dev after pod restart (waited 32 s)
+INFO  open on another device: https://ipfs.orbitor.dev/ipfs/bafybeihbfghxma7jhq4zvgww23v5i5gjcjwb3k7raffzsceyshk4k7ptm4/
+relay ready after 26 s
+PASS  new file opens on ipfs.orbitor.dev after relay ready (waited 1 s)
+INFO  open on another device: https://ipfs.orbitor.dev/ipfs/bafybeibhe2ty6425gfh5hv3fn76tdtnkmapa5yu3zs7q7qqjdw476vs5s4/
+failures: 0
+== 2026-12-10T20:17:02+00:00
+PASS  upload through RPC: http://ipfs.lgtm.local/ipfs/bafybeifer3ty6qkci7zx75pxd2xwnerekogorzfjwtl6i3u5ayqpbdmsie/
+PASS  ipfs.lgtm.local lists main.c
+PASS  ipfs.lgtm.local lists output.txt
+PASS  output.txt content matches
+PASS  RPC not served on ipfs.lgtm.local
+PASS  other pod cannot reach RPC
+PASS  other pod cannot reach gateway
+PASS  kubo runs as non-root
+PASS  root filesystem is read-only
+PASS  content survives pod restart
+PASS  new file opens on ipfs.orbitor.dev after pod restart (waited 32 s)
+INFO  open on another device: https://ipfs.orbitor.dev/ipfs/bafybeif24olmjcnjkle7zrhgpvg434mwrlp7s73zj6aadtpbz2omsr74uq/
+relay ready after 26 s
+PASS  new file opens on ipfs.orbitor.dev after relay ready (waited 2 s)
+INFO  open on another device: https://ipfs.orbitor.dev/ipfs/bafybeicqesrchrqdfqunjt3lyuplfrf62642iqprj3ozwyd3ppx72pnuiy/
+failures: 0
