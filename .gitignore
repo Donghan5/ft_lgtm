@@ -1,0 +1,20 @@
+# Secrets
+.env
+.env.*
+
+# Go
+/backend/bin/
+*.test
+*.out
+
+# Frontend
+node_modules/
+/frontend/dist/
+
+# VM
+.vagrant/
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
