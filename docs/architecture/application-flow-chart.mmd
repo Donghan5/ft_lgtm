@@ -1,0 +1,66 @@
+%% ft_lgtm — Application flow
+%% Implementation details: docs/specifications/application.md
+%% Dashed edge: asynchronous, optional, proposed, or not yet validated
+flowchart TD
+    subgraph FE["Frontend — lgtm.local"]
+        Editor["Code Editor<br/>language: C · Rust · Go · AssemblyScript"]
+        View["Result View<br/>output · errors · IPFS link · short URL"]
+    end
+
+    subgraph BE["Backend API Server"]
+        Run["POST /api/run"]
+        Valid{"Valid request and<br/>supported language?"}
+        Slot{"Execution slot acquired<br/>before wait timeout?"}
+        Workspace["Create temporary workspace"]
+
+        subgraph Compiler["Isolated Compilation Environment"]
+            Compile["Compile to WASM<br/>per-language strategy<br/>validate target and WASI imports"]
+        end
+
+        subgraph Sandbox["WASI Sandbox"]
+            Exec["Execute WASM<br/>deny network and filesystem<br/>10 MB · 5 s · 10 kB output"]
+        end
+
+        Upload["Package source + output<br/>upload and pin directory"]
+        Short["Create short URL"]
+        Cleanup["Cleanup workspace<br/>release execution slot"]
+        Respond["Build API response"]
+        Verify["Content availability verification<br/>async, bounded"]
+        Profile["Execution profiling<br/>optional · proposed"]
+        Resolve["GET /s/:short_id"]
+    end
+
+    DB[("SQLite<br/>short URL mapping")]
+    IPFS[("IPFS Node")]
+    Peer[("Independent<br/>Verification Peer")]
+    Gateway["IPFS Gateway<br/>ipfs.lgtm.local"]
+    Recipient["Short URL recipient"]
+
+    Editor -->|"source + language"| Run
+    Run --> Valid
+    Valid -->|"no: invalid request"| Respond
+    Valid -->|yes| Slot
+    Slot -->|"no: service busy, no slot held"| Respond
+    Slot -->|yes| Workspace
+    Workspace --> Compile
+    Compile -->|"compilation error"| Cleanup
+    Compile -->|"WASM module"| Exec
+    Exec -->|"runtime or resource-limit error"| Cleanup
+    Exec -->|success| Upload
+    Exec -.->|"if enabled: init before run,<br/>finalise after any outcome;<br/>never fails execution"| Profile
+    Upload <-->|"RPC + trace context"| IPFS
+    Upload -->|"upload failed: partial success"| Cleanup
+    Upload -->|CID| Short
+    Short <-->|"insert, unique short ID"| DB
+    Short -->|"short URL or unavailable"| Cleanup
+    Upload -.->|"upload succeeded: CID,<br/>bounded background task"| Verify
+    Verify -.->|"RPC: discover and retrieve by CID<br/>trace context on retrieval"| Peer
+    Cleanup --> Respond
+    Respond -->|"success / partial success / failure"| View
+
+    Recipient --> Resolve
+    Resolve <-->|lookup| DB
+    Resolve -->|"invalid or unknown: 404<br/>storage error: 503"| Recipient
+    Resolve -->|"302 Location:<br/>ipfs.lgtm.local/ipfs/full CID"| Recipient
+    Recipient -->|"follow redirect"| Gateway
+    Gateway --> IPFS

@@ -1,0 +1,53 @@
+%% ft_lgtm — Observability
+%% Implementation details: docs/specifications/observability.md
+%% Dashed edge: proposed or not yet validated
+flowchart LR
+    subgraph Sources["Telemetry Sources"]
+        App["Backend — OpenTelemetry SDK<br/>traces · metrics · logs"]
+        Kubo["Kubo IPFS node + verification peer<br/>internal spans, to validate"]
+        Infra["Node Exporter · kube-state-metrics ·<br/>Kubelet / cAdvisor"]
+        Prof["Execution profiler<br/>proposed"]
+    end
+
+    subgraph Col["OpenTelemetry Collector"]
+        OTLPR["OTLP receiver"]
+        PromR["Prometheus receiver<br/>allow-listed series"]
+        Pipes["traces · logs · metrics pipelines"]
+    end
+
+    subgraph Backends["Telemetry Backends"]
+        Tempo[("Tempo — traces")]
+        Loki[("Loki — logs")]
+        Mimir[("Mimir — metrics + exemplars")]
+        Pyro[("Pyroscope — profiles<br/>proposed")]
+    end
+
+    subgraph Grafana["Grafana — grafana.lgtm.local"]
+        Dash["Dashboards<br/>Metrics · Traces · Infrastructure"]
+        Exemplar["Exemplar on duration /<br/>availability latency graphs"]
+        Trace["Trace details"]
+        Logs["Correlated logs"]
+        Flame["Span flame graph<br/>to validate"]
+    end
+
+    App -->|"W3C traceparent over RPC"| Kubo
+    App -.->|"active span context"| Prof
+    App -->|OTLP| OTLPR
+    Kubo -.->|"OTLP, version-specific"| OTLPR
+    Infra -->|"scraped by receiver"| PromR
+    OTLPR --> Pipes
+    PromR --> Pipes
+    Pipes -->|OTLP| Tempo
+    Pipes -->|"OTLP HTTP"| Loki
+    Pipes -->|"remote write"| Mimir
+    Prof -.->|"async push, protocol to validate"| Pyro
+
+    Dash -->|PromQL| Mimir
+    Dash -->|TraceQL| Tempo
+    Dash --> Exemplar
+    Exemplar -->|"trace ID"| Trace
+    Trace -->|lookup| Tempo
+    Trace -->|"trace ID / span ID"| Logs
+    Logs -->|LogQL| Loki
+    Trace -.->|"span ID"| Flame
+    Flame -.->|"profile query"| Pyro
