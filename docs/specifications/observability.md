@@ -1,0 +1,269 @@
+# Observability Specification
+
+Diagram: [`../architecture/observability-flow-chart.mmd`](../architecture/observability-flow-chart.mmd)
+Related: [application.md](application.md) (operations being instrumented) ·
+[infrastructure.md](infrastructure.md) (workloads, ports, RBAC, metric source deployment)
+
+Status tags (**C** confirmed · **P** proposed · **V** requires technical validation · **D** deferred) are defined in
+[application.md](application.md#status-legend).
+
+## 1. Requirement coverage
+
+| Subject requirement | Kind | Where specified |
+|---|---|---|
+| Grafana, Loki, Tempo, Mimir, OpenTelemetry Collector | Mandatory | §4, [infrastructure.md §3](infrastructure.md#3-workloads) |
+| Metrics via OpenTelemetry Metrics API to Mimir | Mandatory | §2, §4 |
+| Dashboard 1: successful, failed, total executions | Mandatory | §5.1 |
+| Dashboard 2: trace duration over time, slowest, mean, longest | Mandatory | §5.2 |
+| Spans: root HTTP, compilation, execution, IPFS upload | Mandatory | §3.1 |
+| Traces via OpenTelemetry Tracing API to Tempo | Mandatory | §3, §4 |
+| Traces indicate errors | Mandatory | §3.2 |
+| Executed code identifiable in traces (CID, hash or snippet) | Mandatory | §3.4 |
+| "Logs for this span" shows correlated logs | Mandatory | §6.2 |
+| Clicking a duration data point opens the trace (exemplars) | Mandatory | §6.1 |
+| Deep IPFS Integration | Bonus | §3.3 |
+| Infrastructure Observability | Bonus | §5.3 |
+| Performance Profiling | Bonus | §7 |
+
+## 2. Metrics
+
+### 2.1 Definitions
+
+Status column: whether the metric exists. Unless stated otherwise, instrument types and per-metric label assignment
+are **P** (labels must come from the allowed set in §2.3), and instrument names and units are **D**.
+
+| Metric | Instrument | Labels | Purpose | Status |
+|---|---|---|---|---|
+| `code_executions_total` | Counter | `status` (`success`, `failure`); `language` **P** | Dashboard 1 successful / failed / total executions (§2.2) | C (name, instrument, `status` values) |
+| `code_execution_rejections_total` | Counter | `reason` (value set **D**) | Requests rejected before execution (§2.2) | C (name, instrument) |
+| Request duration | Histogram with exemplars | `language`, `status` | Measures the root span (`POST /api/run`) end to end. Dashboard 2 duration-over-time panel and exemplar entry point | C |
+| Durations by language | Histogram | `language` | Bonus panel; measured interval (root span or execution span) **D** | C |
+| Short URL generation (bonus) | Counter | `result` | Generations, collisions, storage errors | C |
+| Short URL resolution (bonus) | Counter | `result` (found, not_found, invalid, error) | Resolutions and redirect failures | C |
+| Independent in-cluster peer retrieval latency (content availability) | Histogram with exemplars | `result` | p50 / p95 latency, verification failures (Deep IPFS bonus) | C |
+| Execution slots in use | Up-down counter | — | Concurrency visibility | C |
+
+### 2.2 Execution counter policy
+
+Single source for execution outcome classification. Execution outcomes are separate from HTTP request outcomes.
+Outcome names refer to [application.md §3.2](application.md#32-post-apirun-response-semantics). Status of every rule in
+this table: **C** (decision approved 2026-12-09).
+
+| Rule |
+|---|
+| Only requests that pass input validation and admission control are eligible for execution counters |
+| `status="success"`: compilation and WASI execution succeeded. Covers Success and both Partial success outcomes |
+| `status="failure"`: compilation error, runtime / resource-limit error, or an internal failure after admission that prevents successful execution |
+| Invalid request, unsupported language and service busy increment `code_execution_rejections_total` only, never `code_executions_total` |
+| `code_executions_total` is incremented exactly once per admitted execution that reaches a terminal outcome |
+| IPFS upload, short URL generation, profiling and availability verification failures do not change an otherwise successful execution; each is tracked independently (short URL and verification: §2.1; IPFS upload and profiling: mechanism **D**) |
+| HTTP status codes do not determine execution outcomes |
+| Total executions = `success` + `failure`. A successful execution does not imply that mandatory services or optional features worked |
+
+Duration aggregation:
+
+| Rule | Status |
+|---|---|
+| Duration-over-time panel shows trace (root span) duration | C (subject: "trace duration over time") |
+| Interval measured by mean, longest and slowest execution panels (root span or execution span) | **D** |
+| Mean and longest duration are computed over the same execution population as Dashboard 1 | P |
+| Percentiles (p50 / p95) computed from histograms, not from averaged gauges | C |
+
+### 2.3 Cardinality policy
+
+| Rule | Status |
+|---|---|
+| Allowed metric labels: `language`, `status`, `result`, `reason`, `source` (bounded value sets only) | C |
+| Never a metric label: source code, source hash, CID, trace ID, short ID, execution ID | C |
+| Never a Loki indexed label: source code, source hash, CID, trace ID | C |
+| `source` label added by the collector: `application` or `infrastructure` | C |
+| Infrastructure series pass an allow-list before storage | C; allow-list contents **D** |
+
+## 3. Traces
+
+### 3.1 Span hierarchy
+
+```text
+POST /api/run                       root span (HTTP request)
+├── compilation                     child of root
+├── execution (WASI)                child of root
+├── ipfs upload                     child of root; context propagated to Kubo
+│   └── Kubo internal spans         add / pin / blockstore (V)
+└── short url generation            child of root
+
+GET /s/<short_id>                   separate root span
+
+availability verification           separate trace, span link → ipfs upload span
+├── provider discovery              child
+└── content retrieval               child; context propagated to verification peer
+    └── verification peer spans     routing / retrieval (V)
+```
+
+The four mandatory spans (root, compilation, execution, IPFS upload) are **C**. Span names are **D**.
+
+### 3.2 Span attributes
+
+| Span | Attributes | Status |
+|---|---|---|
+| Root (`POST /api/run`) | `language` (bounded) | C |
+| Code identification (§3.4) | `source.hash`, `language`; `ipfs.cid` after a successful upload | C; carrying span **P** (root span) |
+| Compilation | `language` | C |
+| Short URL generation | result, collision count | C |
+| `GET /s/<short_id>` | result: found / not_found / invalid / error | C |
+| Any failing span | Error status set on the span where the failure occurs; propagation to the root span **D** | C (subject) |
+
+Source hash, CID and short ID are allowed as span attributes; §2.3 restricts metric and Loki index labels only.
+
+### 3.4 Source code identification
+
+Status of every rule: **C** (decision approved 2026-12-09).
+
+| Rule |
+|---|
+| Primary identifier: SHA-256 hash of the validated source code, computed before compilation → `source.hash` |
+| `ipfs.cid` is an additional content identifier, recorded only after a successful IPFS upload |
+| `source.hash` is recorded even when compilation, execution or IPFS upload fails; it identifies the code when no CID exists |
+| Raw source code and code snippets are never recorded in telemetry. This includes compiler diagnostics (they quote source lines) and guest stdout / stderr; only sizes, truncation flag, exit code and outcome are recorded (2026-12-09) |
+| Client IP and User-Agent are not recorded; HTTP instrumentation defaults `client.address` and `user_agent.original` are removed (2026-12-09) |
+| Individual execution requests are distinguished by trace ID, not by `source.hash` (identical code yields the same hash) |
+
+### 3.3 Deep IPFS Integration
+
+| Item | Specification | Status |
+|---|---|---|
+| Propagation to IPFS node | W3C `traceparent` sent with the upload RPC | C (design) |
+| Propagation to verification peer | W3C `traceparent` from the content retrieval span sent with the retrieval RPC | C (design) |
+| Kubo accepts incoming trace context on RPC | Depends on Kubo version | **V** |
+| Kubo exports internal spans via OTLP | Depends on Kubo version and configuration | **V** |
+| Which Kubo spans exist (add, pin, blockstore, routing, retrieval) | — | **V** |
+| Independent in-cluster peer retrieval latency (not global propagation time: `rules/testing.md` DI5) | Measured by availability verification ([application.md §8.2](application.md#82-content-availability-verification)) | C; representativeness **V** ([application.md A7](application.md#11-open-questions)) |
+
+Until validated, application traces show only application-side IPFS spans; Kubo spans must not be presented as a
+confirmed capability.
+Validation gate (PoC required): [`rules/testing.md` §6.1](../../rules/testing.md#61-deep-ipfs-integration-pinned-kubo-version-judged-from-tempo).
+
+## 4. Collector pipelines and transport
+
+| Signal | Producer → Collector | Receiver | Processor | Exporter → Backend | Status |
+|---|---|---|---|---|---|
+| Traces | Backend SDK: OTLP | OTLP | Traces processor | OTLP → Tempo | C |
+| Traces (Kubo) | Kubo, verification peer: OTLP | OTLP | Traces processor | OTLP → Tempo | **V** (§3.3) |
+| Logs | Backend SDK: OTLP | OTLP | Logs processor | OTLP HTTP → Loki | C |
+| Application metrics | Backend SDK: OTLP | OTLP | Metrics processor (`source=application`) | Remote write → Mimir | C |
+| Infrastructure metrics (bonus) | Node Exporter, kube-state-metrics, Kubelet / cAdvisor: scrape | Prometheus (Kubernetes service discovery, allow-listed series) | Metrics processor (`source=infrastructure`) | Remote write → Mimir | C |
+| Exemplars | Attached to application histograms | OTLP | Metrics processor | Remote write → Mimir (exemplar storage) | C; end-to-end exemplar support **V** |
+| Profiles | Profile exporter: push | — (bypasses collector) | — | Pyroscope | **P**; protocol **V** |
+
+OTLP transport (gRPC or HTTP) from producers, processor types (batching, memory limits) and ports are **D**.
+Scrape endpoints and RBAC: [infrastructure.md §7–8](infrastructure.md#8-infrastructure-metric-sources-bonus).
+
+## 5. Dashboards
+
+Grafana is reached at `grafana.lgtm.local`. Data sources: Mimir (PromQL), Tempo (TraceQL), Loki (LogQL),
+Pyroscope (**P**). Dashboard JSON lives in `dashboards/`; provisioning mechanism is **D**.
+
+### 5.1 Metrics dashboard (mandatory)
+
+| Panel | Source | Status |
+|---|---|---|
+| Successful executions | Mimir | C |
+| Failed executions | Mimir | C |
+| Total executions | Mimir | C |
+| Executions and durations by language | Mimir | C (bonus) |
+| Short URL generation and resolution outcomes | Mimir | C (bonus) |
+| Independent in-cluster peer retrieval latency p50 / p95 and verification failures; exemplars → verification trace | Mimir | C (bonus) |
+
+Execution slots in use and execution rejections are defined metrics (§2.1) without an assigned panel.
+
+### 5.2 Traces dashboard (mandatory)
+
+| Panel | Requirement | Status |
+|---|---|---|
+| Duration over time | Data points open the trace via exemplars (§6.1) | C |
+| Slowest executions | Show the slowest executions; a trace link per entry is **P** | C |
+| Mean execution duration | — | C |
+| Longest execution duration | — | C |
+
+Whether each panel queries Tempo (TraceQL) or the Mimir duration histogram is **D**; the duration-over-time panel
+must use a series that carries exemplars.
+
+### 5.3 Infrastructure dashboard (bonus)
+
+| Panel | Source metrics |
+|---|---|
+| Pod and container restarts | Kubelet / cAdvisor, kube-state-metrics |
+| Node CPU and memory usage | Node Exporter |
+| Container resource usage | Kubelet / cAdvisor |
+| Deployment desired vs available replicas | kube-state-metrics |
+| Kubernetes object health | kube-state-metrics |
+
+Status: C.
+
+## 6. Logs and cross-signal correlation
+
+### 6.1 Exemplars
+
+| Link | Mechanism | Status |
+|---|---|---|
+| Duration graph point → trace | Exemplar carrying trace ID on the request duration histogram | C; end-to-end path **V** (O4) |
+| Availability latency point → verification trace (Deep IPFS bonus) | Exemplar on the availability latency histogram | C |
+
+### 6.2 Structured logging
+
+| Rule | Status |
+|---|---|
+| Backend logs are structured and emitted through the OpenTelemetry SDK | C |
+| Every log record emitted inside a span carries trace ID and span ID | C |
+| Trace → "Logs for this span" in Grafana resolves via trace ID / span ID to Loki | C |
+| Log field schema beyond trace and span IDs | **D** |
+| Loki index labels beyond the exclusions in §2.3 | **D** |
+
+### 6.3 Trace → profile
+
+Trace details → span flame graph via span ID. **V** (see §7).
+
+## 7. Profiling collection and export
+
+Whole section: **P**, with every integration point **V**. Lifecycle: [application.md §10](application.md#10-profiling-lifecycle-bonus).
+Validation gate (PoC required): [`rules/testing.md` §6.2](../../rules/testing.md#62-performance-profiling-pinned-wasmtime-version).
+
+| Profile source | Content | Status |
+|---|---|---|
+| WASM guest execution | Guest call stacks and hot paths; Wasmtime guest profiler (availability in the Go bindings **V**, [application.md A6](application.md#11-open-questions)) | **P** |
+| Guest linear memory growth | Observed by the host store limiter; allocator instrumentation is rejected unless the human grants an exception ([`rules/testing.md` §6.2](../../rules/testing.md#62-performance-profiling-pinned-wasmtime-version)) | **V** |
+| WASI runtime overhead | Runtime host frames | **P** |
+| Host process CPU | Backend process samples | **P** |
+
+| Stage | Specification | Status |
+|---|---|---|
+| Context | Profiler receives the active span context | P |
+| Finalisation | Tag profile with trace ID / span ID | **V** |
+| Conversion | Convert profiler output to a format Pyroscope ingests; format and mechanism undecided | **V** |
+| Export | Asynchronous push to Pyroscope; failure is logged only | P; protocol **V** |
+| Query | Grafana trace-to-profiles by span ID; flame graph per span | **V** |
+
+Validation questions:
+
+- Wasmtime's guest profiler output is not a Pyroscope ingestion format; a conversion step is required.
+- Profiler overhead must fit within the 5 s / 10 MB sandbox limits without changing execution outcomes.
+- Grafana trace-to-profiles requires span-ID labels in the stored profiles.
+
+## 8. Telemetry failure isolation
+
+| Rule | Status |
+|---|---|
+| Profiling (if adopted) never fails an execution and exports asynchronously; failure logged only | **P** — [application.md §10](application.md#10-profiling-lifecycle-bonus) |
+| Availability verification failure never changes the execution result | C — [application.md §8.2](application.md#82-content-availability-verification) |
+| Trace, metric and log export failures must not fail or delay API responses | **D** — not stated in the approved diagrams |
+| Collector or backend unavailability behaviour (buffering, retry, drop) | **D** |
+
+## 9. Open questions
+
+| # | Question | Status |
+|---|---|---|
+| O1 | Outcome classification for successful / failed / total counters | Resolved → §2.2 |
+| O2 | Code identifier for executions without a CID (same as [application.md A5](application.md#11-open-questions)) | Resolved → §3.4 |
+| O3 | Kubo trace-context acceptance and span export | **V** |
+| O4 | End-to-end exemplar path (SDK → collector → Mimir → Grafana) | **V** |
+| O5 | Profiling format, push protocol, span-ID tagging and Grafana linkage | **V** |
+| O6 | Telemetry export failure policy for traces, metrics, logs | **D** |

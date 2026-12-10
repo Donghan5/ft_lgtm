@@ -1,0 +1,276 @@
+# Application Specification
+
+Diagram: [`../architecture/application-flow-chart.mmd`](../architecture/application-flow-chart.mmd)
+Related: [infrastructure.md](infrastructure.md) (deployment, ports, storage) ·
+[observability.md](observability.md) (spans, metrics, logs, profiling export)
+
+## Status legend
+
+| Tag | Meaning |
+|---|---|
+| **C** | Confirmed decision (present in the approved architecture diagrams or required by the subject) |
+| **P** | Proposed solution, not yet approved for implementation |
+| **V** | Requires Technical Validation before it can be treated as a capability |
+| **D** | Deferred: not decided; no value exists in the source architecture |
+
+Values marked **D** must not be filled in without a recorded decision.
+
+## 1. Requirement coverage
+
+| Subject requirement | Kind | Where specified |
+|---|---|---|
+| Selected technologies | — | §1.1 |
+| Code editor, pre-loaded example, Run button, loading feedback, error display, output display, IPFS link | Mandatory | §2 |
+| Receive code via API, compile to WASM, execute in WASI runtime, capture output | Mandatory | §3, §4, §5 |
+| No network / no filesystem / memory / time / output limits | Mandatory | §5 |
+| Upload source + output directory to IPFS, return link | Mandatory | §8 |
+| Instrument all operations with OpenTelemetry | Mandatory | [observability.md](observability.md) |
+| Polyglot Platform (Rust, C, Go, AssemblyScript) | Bonus | §4 |
+| Social Sharing via short URLs | Bonus | §9 |
+| Deep IPFS Integration (incl. content availability verification, decided 2026-12-09) | Bonus | §8.2, §8.3 and [observability.md §3.3](observability.md#33-deep-ipfs-integration) |
+| Performance Profiling | Bonus | §10 and [observability.md §7](observability.md#7-profiling-collection-and-export) |
+
+### 1.1 Selected technologies
+
+Status of every row: **C** (decision approved 2026-12-09).
+
+| Concern | Selection | Consequence |
+|---|---|---|
+| Backend language | Go | Wasmtime is embedded through its Go bindings (cgo); see A8–A11 |
+| Mandatory baseline guest language | C (clang + wasi-sdk) | Rust, Go and AssemblyScript (Polyglot bonus) start only after the mandatory part is validated |
+| Frontend | React + TypeScript; editor: CodeMirror 6; build: Vite; styling: CSS Modules + CSS custom properties, no UI component library | Design constraints: `DESIGN.md` |
+| WASI runtime | Wasmtime | Resolves A1 |
+| Execution time enforcement | Wasmtime epoch interruption | Limits of the mechanism: A9, A10 |
+| Kubernetes distribution | k3s | See [infrastructure.md §2](infrastructure.md#2-vm-and-cluster) |
+
+## 2. Frontend
+
+| Element | Behaviour | Status |
+|---|---|---|
+| Framework | React + TypeScript (§1.1) | C |
+| Code editor | CodeMirror 6 (decision approved 2026-12-09) | C |
+| Pre-loaded example | Example that demonstrates the selected language | C (subject) |
+| Language selector | C, Rust, Go, AssemblyScript | C |
+| Run | Sends `POST /api/run` with source and language | C |
+| Loading state | Shown from request start until response is parsed | C |
+| Result handling | See §3.2; every outcome returns the user to the editor (repeat or retry) | C |
+
+## 3. API contracts
+
+### 3.1 Endpoints
+
+| Endpoint | Purpose | Status |
+|---|---|---|
+| `POST /api/run` | Accept source code and language; compile, execute, share; return result | C |
+| `GET /s/<short_id>` (bonus) | Resolve short URL to the IPFS directory (§9.3) | C |
+
+Request and response body schemas (field names, encoding, size limit on submitted source) are **D**.
+The response must carry the information elements below.
+
+### 3.2 `POST /api/run` response semantics
+
+| Outcome | Condition | Response must contain | Frontend display | Status |
+|---|---|---|---|---|
+| Success | Execution succeeded, IPFS upload succeeded, short URL created | output, CID / IPFS URL, short URL | Output, IPFS link, short URL | C |
+| Partial success — IPFS upload failed | Execution succeeded, IPFS upload failed | output | Output plus sharing warning | C |
+| Partial success — short URL unavailable | Execution and IPFS upload succeeded, short URL retries exhausted or storage error | output, CID / IPFS URL | Output, **IPFS link**, sharing warning | C |
+| Failure — invalid request | Request validation failed or language unsupported | error details | Error details | C |
+| Failure — service busy | No execution slot before wait timeout (§6) | error details | Error details | C |
+| Failure — compilation error | Compilation failed or module incompatible (§4) | compiler diagnostics | Error details | C |
+| Failure — runtime / resource limit | Non-successful exit, trap, or limit exceeded (§5) | error details; inclusion of partial output **D** | Error details | C |
+| Failure — internal error | Failure after admission that prevents successful execution and is not one of the above | error details | Error details | C |
+
+Short URL conditions and fields apply only once Social Sharing (bonus, §9) is implemented; before that, Success means
+execution and IPFS upload succeeded.
+
+HTTP status codes for `POST /api/run` outcomes are **D**. Failed executions are not uploaded to IPFS.
+Response outcomes are not execution-counter outcomes; their classification is defined only in
+[observability.md §2.2](observability.md#22-execution-counter-policy).
+
+## 4. Compilation
+
+| Item | Specification | Status |
+|---|---|---|
+| Interface | One common compiler interface; one strategy per language (C, Rust, Go, AssemblyScript), selected from the request language | C |
+| Isolation | Compiler runs as an isolated process inside a per-request temporary workspace; fixed argv, environment allowlist, resource limits, Landlock (**V**): [`rules/security.md`](../../rules/security.md) §1 | C (2026-12-09) |
+| Compiler limits | CPU, memory, wall time, process count; configured independently of WASI runtime limits | C; wall time: §6.1; other values **D** |
+| Output check | Module must target the expected WASM target and import only allowed WASI functions; otherwise → compilation error naming the denied import. Allowlist: [`rules/security.md`](../../rules/security.md) I1 (list confirmed for C, 2026-12-10) | C (2026-12-09) |
+| Toolchain (C) | wasi-sdk 34.0, target `wasm32-wasip1`; compile and link as separate steps ([`rules/security.md`](../../rules/security.md) S3); linker stack size 1 MiB, inside the 10 MB memory limit; `clock()` enabled through the wasi-libc process-clock emulation. `signal.h` and `setjmp.h` are not supported | C (2026-12-10) |
+| Toolchains (other languages) | Toolchain per language, WASM target and versions | **V** |
+| AssemblyScript on WASI | AssemblyScript does not target WASI by default; the bridging approach must be validated | **V** |
+| Go | Subject suggests TinyGo; final toolchain is part of the toolchain validation | **V** |
+
+### 4.1 A2 PoC observations for C (2026-12-10)
+
+Code: `poc/a2-toolchain/`. Versions: wasi-sdk 34.0
+(clang 23.1.0), Wasmtime CLI 51.0.1, target `wasm32-wasip1`, project VM. Not covered: the Go bindings and the backend container.
+
+| Item | Observation |
+|---|---|
+| Ordinary programs | 12 samples at `-O0` and `-O2` import only functions in I1 and run with no preopens under a 10 MB memory cap; `fd_prestat_*` appears only when a filesystem function is used |
+| Forbidden programs | File, sleep / poll, socket receive and hand-declared imports are caught by the import check; `fork`, `socket` and unresolved symbols fail to build. `pthread_create` passes the check but only returns an error at run time |
+| Imports observed | `fd_write`, `fd_read`, `fd_close`, `fd_seek`, `fd_fdstat_get`, `proc_exit`, `args_get`, `args_sizes_get`, `environ_get`, `environ_sizes_get`, `clock_time_get`, `random_get`, `sched_yield` |
+| Stack | The default stack traps on a 400 kB local array and on recursion 5000 deep; both run with `-z stack-size=1048576`, which leaves about 9 MB of heap under the 10 MB cap |
+| Memory | A 20 MB static array is refused at instantiation; a 20 MB `malloc` returns `NULL` |
+| Standard library gaps | `clock()` and `signal.h` fail to build without the wasi-libc emulation flags; `setjmp.h` needs wasm exception handling |
+| Diagnostics | Toolchain paths and `/tmp/main-*.o` linker paths appear in diagnostics, so B3 alone does not satisfy S3. Separate compile and link steps remove the `/tmp` paths; toolchain header paths remain and must be stripped |
+
+## 5. Sandbox restrictions (WASI runtime)
+
+One sandbox configuration is shared by all languages. No capability is granted unless listed.
+
+| Restriction | Value | Status |
+|---|---|---|
+| Network access | Disabled | C |
+| Filesystem access | Disabled (no preopened directories) | C |
+| Memory | 10 MB | C |
+| Execution time | 5 s, enforced by Wasmtime epoch interruption (§6.1) | C |
+| Output size | 10 kB, shared cap across stdout + stderr | C |
+| Limit exceeded | Terminate execution → runtime / resource-limit error | C |
+| WASI runtime | Wasmtime, embedded via Go bindings | C (2026-12-09) |
+| Output cap enforcement | The 10 kB cap must be enforced while output is written, not after the guest exits | C; mechanism **V** (A8) |
+| Imports and runtime configuration | `poll_oneoff`, `path_*`, `fd_prestat_*`, `fd_readdir`, `sock_*` denied at the import check; no inherited stdin / environment / arguments; profiling never changes this configuration: [`rules/security.md`](../../rules/security.md) §2 | C (2026-12-09) |
+
+## 6. Concurrency and resource lifecycle
+
+| Stage | Rule | Status |
+|---|---|---|
+| Admission | Validate request and language **before** acquiring a slot | C |
+| Slot | Bounded semaphore in the API server; acquisition wait per §6.1 (initial value: immediate rejection) | C; slot count **D** |
+| Busy | Timeout → "service busy" response; no slot held, no workspace created | C |
+| Workspace | Created after slot acquisition; holds source and build artifacts | C |
+| Cleanup | On every path after slot acquisition (compilation error, runtime error, IPFS failure, short URL success or failure): delete workspace and release slot **before** building the response | C |
+| Background work | Availability verification (§8.2, bonus) runs as a bounded background task outside the response path; profile export: §10 | C; relation to the execution slot **D** |
+| Replicas | Single backend replica; the semaphore is process-local | C — see [infrastructure.md §3](infrastructure.md#3-workloads) |
+
+### 6.1 Timeouts
+
+Single source for timeout values. Status: **C (initial, 2026-12-09)** — initial values to be revised after measurement.
+Values are configuration with defaults, not hard-coded constants.
+
+| Timeout | Initial value | Purpose | On expiry |
+|---|---:|---|---|
+| Admission (slot wait) | 0 — reject immediately | Prevent unbounded waiting | Service busy (§3.2) |
+| Compilation | 15 s | Bound compiler resource usage | Compilation error |
+| Runtime initialization | 5 s | Bound WASM preparation (module compilation, instantiation) | Internal error; enforcement **V** (A10) |
+| WASI execution | 5 s | Bound user code execution (subject) | Runtime / resource-limit error |
+| IPFS upload | 5 s | Bound external dependency latency | Partial success (upload failed) |
+| HTTP request (`POST /api/run`) | 35 s | Bound the whole synchronous request | Internal error |
+| Availability verification (bonus) | 30 s | Bound the asynchronous availability check | Verification failure recorded |
+
+| Rule | Status |
+|---|---|
+| Sum of stage timeouts (15 + 5 + 5 + 5 s) stays below the HTTP request timeout | C |
+| Ingress, backend HTTP server write timeout and frontend request timeout must each exceed the HTTP request timeout | C; values **D** |
+| SQLite busy timeout for short URL generation | **D** (A11) |
+| Pins left on the IPFS node after an upload timeout | **D** (A12) |
+
+## 7. Error handling
+
+| Failure | Handling | Affects response? |
+|---|---|---|
+| Invalid request / unsupported language | Reject before slot | Yes — failure |
+| Slot wait timeout | Reject, no slot held | Yes — failure |
+| Compilation or module incompatibility | Cleanup → failure | Yes — failure |
+| Runtime failure / resource limit | Terminate → cleanup → failure | Yes — failure |
+| Internal failure after admission | Cleanup → failure | Yes — failure |
+| IPFS upload failure | Keep output; skip short URL | Partial success |
+| Short URL retries exhausted or storage error | Keep output, CID, IPFS URL | Partial success |
+| Availability verification timeout / failure | Recorded only | No |
+| Profile finalisation or export failure | Profile discarded / failure logged | No |
+
+## 8. IPFS integration
+
+### 8.1 Upload
+
+| Item | Specification | Status |
+|---|---|---|
+| Trigger | Only after successful execution | C |
+| Content | One directory containing the source code and the execution output | C |
+| Operation | Upload and pin the directory through the IPFS node RPC API (cluster-internal) | C |
+| Trace context | Active trace context injected into the RPC request | C |
+| Code identifier | Resulting CID recorded in the trace as an additional identifier ([observability.md §3.4](observability.md#34-source-code-identification)) | C |
+| Link | `ipfs.lgtm.local/ipfs/<CID>`; same CID must resolve on public gateways | C (subject) |
+| File names inside the directory | Not specified | **D** |
+| Public reachability | Node must be reachable from the public IPFS network; NAT limits must be explained at evaluation | C (subject); see [infrastructure.md §6](infrastructure.md#6-ipfs-network-exposure-and-verification-peer-isolation) |
+
+### 8.2 Content availability verification
+
+Part of Deep IPFS Integration (bonus); implemented when that bonus starts (decided 2026-12-09). The mandatory
+public-gateway requirement is validated by the manual external check ([infrastructure.md §6](infrastructure.md#6-ipfs-network-exposure-and-verification-peer-isolation)).
+
+| Item | Specification | Status |
+|---|---|---|
+| Trigger | Bounded background task started only after the directory upload and pin succeeded | C |
+| Steps | Record start time → provider discovery via independent peer → content retrieval via independent peer | C |
+| Trace context | Propagated with the content retrieval RPC; telemetry in [observability.md §3](observability.md#3-traces) | C; propagation on the discovery RPC **D** |
+| Result | Retrieved before timeout (§6.1) → record availability latency; timeout or failure → record verification failure | C |
+| Isolation | Never changes the execution result or the API response | C |
+| Bound | Background task is bounded | C; bound type and value **D** |
+| Peer | Independent Kubo peer without direct peering to the IPFS node | C — see [infrastructure.md §6](infrastructure.md#6-ipfs-network-exposure-and-verification-peer-isolation) |
+| Meaning of measured latency | Whether retrieval through the in-cluster peer represents propagation through the public network — single source for this question: A7 | **V** |
+
+### 8.3 Deep IPFS Integration (bonus)
+
+Linking Kubo internal spans to application traces relies on Kubo accepting propagated trace context and exporting
+its own spans. Both are version-specific and **V**. Telemetry details: [observability.md §3.3](observability.md#33-deep-ipfs-integration).
+
+## 9. Short URLs (bonus)
+
+### 9.1 Generation
+
+| Item | Specification | Status |
+|---|---|---|
+| Trigger | After successful IPFS upload (requires CID) | C |
+| ID | Random short ID | C; length and alphabet **D** |
+| Persistence | SQLite table mapping short ID → full CID with a `UNIQUE` constraint on the short ID | C |
+| Collision | `UNIQUE` violation → regenerate while retries remain | C; retry limit **D** |
+| Failure | Retries exhausted or storage error → short URL unavailable (partial success, §3.2) | C |
+| Format | `lgtm.local/s/<short_id>` | C |
+
+### 9.2 Persistence
+
+SQLite file on a persistent volume; implies single writer replica. See [infrastructure.md §5](infrastructure.md#5-persistent-storage).
+
+### 9.3 Resolution — `GET /s/<short_id>`
+
+| Condition | Response |
+|---|---|
+| Short ID format invalid | `404 Not Found` (no database query) |
+| Mapping not found | `404 Not Found` |
+| Storage error | `503 Service Unavailable` |
+| Mapping found | `302 Found`, `Location: ipfs.lgtm.local/ipfs/<full_CID>`; the existing IPFS gateway serves the directory |
+
+Status: C.
+
+## 10. Profiling lifecycle (bonus)
+
+Whole section: **P** / **V**. Not a confirmed capability.
+
+| Stage | Rule | Status |
+|---|---|---|
+| Enablement | Optional ("Profiling enabled?" check before execution) | P; scope (global or per request) **D** |
+| Initialisation | Before execution starts, inside the WASI sandbox; same sandbox policies apply | P |
+| Collection | During execution only; sources listed in [observability.md §7](observability.md#7-profiling-collection-and-export) | **V** |
+| Finalisation | After every execution outcome (success, runtime failure, resource-limit termination); attach execution context | P |
+| Export | Asynchronous, outside the response path; export failure logged only | P |
+| Failure | Not finalised → discard; execution result unaffected | P |
+
+This table is the single source for profiling failure isolation.
+
+## 11. Open questions
+
+| # | Question | Status |
+|---|---|---|
+| A1 | Which WASI runtime is used | Resolved → Wasmtime (§1.1) |
+| A2 | Toolchains, WASM targets and versions per language, including AssemblyScript WASI bridging | C: resolved → §4, §4.1 (2026-12-10); other languages **V** |
+| A3 | `POST /api/run` schema and HTTP status mapping. Requirements from `DESIGN.md`: distinguish limit types (time, memory, output) and runtime exit code; stdout and stderr separately with a truncation flag; diagnostics in a form that does not preclude per-line editor markers | **D** |
+| A4 | Slot count, verification bound, short ID length and retry limit (timeouts resolved → §6.1) | **D** |
+| A5 | Code identifier in traces for executions that never produce a CID | Resolved → [observability.md §3.4](observability.md#34-source-code-identification) |
+| A6 | Guest profiling feasibility and overhead within the 5 s / 10 MB limits, including whether the Wasmtime Go bindings expose the guest profiler | **V** |
+| A7 | Whether availability latency measured from the in-cluster peer reflects public-network propagation | **V** |
+| A8 | How the Wasmtime Go bindings enforce the 10 kB output cap during writes (bindings may only support file-backed stdout; candidates: in-memory pipe, size-limited tmpfs) | **V** |
+| A9 | Whether epoch interruption terminates a guest blocked in a host call (e.g. WASI `poll_oneoff` sleep); otherwise an outer wall-clock watchdog is required. `poll_oneoff` is denied at the import check (2026-12-09), which removes the sleep path; other blocking host calls remain to be checked | **V** |
+| A10 | How the runtime initialization timeout is enforced, since host-side module compilation is not covered by epoch interruption | **V** |
+| A11 | SQLite busy timeout for short URL generation | **D** |
+| A12 | Handling of pins created by an IPFS upload that timed out on the backend side. MUST be decided before the IPFS upload stage is implemented (human request 2026-12-09) | **D** |
