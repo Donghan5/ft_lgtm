@@ -1,0 +1,59 @@
+%% ft_lgtm — Infrastructure
+%% Implementation details: docs/specifications/infrastructure.md
+%% Dashed edge: proposed or not yet validated
+flowchart TB
+    User["User Browser"]
+    Ext["External IPFS Peer Network"]
+
+    subgraph VM["Virtual Machine"]
+        subgraph K8s["Local Kubernetes Cluster"]
+            Ingress["Ingress Controller"]
+
+            subgraph App["Application Layer"]
+                FE["Frontend<br/>static web server"]
+                BE["Backend — single replica<br/>API server · isolated compiler ·<br/>WASI runtime · availability verifier"]
+            end
+
+            subgraph IPFSL["IPFS Layer"]
+                Kubo["IPFS Node — Kubo<br/>gateway · RPC (ClusterIP) · swarm"]
+                Peer["Verification Peer — Kubo<br/>ephemeral repo · no direct peering"]
+            end
+
+            subgraph Obs["Observability Layer"]
+                Col["OpenTelemetry Collector"]
+                LGTM["Mimir · Loki · Tempo"]
+                Pyro["Pyroscope<br/>proposed"]
+                Graf["Grafana"]
+            end
+
+            subgraph Sources["Infrastructure Metric Sources"]
+                Exporters["Node Exporter · kube-state-metrics ·<br/>Kubelet / cAdvisor"]
+            end
+        end
+
+        Disk[("VM Local Persistent Storage")]
+    end
+
+    User -->|"HTTP via local DNS / hosts"| Ingress
+    Ingress -->|"lgtm.local /"| FE
+    Ingress -->|"lgtm.local /api, /s/"| BE
+    Ingress -->|"ipfs.lgtm.local"| Kubo
+    Ingress -->|"grafana.lgtm.local"| Graf
+
+    BE -->|"RPC + trace context"| Kubo
+    BE -->|"RPC: discover and retrieve by CID<br/>trace context on retrieval"| Peer
+    Kubo <-->|"P2P swarm"| Ext
+    Peer <-->|"P2P discovery and retrieval"| Ext
+
+    BE -->|OTLP| Col
+    Kubo -.->|"OTLP spans,<br/>version-specific, to validate"| Col
+    Peer -.->|"OTLP spans,<br/>version-specific, to validate"| Col
+    Col -->|scrape| Exporters
+    Col --> LGTM
+    BE -.->|"profiles, proposed"| Pyro
+    Graf -->|query| LGTM
+    Graf -.->|query| Pyro
+
+    BE -->|"PVC: SQLite short URLs"| Disk
+    Kubo -->|"PVC: IPFS repository"| Disk
+    Pyro -.->|PVC| Disk
