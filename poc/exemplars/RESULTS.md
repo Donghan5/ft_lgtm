@@ -45,5 +45,21 @@ cd /vagrant/poc/exemplars
 
 - 앱은 실제 컴파일과 실행 대신 시간만 흉내 낸다.
 - 저장소가 모두 emptyDir라 Pod를 재시작하면 데이터가 사라진다.
-- 네트워크 정책(N1–N3)은 적용하지 않았다.
+- 재실행(§6)에서는 데이터 경로만 확인했다. headless Chrome 클릭은 다시 하지 않았다.
 - p95 패널 하나만 만들었다. PDF는 모든 지속 시간 그래프에서 점 클릭을 요구한다.
+
+## 6. G2 보완 재실행 (2026-12-11)
+
+처음 실행 때 `app`(backend 역할)에 K1 보안 설정이 없었고 N1–N3 네트워크 정책도 없었다. TS22(G2) 위반이다.
+사용자 결정(2026-12-11)에 따라 매니페스트를 고쳐 다시 실행했다.
+
+- `app`: K1 적용(UID 10050, `readOnlyRootFilesystem`, `capabilities.drop: [ALL]`, `seccompProfile: RuntimeDefault`).
+- N1: namespace 기본 ingress 차단. Traefik → `app`, `grafana`만 허용.
+- N2: `app`의 egress는 Collector(4317)와 DNS만.
+- N3: Mimir·Loki·Tempo는 Collector(쓰기)와 Grafana(조회)만, Collector는 `app`의 OTLP만 받는다.
+- 정책이 실제로 막는지 보려고 K1을 적용한 `probe` Pod를 두었다.
+
+결과(`logs/test.log` 두 번째 실행): 데이터 경로 11개, 정책 검사 14개, Traefik → Grafana 허용 1개, UID 확인 1개 모두 통과.
+N2는 정책이 없는 Traefik을 대조군으로 확인했다(`probe`는 연결되고 `app`은 거부). N3이 막는 대상으로는 N2를 따로 증명할 수 없기 때문이다.
+N2를 빼면 이 검사가 실패하는지는 확인하지 않았다(정책을 푸는 것이 G2 위반).
+정책을 걸어도 O4 판정은 그대로다. 차단된 연결은 연결 거부(curl 종료 코드 7)로 끝나며, 서비스가 꺼져도 같은 코드가 나오므로 `test.sh`는 대상 Pod가 Ready인지 먼저 확인한다.

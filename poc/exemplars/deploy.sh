@@ -37,6 +37,7 @@ main() {
   for name in mimir tempo loki collector grafana app; do
     kube rollout status "deployment/$name" --timeout=300s
   done
+  kube wait --for=condition=Ready pod/probe --timeout=120s
 }
 
 main

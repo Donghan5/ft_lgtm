@@ -86,3 +86,6 @@ cd /vagrant/poc/ipfs-k8s
 
 - 이 PoC의 hostPort 4001과 Traefik은 시험용 선택이다. 스펙의 D 항목은 정하지 않았다.
 - VM 재부팅과 새 VM에서의 설치는 시험하지 않았다.
+- 시험용 curl Pod(`backend`, `stranger`)에는 처음 실행 때 K1 보안 설정이 없었다. 2026-12-11 사용자 결정에 따라 `clients.yaml`에 K1을 넣었고(`backend`는 업로드 파일을 쓰므로 `/tmp` emptyDir 1Mi 추가),
+  다시 실행했다(`logs/test.log` 마지막 실행): 13개 모두 통과, 두 Pod 모두 UID 100에 읽기 전용 루트. 판정은 그대로다.
+  IPFS 노드에는 처음부터 K1이 적용되어 있었다. 오래 떠 있던 Kubo Pod는 배포 시점에 relay 주소가 없었고, 시험 중 재시작한 뒤 10 s 만에 생겼다.

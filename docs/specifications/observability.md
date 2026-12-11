@@ -208,6 +208,25 @@ Status: C.
 | Duration graph point → trace | Exemplar carrying trace ID on the request duration histogram | C; end-to-end path confirmed (O4, 2026-12-11) |
 | Availability latency point → verification trace (Deep IPFS bonus) | Exemplar on the availability latency histogram | C |
 
+#### 6.1.1 O4 PoC observations (2026-12-11)
+
+Code: `poc/exemplars/`. Versions: Mimir 3.2.7, Tempo 3.1.2, Loki 3.7.11, OpenTelemetry Collector contrib 0.167.0,
+Grafana 13.4.0, OTel Go SDK 1.48.0, Go 1.27, k3s v1.37.3, project VM. The app simulates compile and run timings; it does
+not compile or execute code.
+
+| Item | Observation |
+|---|---|
+| Graph point → trace | A point on the p95 duration panel opens the request trace in Tempo |
+| Trace → logs | The span's log link shows the request logs; Grafana 13.4.0 labels it "Related logs", not "Logs for this span" |
+| Error status | The failed span and the root span carry an error status |
+| First request | A new counter has no `rate()` value, so the p95 line was empty; the query falls back to the cumulative value, which shows a cumulative p95 while there are no requests |
+| Axis | Without a fixed range a slow point outside it is drawn at the top; the axis starts at 0–5 s |
+| Point count | Only some requests become points (SDK reservoir sampling and Grafana thinning) |
+| Percentile line | Estimated from histogram bucket bounds; exact values come from the points and traces |
+| Collector | The `batch` processor logs a deprecation warning in 0.167.0 |
+| Security posture | Re-run with K1 on the app and N1–N3 policies: data path unchanged; blocked connections end in connection refused |
+| Not covered | Browser clicks were not repeated after the policy re-run; only one p95 panel was built, while the subject requires points on every duration graph |
+
 ### 6.2 Structured logging
 
 | Rule | Status |

@@ -11,3 +11,33 @@ PASS  failed trace carries an error status
 PASS  logs found by trace ID
 PASS  Grafana rejects anonymous access (401)
 failures: 0
+
+== 2026-12-11T20:58:15+00:00
+PASS  slow request appears as an exemplar (571617b99fe4ac50540304ba0fcaccbd)
+PASS  slow trace has span 'POST /api/run'
+PASS  slow trace has span 'compilation'
+PASS  slow trace has span 'execution'
+PASS  failed request appears as an exemplar (86b2b34817310ff58d402e866c138c21)
+PASS  failed trace has span 'POST /api/run'
+PASS  failed trace has span 'compilation'
+PASS  failed trace has span 'execution'
+PASS  failed trace carries an error status
+PASS  logs found by trace ID
+PASS  Grafana rejects anonymous access (401)
+PASS  N1/N3 refuse probe -> mimir:9009
+PASS  N1/N3 refuse probe -> tempo:3200
+PASS  N1/N3 refuse probe -> tempo:4317
+PASS  N1/N3 refuse probe -> loki:3100
+PASS  N1/N3 refuse probe -> collector:4317
+PASS  N1/N3 refuse probe -> grafana:3000
+PASS  N1/N3 refuse probe -> app:8080
+PASS  N3 refuse app -> mimir:9009
+PASS  N3 refuse app -> tempo:3200
+PASS  N3 refuse app -> tempo:4317
+PASS  N3 refuse app -> loki:3100
+PASS  N3 refuse app -> grafana:3000
+PASS  control: probe reaches unrestricted Traefik
+PASS  N2 refuse app -> unrestricted Traefik
+PASS  N1 allows Traefik -> grafana (200)
+PASS  app runs as UID 10050
+failures: 0

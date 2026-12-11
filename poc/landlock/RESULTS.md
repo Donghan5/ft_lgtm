@@ -83,6 +83,7 @@ backend는 다른 Pod와 겹치지 않는 UID를 써야 한다. VM의 `vagrant` 
 | 2 | B4 자원 제한은 §4의 후보 값을 초기 값으로 사용. 메모리는 `RLIMIT_AS` 대신 `RLIMIT_DATA` |
 | 3 | backend UID는 10050 |
 | 4 | 컴파일러가 crash하면 출력을 버리고 고정 문구로 응답 |
+| 5 | 링크는 clang 대신 `wasm-ld`를 직접 실행. 인자는 이미지 빌드 때 `clang -###`에서 뽑고, clang 링크와 같은 모듈인지 테스트로 확인 |
 
 ## 7. 재현
 
