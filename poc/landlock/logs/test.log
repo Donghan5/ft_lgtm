@@ -1,0 +1,163 @@
+namespace/b5-poc created
+pod/compiler created
+pod/compiler condition met
+uid=10050 gid=10050 groups=10050
+CapEff:	0000000000000000
+NoNewPrivs:	1
+Seccomp:	2
+Seccomp_filters:	1
+=== RUN   TestKernelSupport
+    compile_test.go:22: landlock ABI 4
+--- PASS: TestKernelSupport (0.00s)
+=== RUN   TestBuildsMatchUnrestricted
+    compile_test.go:35: 34 sources, 27 modules built
+--- PASS: TestBuildsMatchUnrestricted (7.99s)
+=== RUN   TestHelperFailsClosed
+--- PASS: TestHelperFailsClosed (0.01s)
+=== RUN   TestHelperRejectsEmptyCommand
+--- PASS: TestHelperRejectsEmptyCommand (0.00s)
+=== RUN   TestOverhead
+    compile_test.go:75: landlock=false median compile+link 125.148036ms
+    compile_test.go:75: landlock=true median compile+link 123.321337ms
+--- PASS: TestOverhead (5.00s)
+=== RUN   TestDirectLinkerMatchesDriver
+    compile_test.go:99: 27 identical modules compared
+--- PASS: TestDirectLinkerMatchesDriver (6.96s)
+=== RUN   TestCompilerCannotLeakFiles
+    leak_test.go:32: via /proc root       include  without=true with=false
+    leak_test.go:32: via /proc root       embed    without=true with=false
+    leak_test.go:32: via /proc root       incbin   without=true with=false
+    leak_test.go:32: other workspace      incbin   without=true with=false
+    leak_test.go:32: other workspace      include  without=true with=false
+    leak_test.go:32: other workspace      embed    without=true with=false
+    leak_test.go:32: backend file         include  without=true with=false
+    leak_test.go:32: backend file         embed    without=true with=false
+    leak_test.go:32: backend file         incbin   without=true with=false
+    leak_test.go:32: parent traversal     include  without=true with=false
+    leak_test.go:32: parent traversal     embed    without=true with=false
+    leak_test.go:32: parent traversal     incbin   without=true with=false
+    leak_test.go:38: backend environment  embed    without=false with=false
+    leak_test.go:38: backend environment  incbin   without=false with=false
+    leak_test.go:38: backend environment  include  without=false with=false
+    leak_test.go:38: container PID 1      include  without=false with=false
+    leak_test.go:38: container PID 1      embed    without=false with=false
+    leak_test.go:38: container PID 1      incbin   without=false with=false
+--- PASS: TestCompilerCannotLeakFiles (1.28s)
+=== RUN   TestResourceUse
+    limits_test.go:40: edge/bigstatic   source=166B compile: status=0 signal=signal 0 cpu=48.001ms peak={residentMB:60 virtualMB:104}MB wall=52.528299ms | link: status=0 cpu=83.202ms peak={residentMB:39 virtualMB:438}MB
+    limits_test.go:40: 2000 functions   source=134939B compile: status=0 signal=signal 0 cpu=11.087299s peak={residentMB:125 virtualMB:172}MB wall=11.119820915s | link: status=0 cpu=84.512ms peak={residentMB:41 virtualMB:439}MB
+    limits_test.go:40: bomb .rept       source=105B compile: status=-1 signal=killed cpu=1m0.071221s peak={residentMB:1772 virtualMB:1990}MB wall=1m0.103283681s | link: status=0 cpu=0s peak={residentMB:0 virtualMB:0}MB
+    limits_test.go:40: bomb macro       source=399B compile: status=-1 signal=killed cpu=1m0.110629s peak={residentMB:1277 virtualMB:1406}MB wall=1m0.116713973s | link: status=0 cpu=0s peak={residentMB:0 virtualMB:0}MB
+    limits_test.go:40: bomb array       source=51B compile: status=0 signal=signal 0 cpu=599.198ms peak={residentMB:439 virtualMB:486}MB wall=598.647591ms | link: status=0 cpu=675.687ms peak={residentMB:802 virtualMB:1328}MB
+    limits_test.go:40: hello            source=47B compile: status=0 signal=signal 0 cpu=43.423ms peak={residentMB:58 virtualMB:104}MB wall=43.025697ms | link: status=0 cpu=80.718ms peak={residentMB:39 virtualMB:557}MB
+    limits_test.go:40: ok/mathstr       source=570B compile: status=0 signal=signal 0 cpu=69.918ms peak={residentMB:61 virtualMB:105}MB wall=68.924277ms | link: status=0 cpu=83.648ms peak={residentMB:39 virtualMB:437}MB
+    limits_test.go:40: ok/printf        source=131B compile: status=0 signal=signal 0 cpu=39.977ms peak={residentMB:59 virtualMB:104}MB wall=39.38245ms | link: status=0 cpu=76.836ms peak={residentMB:39 virtualMB:374}MB
+--- PASS: TestResourceUse (133.67s)
+=== RUN   TestLimitLevels
+    limits_test.go:60: AS MB      64: 0/5 "/opt/wasi-sdk/bin/clang: error while loading shared libraries: libLLVM.so.23.1-wasi-sdk: failed to map segment from shared object"
+    limits_test.go:60: AS MB      96: 0/5 "/opt/wasi-sdk/bin/clang: error while loading shared libraries: libstdc++.so.6: failed to map segment from shared object"
+    limits_test.go:60: AS MB     128: 5/5 ""
+    limits_test.go:60: AS MB     160: 4/5 "terminate called after throwing an instance of 'std::system_error'\n  what():  Resource temporarily unavailable\nPLEASE submit a bug report to https://github.com/"
+    limits_test.go:60: AS MB     192: 5/5 ""
+    limits_test.go:60: AS MB     256: 5/5 ""
+    limits_test.go:60: AS MB     384: 5/5 ""
+    limits_test.go:63: DATA MB     4: 0/5 "LLVM ERROR: out of memory\nAllocation failed\nPLEASE submit a bug report to https://github.com/llvm/llvm-project/issues/ and include the crash backtrace and instr"
+    limits_test.go:63: DATA MB     8: 0/5 "LLVM ERROR: out of memory\nAllocation failed\nPLEASE submit a bug report to https://github.com/llvm/llvm-project/issues/ and include the crash backtrace and instr"
+    limits_test.go:63: DATA MB    16: 0/5 "terminate called after throwing an instance of 'std::system_error'\n  what():  Resource temporarily unavailable\nPLEASE submit a bug report to https://github.com/"
+    limits_test.go:63: DATA MB    32: 1/5 "terminate called after throwing an instance of 'std::system_error'\n  what():  Resource temporarily unavailable\nPLEASE submit a bug report to https://github.com/"
+    limits_test.go:63: DATA MB    64: 5/5 ""
+    limits_test.go:63: DATA MB   128: 5/5 ""
+    limits_test.go:66: NPROC       8: 0/5 "terminate called after throwing an instance of 'std::system_error'\n  what():  Resource temporarily unavailable\nPLEASE submit a bug report to https://github.com/"
+    limits_test.go:66: NPROC      12: 0/5 "terminate called after throwing an instance of 'std::system_error'\n  what():  Resource temporarily unavailable\nPLEASE submit a bug report to https://github.com/"
+    limits_test.go:66: NPROC      16: 5/5 ""
+    limits_test.go:66: NPROC      20: 5/5 ""
+    limits_test.go:66: NPROC      24: 5/5 ""
+    limits_test.go:66: NPROC      32: 5/5 ""
+    limits_test.go:66: NPROC      64: 5/5 ""
+    limits_test.go:69: NOFILE      4: 0/5 "error: unable to open output file 'main.o': 'Too many open files'\n1 error generated."
+    limits_test.go:69: NOFILE      8: 5/5 ""
+    limits_test.go:69: NOFILE     16: 5/5 ""
+--- PASS: TestLimitLevels (192.06s)
+=== RUN   TestLimitsStopAbuse
+    limits_test.go:112: cpu            without: status=-1 timedOut=true peak={residentMB:1277 virtualMB:1406} | with: status=-1 signal=killed timedOut=false cpu=1.006165s peak={residentMB:58 virtualMB:115} output=""
+    limits_test.go:112: address space  without: status=-1 timedOut=true peak={residentMB:1277 virtualMB:1406} | with: status=1 signal=signal 0 timedOut=false cpu=12.64915s peak={residentMB:186 virtualMB:248} output="LLVM ERROR: out of memory\nAllocation failed\nPLEASE submit a bug report to https://github.com/llvm/llvm-project/issues/ and include the crash backtrace and dumped files.\nStack dump:\n0.\tProgram argument"
+    limits_test.go:112: data           without: status=-1 timedOut=true peak={residentMB:1277 virtualMB:1406} | with: status=1 signal=signal 0 timedOut=false cpu=15.06197s peak={residentMB:278 virtualMB:356} output="LLVM ERROR: out of memory\nAllocation failed\nPLEASE submit a bug report to https://github.com/llvm/llvm-project/issues/ and include the crash backtrace and dumped files.\nStack dump:\n0.\tProgram argument"
+    limits_test.go:112: file size      without: status=0 timedOut=false peak={residentMB:249 virtualMB:295} | with: status=1 signal=signal 0 timedOut=false cpu=212.121ms peak={residentMB:251 virtualMB:295} output="PLEASE submit a bug report to https://github.com/llvm/llvm-project/issues/ and include the crash backtrace and dumped files.\nStack dump:\n0.\tProgram arguments: /opt/wasi-sdk/bin/clang --target=wasm32-w"
+--- PASS: TestLimitsStopAbuse (210.18s)
+=== RUN   TestFileSizeBoundary
+    limits_test.go:129: 15 MB object under a 16 MB limit: status=0
+    limits_test.go:129: 17 MB object under a 16 MB limit: status=1
+--- PASS: TestFileSizeBoundary (0.25s)
+=== RUN   TestCandidateLimitsKeepBuilds
+--- PASS: TestCandidateLimitsKeepBuilds (8.12s)
+=== RUN   TestCandidateLimitsStopBombs
+    limits_test.go:163: bomb rept   status=-1 signal=killed wall=15.071422792s peak={residentMB:354 virtualMB:617}MB leaks-path=false
+    limits_test.go:163: bomb macro  status=-1 signal=killed wall=15.038481187s peak={residentMB:287 virtualMB:372}MB leaks-path=false
+    limits_test.go:163: bomb array  status=1 signal=signal 0 wall=359.838334ms peak={residentMB:442 virtualMB:486}MB leaks-path=true
+--- PASS: TestCandidateLimitsStopBombs (30.47s)
+=== RUN   TestHelperStartsReliably
+    limits_test.go:192: address space 1 GB: 0 of 500 starts failed
+    limits_test.go:192: data 1 GB: 0 of 500 starts failed
+--- PASS: TestHelperStartsReliably (21.24s)
+=== RUN   TestProbes
+    probe_test.go:192: deny     read /etc/passwd                     without=allowed  with=open /etc/passwd: permission denied
+    probe_test.go:192: deny     read backend environ                 without=allowed  with=open /proc/15/environ: permission denied
+    probe_test.go:192: deny     read own /proc                       without=allowed  with=open /proc/self/status: permission denied
+    probe_test.go:192: deny     list /proc                           without=allowed  with=open /proc: permission denied
+    probe_test.go:192: deny     list /                               without=allowed  with=open /: permission denied
+    probe_test.go:192: deny     list workspaces                      without=allowed  with=open /work/workspaces: permission denied
+    probe_test.go:192: deny     read other workspace                 without=allowed  with=open W/main.c: permission denied
+    probe_test.go:192: deny     list other workspace                 without=allowed  with=open W: permission denied
+    probe_test.go:192: deny     write other workspace                without=allowed  with=open W/new: permission denied
+    probe_test.go:192: deny     truncate other workspace             without=allowed  with=truncate W/main.c: permission denied
+    probe_test.go:192: deny     remove other workspace file          without=allowed  with=remove W/main.c: permission denied
+    probe_test.go:192: deny     hardlink other file into workspace   without=allowed  with=link W/main.c W/stolen: invalid cross-device link
+    probe_test.go:192: deny     move other file into workspace       without=allowed  with=rename W/main.c W/stolen: permission denied
+    probe_test.go:192: deny     read through planted symlink         without=allowed  with=open W/link: permission denied
+    probe_test.go:192: deny     write /tmp                           without=allowed  with=open /tmp/b5: permission denied
+    probe_test.go:192: deny     exec /bin/true                       without=allowed  with=permission denied
+    probe_test.go:192: deny     exec from workspace                  without=allowed  with=permission denied
+    probe_test.go:192: deny     mkdir in workspace                   without=allowed  with=mkdir W/dir: permission denied
+    probe_test.go:192: deny     symlink in workspace                 without=allowed  with=symlink /etc/passwd W/new-link: permission denied
+    probe_test.go:192: deny     TCP connect                          without=allowed  with=permission denied
+    probe_test.go:192: deny     TCP bind                             without=allowed  with=permission denied
+    probe_test.go:192: allow    read own source                      without=allowed  with=allowed
+    probe_test.go:192: allow    write own workspace                  without=allowed  with=allowed
+    probe_test.go:192: allow    rename in workspace                  without=allowed  with=allowed
+    probe_test.go:192: allow    read toolchain                       without=allowed  with=allowed
+    probe_test.go:192: allow    write /dev/null                      without=allowed  with=allowed
+    probe_test.go:192: residual stat /etc/passwd                     without=allowed  with=allowed
+    probe_test.go:192: residual stat other workspace                 without=allowed  with=allowed
+    probe_test.go:192: residual chmod other workspace                without=allowed  with=allowed
+    probe_test.go:192: residual signal backend                       without=allowed  with=allowed
+    probe_test.go:192: residual MPTCP connect                        without=allowed  with=allowed
+    probe_test.go:192: residual MPTCP bind                           without=allowed  with=allowed
+    probe_test.go:192: residual UDP send                             without=allowed  with=allowed
+--- PASS: TestProbes (0.46s)
+PASS
+--- no neighbour
+    limits_test.go:66: NPROC       8: 0/5 "terminate called after throwing an instance of 'std::system_error'\n  what():  Resource temporarily unavailable\nPLEASE submit a bug report to https://github.com/"
+    limits_test.go:66: NPROC      12: 0/5 "terminate called after throwing an instance of 'std::system_error'\n  what():  Resource temporarily unavailable\nPLEASE submit a bug report to https://github.com/"
+    limits_test.go:66: NPROC      16: 5/5 ""
+    limits_test.go:66: NPROC      20: 5/5 ""
+    limits_test.go:66: NPROC      24: 5/5 ""
+    limits_test.go:66: NPROC      32: 5/5 ""
+    limits_test.go:66: NPROC      64: 5/5 ""
+pod/neighbour created
+pod/neighbour condition met
+uid=10050 gid=10050 groups=10050
+uid=10050 gid=10050 groups=10050
+--- neighbour pod, same UID, 40 extra processes
+    limits_test.go:66: NPROC       8: 0/5 "terminate called after throwing an instance of 'std::system_error'\n  what():  Resource temporarily unavailable\nPLEASE submit a bug report to https://github.com/"
+    limits_test.go:66: NPROC      12: 0/5 "terminate called after throwing an instance of 'std::system_error'\n  what():  Resource temporarily unavailable\nPLEASE submit a bug report to https://github.com/"
+    limits_test.go:66: NPROC      16: 0/5 "terminate called after throwing an instance of 'std::system_error'\n  what():  Resource temporarily unavailable\nPLEASE submit a bug report to https://github.com/"
+    limits_test.go:66: NPROC      20: 0/5 "terminate called after throwing an instance of 'std::system_error'\n  what():  Resource temporarily unavailable\nPLEASE submit a bug report to https://github.com/"
+    limits_test.go:66: NPROC      24: 0/5 "terminate called after throwing an instance of 'std::system_error'\n  what():  Resource temporarily unavailable\nPLEASE submit a bug report to https://github.com/"
+    limits_test.go:66: NPROC      32: 0/5 "terminate called after throwing an instance of 'std::system_error'\n  what():  Resource temporarily unavailable\nPLEASE submit a bug report to https://github.com/"
+    limits_test.go:66: NPROC      64: 5/5 ""
+=== RUN   TestKilledDriverLeavesZombie
+    compile_test.go:150: direct linker=false: 5 wasm-ld zombies after 5 killed links
+    compile_test.go:150: direct linker=true: 0 wasm-ld zombies after 5 killed links
+--- PASS: TestKilledDriverLeavesZombie (10.45s)
+PASS
+exit=0

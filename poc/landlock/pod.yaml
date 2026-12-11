@@ -1,0 +1,37 @@
+apiVersion: v1
+kind: Namespace
+metadata: {name: b5-poc}
+---
+apiVersion: v1
+kind: Pod
+metadata: {name: compiler, namespace: b5-poc}
+spec:
+  automountServiceAccountToken: false
+  enableServiceLinks: false
+  restartPolicy: Never
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 10050
+    runAsGroup: 10050
+    fsGroup: 10050
+    seccompProfile: {type: RuntimeDefault}
+  containers:
+    - name: compiler
+      image: ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391
+      command: [sleep, infinity]
+      env:
+        - {name: B5_CANARY, value: canary-7d1f0c52}
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities: {drop: [ALL]}
+        readOnlyRootFilesystem: true
+      volumeMounts:
+        - {name: toolchain, mountPath: /opt/wasi-sdk, readOnly: true}
+        - {name: poc, mountPath: /opt/b5, readOnly: true}
+        - {name: work, mountPath: /work}
+        - {name: tmp, mountPath: /tmp}
+  volumes:
+    - {name: toolchain, hostPath: {path: /home/vagrant/a2/wasi-sdk, type: Directory}}
+    - {name: poc, hostPath: {path: /home/vagrant/b5, type: Directory}}
+    - {name: work, emptyDir: {sizeLimit: 2Gi}}
+    - {name: tmp, emptyDir: {sizeLimit: 16Mi}}

@@ -92,8 +92,8 @@ Response outcomes are not execution-counter outcomes; their classification is de
 | Item | Specification | Status |
 |---|---|---|
 | Interface | One common compiler interface; one strategy per language (C, Rust, Go, AssemblyScript), selected from the request language | C |
-| Isolation | Compiler runs as an isolated process inside a per-request temporary workspace; fixed argv, environment allowlist, resource limits, Landlock (**V**): [`rules/security.md`](../../rules/security.md) §1 | C (2026-12-09) |
-| Compiler limits | CPU, memory, wall time, process count; configured independently of WASI runtime limits | C; wall time: §6.1; other values **D** |
+| Isolation | Compiler runs as an isolated process inside a per-request temporary workspace; fixed argv, environment allowlist, resource limits, Landlock: [`rules/security.md`](../../rules/security.md) §1 | C (2026-12-09; Landlock 2026-12-11) |
+| Compiler limits | CPU, memory, wall time, process count; configured independently of WASI runtime limits. CPU 15 s, memory (`RLIMIT_DATA`) 1 GB, file size 16 MB, open files 64, processes 64; wall time: §6.1 | C (initial, 2026-12-11) |
 | Output check | Module must target the expected WASM target and import only allowed WASI functions; otherwise → compilation error naming the denied import. Allowlist: [`rules/security.md`](../../rules/security.md) I1 (list confirmed for C, 2026-12-10) | C (2026-12-09) |
 | Toolchain (C) | wasi-sdk 34.0, target `wasm32-wasip1`; compile and link as separate steps ([`rules/security.md`](../../rules/security.md) S3); linker stack size 1 MiB, inside the 10 MB memory limit; `clock()` enabled through the wasi-libc process-clock emulation. `signal.h` and `setjmp.h` are not supported | C (2026-12-10) |
 | Toolchains (other languages) | Toolchain per language, WASM target and versions | **V** |
@@ -114,6 +114,19 @@ Code: `poc/a2-toolchain/`. Versions: wasi-sdk 34.0
 | Memory | A 20 MB static array is refused at instantiation; a 20 MB `malloc` returns `NULL` |
 | Standard library gaps | `clock()` and `signal.h` fail to build without the wasi-libc emulation flags; `setjmp.h` needs wasm exception handling |
 | Diagnostics | Toolchain paths and `/tmp/main-*.o` linker paths appear in diagnostics, so B3 alone does not satisfy S3. Separate compile and link steps remove the `/tmp` paths; toolchain header paths remain and must be stripped |
+
+### 4.2 B5 PoC observations (2026-12-11)
+
+Code: `poc/landlock/`. Versions: Linux 6.8.0-86 (Landlock ABI 4), k3s v1.37.3, wasi-sdk 34.0, Go 1.27.5,
+`golang.org/x/sys` v0.50.0, in a pod under the K1 security context. Not covered: the toolchain inside the backend image.
+
+| Item | Observation |
+|---|---|
+| File leaks | Without Landlock, `#include`, `#embed` and `.incbin` each leak other workspaces and backend-readable files (also through `../` and `/proc/<pid>/root`); with Landlock none does |
+| Ordinary builds | 34 sources give identical modules, diagnostics and exit codes with and without Landlock; median compile and link time differs by about 2 ms of 125 ms |
+| Limits | 34 sources build identically under the §4 limits, and three resource-exhausting sources are stopped |
+| Linking through clang | Killing the process group leaves a `wasm-ld` zombie unless PID 1 reaps it (5 of 5 kills), which would exhaust `RLIMIT_NPROC`. Running `wasm-ld` directly leaves none and gives identical modules |
+| Crash output | A crashing clang prints its command line with toolchain paths, even with `-fno-crash-diagnostics` ([`rules/security.md`](../../rules/security.md) S3) |
 
 ## 5. Sandbox restrictions (WASI runtime)
 

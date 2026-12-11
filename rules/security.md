@@ -26,8 +26,8 @@ Optional profiling and every bonus feature operate inside these rules; none of t
 | B1 | The backend builds the compiler argv; the request can choose only the language. No user-supplied flags | MUST |
 | B2 | `cmd.Env` is an explicit allowlist; the backend environment is never inherited | MUST |
 | B3 | The workspace has a random name and mode `0700` under a parent directory with mode `0711`; the compiler cwd is the workspace and the source is passed as the relative path `main.c` | MUST |
-| B4 | Resource limits (`RLIMIT_CPU`, `RLIMIT_AS`, `RLIMIT_FSIZE`, `RLIMIT_NOFILE`, `RLIMIT_NPROC`) are applied by re-executing the backend binary as a helper subcommand that calls `setrlimit` and then `exec`s the compiler. `RLIMIT_NPROC` counts per UID (backend threads included): leave a margin and allow at least 2 processes (clang + `wasm-ld`). Values: **D** until measured. Process group and reaping: R3 | MUST |
-| B5 | Landlock restricts the compiler to read-only toolchain paths and read / write on its own workspace (this also blocks `/proc` and other workspaces). Kernel support, compatibility with `seccompProfile: RuntimeDefault`, and whether `golang.org/x/sys/unix` suffices (otherwise `go-landlock`, a runtime dependency requiring approval) are **V**. Becomes MUST once validated; if validation fails, §9 residual risks apply | **V** |
+| B4 | Resource limits (`RLIMIT_CPU`, `RLIMIT_DATA`, `RLIMIT_FSIZE`, `RLIMIT_NOFILE`, `RLIMIT_NPROC`) are applied by re-executing the backend binary as a helper subcommand that calls `setrlimit` and then `exec`s the compiler. `RLIMIT_AS` is not used: it also counts address space that the Go runtime of the helper only reserves, and the helper can fail before `exec`. `RLIMIT_NPROC` counts every process of the UID on the VM, other pods included, hence the dedicated UID in K1. Values: `application.md` §4 (**C**, initial, 2026-12-11). Process group and reaping: R3 | MUST |
+| B5 | Landlock restricts the compiler to read-only toolchain paths and read / write on its own workspace (this also blocks `/proc` and other workspaces). Implemented with `golang.org/x/sys/unix`; if the rules cannot be applied, the compiler is not started. Not a network control: UDP and MPTCP pass (N2). Validated by the B5 PoC (**C**, 2026-12-11; `application.md` §4.2) | MUST |
 | B6 | Bubblewrap, nsjail and per-slot UIDs are not used (they need user namespaces or `CAP_SETUID`, contradicting K1) | MUST |
 
 ## 2. WASI runtime
@@ -48,7 +48,7 @@ Two layers: the post-compile import check (`application.md` §4) and the runtime
 |---|---|---|
 | S1 | Two size caps: HTTP body cap in `internal/httpapi`, source size cap in `internal/run`; the body cap exceeds the source cap. Values: A3, **D** | MUST |
 | S2 | A response carries only the outcome, guest stdout / stderr and truncation flag, compiler diagnostics, trap kind, exit code, CID / IPFS URL and short URL (bonus). Never Go error strings, host paths or wrapped internal messages. An internal error returns a fixed message and the `trace_id` | MUST |
-| S3 | Diagnostics contain no host path. Compilation (`-c`) and linking are separate steps using relative paths inside the workspace (B3), with crash diagnostics disabled, so no temporary path appears; the toolchain path prefix is removed before the response (A2 PoC, 2026-12-10) | MUST |
+| S3 | Diagnostics contain no host path. Compilation (`-c`) and linking are separate steps using relative paths inside the workspace (B3), with crash diagnostics disabled, so no temporary path appears; the toolchain path prefix is removed before the response (A2 PoC, 2026-12-10). When the compiler or linker crashes, its output is discarded and the response carries a fixed message (2026-12-11) | MUST |
 | S4 | `GET /s/:short_id` builds `Location` from the configured gateway base and the re-validated CID, never from a stored string (bonus; applies when implemented) | MUST |
 | S5 | The IPFS directory contains only the source and the execution output | MUST |
 | S6 | Frontend and API share the origin `lgtm.local`; no CORS headers. Responses set `Content-Security-Policy: default-src 'self'` and `X-Content-Type-Options: nosniff` (where they are set: decided at implementation) | MUST |
@@ -58,7 +58,7 @@ Two layers: the post-compile import check (`application.md` §4) and the runtime
 
 | ID | Rule | Level |
 |---|---|---|
-| K1 | Frontend, backend, IPFS node and verification peer: `runAsNonRoot`, `allowPrivilegeEscalation: false`, `capabilities.drop: [ALL]`, `seccompProfile: RuntimeDefault`, `readOnlyRootFilesystem: true`. Writable paths only through emptyDir or PVC; the workspace emptyDir has a `sizeLimit`. Whether the Kubo image runs under these settings is **V**; if not, it moves to the K2 table | MUST |
+| K1 | Frontend, backend, IPFS node and verification peer: `runAsNonRoot`, `allowPrivilegeEscalation: false`, `capabilities.drop: [ALL]`, `seccompProfile: RuntimeDefault`, `readOnlyRootFilesystem: true`. Writable paths only through emptyDir or PVC; the workspace emptyDir has a `sizeLimit`. The backend runs as UID 10050, which no other workload uses (B4, 2026-12-11). Whether the Kubo image runs under these settings is **V**; if not, it moves to the K2 table | MUST |
 | K2 | Third-party workloads (Grafana, Loki, Tempo, Mimir, Collector, kube-state-metrics, Node Exporter) keep upstream defaults; every setting weaker than K1 is listed in the table below with its reason | MUST |
 | K3 | `automountServiceAccountToken: false`, except the Collector and kube-state-metrics | MUST |
 | K4 | RBAC verbs are `get`, `list`, `watch` only; no wildcards; no access to `secrets`. Only the two bindings in `infrastructure.md` §7 exist | MUST |
@@ -87,7 +87,7 @@ How the verification peer is prevented from peering directly with the IPFS node 
 
 | ID | Rule | Level |
 |---|---|---|
-| X1 | The backend holds no secret in environment variables, files or mounts. The compiler runs under the same UID and can read `/proc/1/environ` until B5 is validated | MUST |
+| X1 | The backend holds no secret in environment variables, files or mounts. The compiler runs under the same UID and can read `/proc/1/environ` until B5 is implemented | MUST |
 | X2 | The Kubo RPC API has no auth token (it would violate X1); it is protected by N1 only | MUST |
 | X3 | Secrets are never committed. The Makefile generates them at deploy time into Kubernetes Secrets; values are never printed or logged | MUST |
 | X4 | SQLite stores only short ID → CID. Queries are parameterized; no SQL built from strings. Database file mode `0600`; the PVC is mounted by the backend only | MUST |
@@ -129,7 +129,8 @@ Reviewer isolation: `agent-workflow.md` §7.
 
 | Risk | Condition | Handling |
 |---|---|---|
-| Compiler reads other concurrent workspaces or `/proc/1/environ` | Until B5 is validated | Mitigated by B3 and X1; stated in README and at evaluation if B5 fails |
+| Compiler reads other concurrent workspaces or `/proc/1/environ` | Until B5 is implemented | Mitigated by B3 and X1 |
+| A compromised compiler process signals the backend (same UID), changes modes or checks existence of other workspaces' files, or sends UDP / MPTCP | Always: not covered by Landlock ABI 4 | No way to do this from C source alone was found (B5 PoC); network: N2 |
 | IPFS storage exhaustion through repeated runs (every upload is pinned) | Always | Per-upload size bounded by S1; stated in README. Rate limiting is revisited when bonus work starts |
 | Network policies not enforced | Until §5 enforcement is validated | Deny tests; do not claim isolation before they pass |
 
@@ -140,7 +141,7 @@ Status: nothing is configured yet. Until a mechanism is configured, the rule is 
 | Rule | Mechanism | Status |
 |---|---|---|
 | B1–B4, S3 | Compiler adapter tests (env contents, workspace modes, limits applied, fork / file-read fixtures per G1) | Not configured |
-| B5 | Landlock PoC | **V** |
+| B5 | Compiler adapter tests (file-read fixtures per G1) | Not configured |
 | I1 | Import-check tests with fixtures importing each denied function | Not configured |
 | I2–I5 | Sandbox tests (memory, time, output, no preopen); I5 configuration comparison test | Not configured |
 | S1, S2, S4, S6 | `internal/httpapi` tests (oversized body, internal error body, redirect target, headers) | Not configured |
