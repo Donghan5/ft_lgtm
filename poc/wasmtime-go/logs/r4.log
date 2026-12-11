@@ -1,0 +1,77 @@
+=== RUN   TestPatchedRuntimeIsLinked
+--- PASS: TestPatchedRuntimeIsLinked (0.02s)
+=== RUN   TestChildR4ParentStaysClean
+    r4_child_test.go:72: round 1: native -80 kB, files 7 -> 7, goroutines 2 -> 2
+    r4_child_test.go:72: round 2: native -68 kB, files 7 -> 7, goroutines 2 -> 2
+    r4_child_test.go:72: round 3: native +40 kB, files 7 -> 7, goroutines 2 -> 2
+    r4_child_test.go:72: round 4: native +0 kB, files 7 -> 7, goroutines 2 -> 2
+    r4_child_test.go:72: round 5: native +324 kB, files 7 -> 7, goroutines 2 -> 2
+    r4_child_test.go:78: 150 of 150 cancelled runs were cancelled after initialization
+--- PASS: TestChildR4ParentStaysClean (31.66s)
+=== RUN   TestR4SharedEngine
+=== RUN   TestR4SharedEngine/hello
+    r4_test.go:59: round 1, 1000 runs: native +2164 kB, mapped +260 kB, goroutines 4
+    r4_test.go:59: round 2, 1000 runs: native +128 kB, mapped +0 kB, goroutines 4
+    r4_test.go:59: round 3, 1000 runs: native +148 kB, mapped +256 kB, goroutines 4
+    r4_test.go:59: round 4, 1000 runs: native +232 kB, mapped +0 kB, goroutines 4
+=== RUN   TestR4SharedEngine/flood
+    r4_test.go:59: round 1, 1000 runs: native -100 kB, mapped +320 kB, goroutines 4
+    r4_test.go:59: round 2, 1000 runs: native +1812 kB, mapped +66376 kB, goroutines 4
+    r4_test.go:59: round 3, 1000 runs: native +800 kB, mapped +65928 kB, goroutines 4
+    r4_test.go:59: round 4, 1000 runs: native +264 kB, mapped +352 kB, goroutines 4
+=== RUN   TestR4SharedEngine/divide_zero
+    r4_test.go:59: round 1, 1000 runs: native +64 kB, mapped +0 kB, goroutines 4
+    r4_test.go:59: round 2, 1000 runs: native -104 kB, mapped +0 kB, goroutines 4
+    r4_test.go:59: round 3, 1000 runs: native +296 kB, mapped +0 kB, goroutines 4
+    r4_test.go:59: round 4, 1000 runs: native -72 kB, mapped +0 kB, goroutines 4
+=== RUN   TestR4SharedEngine/exit3
+    r4_test.go:59: round 1, 1000 runs: native +64 kB, mapped +64 kB, goroutines 4
+    r4_test.go:59: round 2, 1000 runs: native +256 kB, mapped +0 kB, goroutines 4
+    r4_test.go:59: round 3, 1000 runs: native -384 kB, mapped +512 kB, goroutines 4
+    r4_test.go:59: round 4, 1000 runs: native +640 kB, mapped +0 kB, goroutines 4
+=== RUN   TestR4SharedEngine/static20
+    r4_test.go:59: round 1, 1000 runs: native +712 kB, mapped +0 kB, goroutines 4
+    r4_test.go:59: round 2, 1000 runs: native -668 kB, mapped +0 kB, goroutines 4
+    r4_test.go:59: round 3, 1000 runs: native +1080 kB, mapped +0 kB, goroutines 4
+    r4_test.go:59: round 4, 1000 runs: native -420 kB, mapped +0 kB, goroutines 4
+--- PASS: TestR4SharedEngine (136.34s)
+    --- PASS: TestR4SharedEngine/hello (28.25s)
+    --- PASS: TestR4SharedEngine/flood (29.91s)
+    --- PASS: TestR4SharedEngine/divide_zero (6.74s)
+    --- PASS: TestR4SharedEngine/exit3 (6.61s)
+    --- PASS: TestR4SharedEngine/static20 (64.82s)
+=== RUN   TestR4EnginePerRun
+    r4_test.go:65: round 1, 1000 runs: native +5096 kB, mapped +0 kB, goroutines 2
+    r4_test.go:65: round 2, 1000 runs: native +6256 kB, mapped +0 kB, goroutines 2
+    r4_test.go:65: round 3, 1000 runs: native +6832 kB, mapped +320 kB, goroutines 2
+    r4_test.go:65: round 4, 1000 runs: native +6696 kB, mapped +512 kB, goroutines 2
+--- PASS: TestR4EnginePerRun (29.84s)
+=== RUN   TestR4EnginePerRunWithGC
+    r4_test.go:69: round 1, 1000 runs: native +392 kB, mapped +0 kB, goroutines 2
+    r4_test.go:69: round 2, 1000 runs: native +1316 kB, mapped +0 kB, goroutines 2
+    r4_test.go:69: round 3, 1000 runs: native +2688 kB, mapped +0 kB, goroutines 2
+    r4_test.go:69: round 4, 1000 runs: native +1408 kB, mapped +0 kB, goroutines 2
+--- PASS: TestR4EnginePerRunWithGC (29.67s)
+=== RUN   TestR4SharedEngineWithGC
+    r4_test.go:75: round 1, 1000 runs: native +384 kB, mapped +0 kB, goroutines 3
+    r4_test.go:75: round 2, 1000 runs: native -924 kB, mapped +0 kB, goroutines 3
+    r4_test.go:75: round 3, 1000 runs: native +100 kB, mapped +0 kB, goroutines 3
+    r4_test.go:75: round 4, 1000 runs: native -328 kB, mapped +0 kB, goroutines 3
+--- PASS: TestR4SharedEngineWithGC (28.12s)
+=== RUN   TestR4ImportListing
+    r4_test.go:93: round 1, 1000 runs: native +0 kB, mapped +0 kB, goroutines 3
+    r4_test.go:93: round 2, 1000 runs: native +0 kB, mapped +0 kB, goroutines 3
+    r4_test.go:93: round 3, 1000 runs: native +3064 kB, mapped +0 kB, goroutines 3
+    r4_test.go:93: round 4, 1000 runs: native +4008 kB, mapped +0 kB, goroutines 3
+--- PASS: TestR4ImportListing (0.04s)
+=== RUN   TestR4ControlWithoutModuleClose
+    r4_test.go:103: round 1, 1000 runs: native +40064 kB, mapped +40000 kB, goroutines 3
+    r4_test.go:103: round 2, 1000 runs: native +41856 kB, mapped +40000 kB, goroutines 3
+    r4_test.go:103: round 3, 1000 runs: native +44288 kB, mapped +40000 kB, goroutines 3
+    r4_test.go:103: round 4, 1000 runs: native +49664 kB, mapped +40000 kB, goroutines 3
+--- PASS: TestR4ControlWithoutModuleClose (27.13s)
+=== RUN   TestR4DoubleCloseAndUseAfterClose
+    r4_test.go:118: use after close panics with object has been closed already
+--- PASS: TestR4DoubleCloseAndUseAfterClose (0.01s)
+PASS
+ok  	ft_lgtm/poc/wasmtime-go	282.863s

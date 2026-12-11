@@ -1,0 +1,137 @@
+=== RUN   TestChildA9AllAllowedImportsHaveFixtures
+--- PASS: TestChildA9AllAllowedImportsHaveFixtures (0.00s)
+=== RUN   TestChildA9HostCallReturns
+    a9_child_test.go:143: write max vectors        exited errno=0 trap="" execution=28.838091ms
+    a9_child_test.go:143: write max bad vectors    exited errno=21 trap="" execution=820.359µs
+    a9_child_test.go:143: read stdin 10 MB         exited errno=0 trap="" execution=838.62µs
+    a9_child_test.go:143: read stdin max vectors   exited errno=0 trap="" execution=850.43µs
+    a9_child_test.go:143: read stdout              exited errno=8 trap="" execution=797.182µs
+    a9_child_test.go:143: read unknown fd          exited errno=8 trap="" execution=1.001818ms
+    a9_child_test.go:143: close stdin              exited errno=0 trap="" execution=867.356µs
+    a9_child_test.go:143: close stdout             exited errno=0 trap="" execution=852.818µs
+    a9_child_test.go:143: seek stdin               exited errno=70 trap="" execution=1.047687ms
+    a9_child_test.go:143: seek stdout              exited errno=70 trap="" execution=768.651µs
+    a9_child_test.go:143: fdstat stdin             exited errno=0 trap="" execution=910.932µs
+    a9_child_test.go:143: fdstat stdout            exited errno=0 trap="" execution=1.06569ms
+    a9_child_test.go:143: args                     exited errno=0 trap="" execution=356.13µs
+    a9_child_test.go:143: args sizes               exited errno=0 trap="" execution=346.828µs
+    a9_child_test.go:143: environ                  exited errno=0 trap="" execution=207.887µs
+    a9_child_test.go:143: environ sizes            exited errno=0 trap="" execution=459.279µs
+    a9_child_test.go:143: clock realtime           exited errno=0 trap="" execution=324.557µs
+    a9_child_test.go:143: clock monotonic          exited errno=0 trap="" execution=461.594µs
+    a9_child_test.go:143: clock resolution         exited errno=0 trap="" execution=200.587µs
+    a9_child_test.go:143: random 10 MB             exited errno=0 trap="" execution=202.500846ms
+    a9_child_test.go:143: yield                    exited errno=0 trap="" execution=55.647µs
+--- PASS: TestChildA9HostCallReturns (0.43s)
+=== RUN   TestChildA9HostCallLoop
+    a9_child_test.go:154: write max vectors        timed-out       execution=5.001796098s peak=19 MB
+    a9_child_test.go:154: write max bad vectors    timed-out       execution=4.998158247s peak=25 MB
+    a9_child_test.go:154: read stdin 10 MB         timed-out       execution=4.998577307s peak=20 MB
+    a9_child_test.go:154: read stdin max vectors   timed-out       execution=4.997531525s peak=20 MB
+    a9_child_test.go:154: read stdout              timed-out       execution=4.995389143s peak=20 MB
+    a9_child_test.go:154: read unknown fd          timed-out       execution=4.999214291s peak=19 MB
+    a9_child_test.go:154: close stdin              timed-out       execution=4.99819007s peak=20 MB
+    a9_child_test.go:154: close stdout             timed-out       execution=4.997351418s peak=20 MB
+    a9_child_test.go:154: seek stdin               timed-out       execution=4.998188794s peak=19 MB
+    a9_child_test.go:154: seek stdout              timed-out       execution=4.998902167s peak=20 MB
+    a9_child_test.go:154: fdstat stdin             timed-out       execution=4.998174198s peak=19 MB
+    a9_child_test.go:154: fdstat stdout            timed-out       execution=4.997633671s peak=20 MB
+    a9_child_test.go:154: args                     timed-out       execution=4.9987913s peak=19 MB
+    a9_child_test.go:154: args sizes               timed-out       execution=4.998743498s peak=19 MB
+    a9_child_test.go:154: environ                  timed-out       execution=4.998914143s peak=19 MB
+    a9_child_test.go:154: environ sizes            timed-out       execution=4.997504477s peak=19 MB
+    a9_child_test.go:154: clock realtime           timed-out       execution=4.998159882s peak=19 MB
+    a9_child_test.go:154: clock monotonic          timed-out       execution=4.998549014s peak=19 MB
+    a9_child_test.go:154: clock resolution         timed-out       execution=4.996958426s peak=19 MB
+    a9_child_test.go:154: random 10 MB             timed-out       execution=5.080394349s peak=39 MB
+    a9_child_test.go:154: yield                    timed-out       execution=4.998195003s peak=19 MB
+--- PASS: TestChildA9HostCallLoop (105.25s)
+=== RUN   TestChildA9Deadline
+    a9_child_test.go:166: spin                     timed-out       execution=4.998526455s peak=19 MB
+    a9_child_test.go:166: spin_yield               timed-out       execution=4.998139978s peak=19 MB
+    a9_child_test.go:166: spin_random              timed-out       execution=5.107384327s peak=35 MB
+    a9_child_test.go:166: spin_memset              timed-out       execution=5.000325555s peak=27 MB
+    a9_child_test.go:166: spin_empty_write         timed-out       execution=4.998263533s peak=25 MB
+    a9_child_test.go:166: spin_stdin               timed-out       execution=4.998227764s peak=20 MB
+    a9_child_test.go:166: spin_vectors             timed-out       execution=5.004693009s peak=19 MB
+    a9_child_test.go:166: spin_constructor         timed-out       execution=4.998160674s peak=19 MB
+    a9_child_test.go:166: print_then_spin          timed-out       execution=4.991456428s peak=21 MB
+    a9_child_test.go:172: start section            timed-out       execution=4.999142249s peak=19 MB
+--- PASS: TestChildA9Deadline (50.20s)
+=== RUN   TestChildA9Concurrent
+    a9_child_test.go:197: neighbour during 12 x write max vectors: exited in 50.828546ms
+    a9_child_test.go:188: write max vectors        timed-out       execution=5.000942999s peak=19 MB
+    a9_child_test.go:188: write max vectors        timed-out       execution=5.006909308s peak=19 MB
+    a9_child_test.go:188: write max vectors        timed-out       execution=5.013821293s peak=20 MB
+    a9_child_test.go:188: write max vectors        timed-out       execution=5.006616307s peak=19 MB
+    a9_child_test.go:188: write max vectors        timed-out       execution=5.012611737s peak=20 MB
+    a9_child_test.go:188: write max vectors        timed-out       execution=5.014747654s peak=20 MB
+    a9_child_test.go:188: write max vectors        timed-out       execution=5.010116339s peak=20 MB
+    a9_child_test.go:188: write max vectors        timed-out       execution=5.025077524s peak=19 MB
+    a9_child_test.go:188: write max vectors        timed-out       execution=5.014714436s peak=20 MB
+    a9_child_test.go:188: write max vectors        timed-out       execution=5.009962593s peak=19 MB
+    a9_child_test.go:188: write max vectors        timed-out       execution=5.017893424s peak=20 MB
+    a9_child_test.go:188: write max vectors        timed-out       execution=4.996485062s peak=20 MB
+    a9_child_test.go:197: neighbour during 12 x random 10 MB: exited in 39.257104ms
+    a9_child_test.go:188: random 10 MB             timed-out       execution=5.020804523s peak=39 MB
+    a9_child_test.go:188: random 10 MB             timed-out       execution=5.035343325s peak=39 MB
+    a9_child_test.go:188: random 10 MB             timed-out       execution=5.080633187s peak=39 MB
+    a9_child_test.go:188: random 10 MB             timed-out       execution=5.098858066s peak=39 MB
+    a9_child_test.go:188: random 10 MB             timed-out       execution=5.095663358s peak=39 MB
+    a9_child_test.go:188: random 10 MB             timed-out       execution=5.117049992s peak=39 MB
+    a9_child_test.go:188: random 10 MB             timed-out       execution=5.124358042s peak=39 MB
+    a9_child_test.go:188: random 10 MB             timed-out       execution=5.153692363s peak=39 MB
+    a9_child_test.go:188: random 10 MB             timed-out       execution=5.157376334s peak=39 MB
+    a9_child_test.go:188: random 10 MB             timed-out       execution=5.181748986s peak=39 MB
+    a9_child_test.go:188: random 10 MB             timed-out       execution=5.185088244s peak=39 MB
+    a9_child_test.go:188: random 10 MB             timed-out       execution=5.206395944s peak=39 MB
+    a9_child_test.go:197: neighbour during 12 x yield: exited in 46.371632ms
+    a9_child_test.go:188: yield                    timed-out       execution=4.99854507s peak=19 MB
+    a9_child_test.go:188: yield                    timed-out       execution=4.99028506s peak=19 MB
+    a9_child_test.go:188: yield                    timed-out       execution=4.992639657s peak=19 MB
+    a9_child_test.go:188: yield                    timed-out       execution=4.994529091s peak=20 MB
+    a9_child_test.go:188: yield                    timed-out       execution=4.992285345s peak=19 MB
+    a9_child_test.go:188: yield                    timed-out       execution=5.000574122s peak=19 MB
+    a9_child_test.go:188: yield                    timed-out       execution=4.997215721s peak=19 MB
+    a9_child_test.go:188: yield                    timed-out       execution=4.994585894s peak=19 MB
+    a9_child_test.go:188: yield                    timed-out       execution=4.993222176s peak=19 MB
+    a9_child_test.go:188: yield                    timed-out       execution=4.995789818s peak=20 MB
+    a9_child_test.go:188: yield                    timed-out       execution=4.99572769s peak=19 MB
+    a9_child_test.go:188: yield                    timed-out       execution=4.99947372s peak=19 MB
+--- PASS: TestChildA9Concurrent (15.35s)
+=== RUN   TestTrapsLeaveHostAlive
+    a9_test.go:90: recurse: trapped exit=0 trap="code 0" stdout=""
+    a9_test.go:90: divide_zero: trapped exit=0 trap="code 7" stdout=""
+    a9_test.go:90: out_of_bounds: trapped exit=0 trap="code 1" stdout=""
+    a9_test.go:90: abort: trapped exit=0 trap="code 9" stdout=""
+    a9_test.go:90: exit3: exited exit=3 trap="" stdout=""
+    a9_test.go:90: malloc20: exited exit=0 trap="" stdout="1\n"
+    a9_test.go:90: static20: refused exit=0 trap="memory minimum size of 337 pages exceeds memory limits" stdout=""
+    a9_test.go:90: hello: exited exit=0 trap="" stdout="hello, world\n"
+--- PASS: TestTrapsLeaveHostAlive (0.08s)
+=== RUN   TestChildMisbehaviour
+=== RUN   TestChildMisbehaviour/unknown_result
+=== RUN   TestChildMisbehaviour/skips_a_stage
+=== RUN   TestChildMisbehaviour/oversized_report
+=== RUN   TestChildMisbehaviour/fails_after_result
+=== RUN   TestChildMisbehaviour/hangs_at_the_end
+=== RUN   TestChildMisbehaviour/hangs_at_the_start
+=== RUN   TestChildMisbehaviour/endless_garbage
+=== RUN   TestChildMisbehaviour/silent_exit
+=== RUN   TestChildMisbehaviour/stops_after_result
+=== RUN   TestChildMisbehaviour/no_result
+--- PASS: TestChildMisbehaviour (4.05s)
+    --- PASS: TestChildMisbehaviour/unknown_result (0.00s)
+    --- PASS: TestChildMisbehaviour/skips_a_stage (0.00s)
+    --- PASS: TestChildMisbehaviour/oversized_report (0.00s)
+    --- PASS: TestChildMisbehaviour/fails_after_result (0.00s)
+    --- PASS: TestChildMisbehaviour/hangs_at_the_end (2.00s)
+    --- PASS: TestChildMisbehaviour/hangs_at_the_start (1.00s)
+    --- PASS: TestChildMisbehaviour/endless_garbage (0.01s)
+    --- PASS: TestChildMisbehaviour/silent_exit (0.00s)
+    --- PASS: TestChildMisbehaviour/stops_after_result (1.01s)
+    --- PASS: TestChildMisbehaviour/no_result (0.01s)
+=== RUN   TestPatchedRuntimeIsLinked
+--- PASS: TestPatchedRuntimeIsLinked (0.04s)
+PASS
+ok  	ft_lgtm/poc/wasmtime-go	175.417s
