@@ -168,7 +168,8 @@ If there are no problems, output only "No issues found."
 Claude always makes the changes. Apply all three layers of enforcement below; if any one cannot be applied, do not launch the reviewer.
 
 1. **Location isolation** — Reviewers run in a disposable copy created for each review, never in the project directory.
-2. **Permission deny** — Session-only settings deny writes, command execution and network access (deny takes precedence over allow).
+2. **Permission deny** — Session-only settings deny writes and command execution (deny takes precedence over allow).
+   Read-only network tools (web search) are allowed; URL execution and downloads stay denied.
 3. **No response to approval prompts** — Claude never answers a reviewer's permission prompt.
 
 ### Procedure
@@ -187,7 +188,7 @@ Claude always makes the changes. Apply all three layers of enforcement below; if
 
 ### Reviewer launch arguments
 
-- **Gemini (agy)** — validated (2026-12-09, agy 1.5.27):
+- **Gemini (agy)** — validated (2026-12-09, agy 1.5.27; re-checked 2026-12-11, agy 1.5.29: writes and commands denied, web search allowed):
   ```sh
   herdr agent start <name> --kind agy --pane <id> -- \
     --mode plan --sandbox --settings "$REVIEW_DIR.agy-settings.json"
@@ -202,6 +203,7 @@ Claude always makes the changes. Apply all three layers of enforcement below; if
   ```
   - Keep the settings file **outside** the copy and generate it for each review. `--settings` is session-only and never saved.
   - `--mode plan`, `--sandbox` or `/permissions` alone do not block writes (validation failed). Always use them together with the deny settings above.
+  - agy 1.5.29 warns that `unsandboxed(*)` is invalid, but it is still the rule that denies shell commands. Keep it.
 - **Codex** — `herdr agent start <name> --kind codex --pane <id> -- -s read-only`
   - Not validated. Until it is validated the same way as agy, rely on location isolation.
 
