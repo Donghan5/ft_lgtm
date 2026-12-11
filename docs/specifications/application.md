@@ -138,7 +138,7 @@ One sandbox configuration is shared by all languages. No capability is granted u
 | Filesystem access | Disabled (no preopened directories) | C |
 | Memory | 10 MB | C |
 | Execution time | 5 s, enforced by Wasmtime epoch interruption (§6.1) | C |
-| Output size | 10 kB, shared cap across stdout + stderr | C |
+| Output size | 10 kB (10,240 bytes, 2026-12-11), shared cap across stdout + stderr | C |
 | Limit exceeded | Terminate execution → runtime / resource-limit error | C |
 | WASI runtime | Wasmtime, embedded via Go bindings | C (2026-12-09) |
 | Process isolation | Module compilation, instantiation and guest execution run in one child process per request, so they can be killed together | C (2026-12-10) |

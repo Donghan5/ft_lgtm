@@ -33,7 +33,7 @@ Details live in the owning specification section; this table is the summary.
 
 | Item | Specification | Result | Date |
 |---|---|---|---|
-| A2 C toolchain (wasi-sdk) and exact WASI import list (I1) | `application.md` §11 | pass | 2026-12-10 |
+| A2 C toolchain (wasi-sdk) and exact WASI import list (I1) | `application.md` §11 | not run | — |
 | A8 10 kB output cap | `application.md` §11 | pass | 2026-12-10 |
 | A9 epoch interruption vs blocking host calls | `application.md` §11 | not run | — |
 | A10 runtime initialization timeout | `application.md` §11 | pass | 2026-12-10 |
