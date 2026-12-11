@@ -30,14 +30,15 @@ Result values: `pass`, `fail`, `not run`.
 ## 3. Technical validation (PoC) verdicts
 
 Details live in the owning specification section; this table is the summary.
+A2, A9 and R4 were recorded by the agent on the human's explicit delegation after reviewing the results (2026-12-11).
 
 | Item | Specification | Result | Date |
 |---|---|---|---|
-| A2 C toolchain (wasi-sdk) and exact WASI import list (I1) | `application.md` §11 | not run | — |
+| A2 C toolchain (wasi-sdk) and exact WASI import list (I1) | `application.md` §11 | pass | 2026-12-10 |
 | A8 10 kB output cap | `application.md` §11 | pass | 2026-12-10 |
-| A9 epoch interruption vs blocking host calls | `application.md` §11 | not run | — |
+| A9 epoch interruption vs blocking host calls | `application.md` §11 | pass | 2026-12-11 |
 | A10 runtime initialization timeout | `application.md` §11 | pass | 2026-12-10 |
-| R4 explicit Wasmtime `Close` | `rules/clean-code.md` §1 | not run | — |
+| R4 explicit Wasmtime `Close` | `rules/clean-code.md` §1 | pass | 2026-12-11 |
 | B5 Landlock for the compiler | `rules/security.md` §1 | pass | 2026-12-11 |
 | O4 end-to-end exemplar path | `observability.md` §9 | pass | 2026-12-11 |
 | K1 Kubo image under the security context | `rules/security.md` §4 | pass | 2026-12-10 |
