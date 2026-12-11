@@ -93,7 +93,7 @@ Response outcomes are not execution-counter outcomes; their classification is de
 |---|---|---|
 | Interface | One common compiler interface; one strategy per language (C, Rust, Go, AssemblyScript), selected from the request language | C |
 | Isolation | Compiler runs as an isolated process inside a per-request temporary workspace; fixed argv, environment allowlist, resource limits, Landlock: [`rules/security.md`](../../rules/security.md) §1 | C (2026-12-09; Landlock 2026-12-11) |
-| Compiler limits | CPU, memory, wall time, process count; configured independently of WASI runtime limits. CPU 15 s, memory (`RLIMIT_DATA`) 1 GB, file size 16 MB, open files 64, processes 64; wall time: §6.1 | C (initial, 2026-12-11) |
+| Compiler limits | CPU, memory, wall time, process count; configured independently of WASI runtime limits. CPU 15 s, memory (`RLIMIT_DATA`) 1 GiB, file size 16 MiB, open files 64, processes and threads 64 (tested with sequential builds only); wall time: §6.1 | C (initial, 2026-12-11) |
 | Output check | Module must target the expected WASM target and import only allowed WASI functions; otherwise → compilation error naming the denied import. Allowlist: [`rules/security.md`](../../rules/security.md) I1 (list confirmed for C, 2026-12-10) | C (2026-12-09) |
 | Toolchain (C) | wasi-sdk 34.0, target `wasm32-wasip1`; compile and link as separate steps ([`rules/security.md`](../../rules/security.md) S3); linker stack size 1 MiB, inside the 10 MB memory limit; `clock()` enabled through the wasi-libc process-clock emulation. `signal.h` and `setjmp.h` are not supported | C (2026-12-10) |
 | Toolchains (other languages) | Toolchain per language, WASM target and versions | **V** |
@@ -124,7 +124,7 @@ Code: `poc/landlock/`. Versions: Linux 6.8.0-86 (Landlock ABI 4), k3s v1.37.3, w
 |---|---|
 | File leaks | Without Landlock, `#include`, `#embed` and `.incbin` each leak other workspaces and backend-readable files (also through `../` and `/proc/<pid>/root`); with Landlock none does |
 | Ordinary builds | 34 sources give identical modules, diagnostics and exit codes with and without Landlock; median compile and link time differs by about 2 ms of 125 ms |
-| Limits | 34 sources build identically under the §4 limits, and three resource-exhausting sources are stopped |
+| Limits | 34 sources build identically under the §4 resource limits (the 15 s wall deadline was not tested), and three resource-exhausting sources are stopped |
 | Linking through clang | Killing the process group leaves a `wasm-ld` zombie unless PID 1 reaps it (5 of 5 kills), which would exhaust `RLIMIT_NPROC`. Running `wasm-ld` directly leaves none and gives identical modules |
 | Crash output | A crashing clang prints its command line with toolchain paths, even with `-fno-crash-diagnostics` ([`rules/security.md`](../../rules/security.md) S3) |
 
@@ -143,7 +143,7 @@ One sandbox configuration is shared by all languages. No capability is granted u
 | WASI runtime | Wasmtime, embedded via Go bindings | C (2026-12-09) |
 | Process isolation | Module compilation, instantiation and guest execution run in one child process per request, so they can be killed together | C (2026-12-10) |
 | Child process memory | 256 MB, `RLIMIT_DATA` set by the child before it compiles the module; separate from the 10 MB guest limit | C (initial, 2026-12-10) |
-| Output cap enforcement | The 10 kB cap must be enforced while output is written, not after the guest exits | C; mechanism **V** (A8) |
+| Output cap enforcement | The 10 kB cap must be enforced while output is written, not after the guest exits | C; mechanism: A8 |
 | Imports and runtime configuration | `poll_oneoff`, `path_*`, `fd_prestat_*`, `fd_readdir`, `sock_*` denied at the import check; no inherited stdin / environment / arguments; profiling never changes this configuration: [`rules/security.md`](../../rules/security.md) §2 | C (2026-12-09) |
 
 ## 6. Concurrency and resource lifecycle
@@ -284,7 +284,7 @@ This table is the single source for profiling failure isolation.
 | A5 | Code identifier in traces for executions that never produce a CID | Resolved → [observability.md §3.4](observability.md#34-source-code-identification) |
 | A6 | Guest profiling feasibility and overhead within the 5 s / 10 MB limits, including whether the Wasmtime Go bindings expose the guest profiler | **V** |
 | A7 | Whether availability latency measured from the in-cluster peer reflects public-network propagation | **V** |
-| A8 | How the Wasmtime Go bindings enforce the 10 kB output cap during writes (bindings may only support file-backed stdout; candidates: in-memory pipe, size-limited tmpfs) | **V** |
+| A8 | How the Wasmtime Go bindings enforce the 10 kB output cap during writes | C: resolved → the host replaces `fd_write` with its own implementation, which counts bytes across stdout and stderr and traps beyond the cap (`poc/wasmtime-go/`, tested with 10 kB as 10,240 bytes; status approved 2026-12-11) |
 | A9 | Whether epoch interruption terminates a guest blocked in a host call (e.g. WASI `poll_oneoff` sleep); otherwise an outer wall-clock watchdog is required. `poll_oneoff` is denied at the import check (2026-12-09), which removes the sleep path; other blocking host calls remain to be checked | **V** |
 | A10 | How the runtime initialization timeout is enforced, since host-side module compilation is not covered by epoch interruption | C: resolved → run in a child process and kill it on expiry (§5, 2026-12-10) |
 | A11 | SQLite busy timeout for short URL generation | **D** |

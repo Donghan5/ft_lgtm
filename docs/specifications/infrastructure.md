@@ -113,7 +113,7 @@ Access modes and storage class are **D**.
 |---|---|---|---|
 | Resource requests and limits | Backend deployment | Defined | C; values **D** |
 | Health probes | Backend deployment | Defined | C; probe types and endpoints **D** |
-| Security context | Frontend, backend, IPFS node, verification peer | Non-root, no privilege escalation, all capabilities dropped, `RuntimeDefault` seccomp, read-only root filesystem ([`rules/security.md`](../../rules/security.md) K1); Kubo compatibility **V** | C (2026-12-09) |
+| Security context | Frontend, backend, IPFS node, verification peer | Non-root, no privilege escalation, all capabilities dropped, `RuntimeDefault` seccomp, read-only root filesystem ([`rules/security.md`](../../rules/security.md) K1); Kubo compatibility C (2026-12-11) | C (2026-12-09) |
 | Service account tokens | All workloads | Not mounted, except Collector and kube-state-metrics | C (2026-12-09) |
 | Compiler limits | Isolated compiler process | CPU, memory, wall time, processes | See [application.md §4](application.md#4-compilation) |
 | WASI limits | WASI sandbox | See [application.md §5](application.md#5-sandbox-restrictions-wasi-runtime) | — |

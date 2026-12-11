@@ -33,14 +33,14 @@ Details live in the owning specification section; this table is the summary.
 
 | Item | Specification | Result | Date |
 |---|---|---|---|
-| A2 C toolchain (wasi-sdk) and exact WASI import list (I1) | `application.md` §11 | not run | — |
-| A8 10 kB output cap | `application.md` §11 | not run | — |
+| A2 C toolchain (wasi-sdk) and exact WASI import list (I1) | `application.md` §11 | pass | 2026-12-10 |
+| A8 10 kB output cap | `application.md` §11 | pass | 2026-12-10 |
 | A9 epoch interruption vs blocking host calls | `application.md` §11 | not run | — |
-| A10 runtime initialization timeout | `application.md` §11 | not run | — |
+| A10 runtime initialization timeout | `application.md` §11 | pass | 2026-12-10 |
 | R4 explicit Wasmtime `Close` | `rules/clean-code.md` §1 | not run | — |
-| B5 Landlock for the compiler | `rules/security.md` §1 | not run | — |
+| B5 Landlock for the compiler | `rules/security.md` §1 | pass | 2026-12-11 |
 | O4 end-to-end exemplar path | `observability.md` §9 | pass | 2026-12-11 |
-| K1 Kubo image under the security context | `rules/security.md` §4 | not run | — |
+| K1 Kubo image under the security context | `rules/security.md` §4 | pass | 2026-12-10 |
 | NetworkPolicy enforcement (N1–N3) | `infrastructure.md` §7 | not run | — |
 | Deep IPFS DI1–DI5 | `observability.md` §3.3 | not run | — |
 | Profiling PF1–PF6 | `observability.md` §7 | not run | — |
