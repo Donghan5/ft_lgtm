@@ -1,0 +1,186 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: mimir, namespace: o4-poc}
+spec:
+  selector: {matchLabels: {app: mimir}}
+  template:
+    metadata: {labels: {app: mimir}}
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {fsGroup: 10001, runAsUser: 10001, runAsGroup: 10001, runAsNonRoot: true}
+      containers:
+        - name: mimir
+          image: grafana/mimir:3.2.7@sha256:f040b3af6573f8f84403888ff121b45f0d981369622a5f93740d157367346fa6
+          args: [-config.file=/config/mimir.yaml]
+          workingDir: /data
+          readinessProbe: {httpGet: {path: /ready, port: 9009}, periodSeconds: 3}
+          volumeMounts:
+            - {name: config, mountPath: /config}
+            - {name: data, mountPath: /data}
+      volumes:
+        - {name: config, configMap: {name: config}}
+        - {name: data, emptyDir: {}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: mimir, namespace: o4-poc}
+spec:
+  selector: {app: mimir}
+  ports: [{port: 9009}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: tempo, namespace: o4-poc}
+spec:
+  selector: {matchLabels: {app: tempo}}
+  template:
+    metadata: {labels: {app: tempo}}
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {fsGroup: 10001, runAsUser: 10001, runAsGroup: 10001, runAsNonRoot: true}
+      containers:
+        - name: tempo
+          image: grafana/tempo:3.1.2@sha256:9864b014568ad47fb5e8aab0a7b177c93fd4c0de73d80b2d7375a17cf0b0a731
+          args: [-config.file=/config/tempo.yaml]
+          workingDir: /data
+          readinessProbe: {httpGet: {path: /ready, port: 3200}, periodSeconds: 3}
+          volumeMounts:
+            - {name: config, mountPath: /config}
+            - {name: data, mountPath: /data}
+      volumes:
+        - {name: config, configMap: {name: config}}
+        - {name: data, emptyDir: {}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: tempo, namespace: o4-poc}
+spec:
+  selector: {app: tempo}
+  ports: [{name: http, port: 3200}, {name: otlp, port: 4317}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: loki, namespace: o4-poc}
+spec:
+  selector: {matchLabels: {app: loki}}
+  template:
+    metadata: {labels: {app: loki}}
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {fsGroup: 10001, runAsUser: 10001, runAsGroup: 10001, runAsNonRoot: true}
+      containers:
+        - name: loki
+          image: grafana/loki:3.7.11@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e
+          args: [-config.file=/config/loki.yaml]
+          workingDir: /data
+          readinessProbe: {httpGet: {path: /ready, port: 3100}, periodSeconds: 3}
+          volumeMounts:
+            - {name: config, mountPath: /config}
+            - {name: data, mountPath: /data}
+      volumes:
+        - {name: config, configMap: {name: config}}
+        - {name: data, emptyDir: {}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: loki, namespace: o4-poc}
+spec:
+  selector: {app: loki}
+  ports: [{port: 3100}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: collector, namespace: o4-poc}
+spec:
+  selector: {matchLabels: {app: collector}}
+  template:
+    metadata: {labels: {app: collector}}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: collector
+          image: otel/opentelemetry-collector-contrib:0.167.0@sha256:f563e1c93442c64c14b6922c9ec92ef611b74af509987e17014e685d64f2b8d0
+          args: [--config=/config/collector.yaml]
+          volumeMounts: [{name: config, mountPath: /config}]
+      volumes:
+        - {name: config, configMap: {name: config}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: collector, namespace: o4-poc}
+spec:
+  selector: {app: collector}
+  ports: [{port: 4317}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: grafana, namespace: o4-poc}
+spec:
+  selector: {matchLabels: {app: grafana}}
+  template:
+    metadata: {labels: {app: grafana}}
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {fsGroup: 472}
+      containers:
+        - name: grafana
+          image: grafana/grafana:13.4.0@sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2
+          env:
+            - {name: GF_ANALYTICS_REPORTING_ENABLED, value: "false"}
+            - {name: GF_ANALYTICS_CHECK_FOR_UPDATES, value: "false"}
+            - {name: GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES, value: "false"}
+            - name: GF_SECURITY_ADMIN_PASSWORD
+              valueFrom: {secretKeyRef: {name: grafana-admin, key: password}}
+          readinessProbe: {httpGet: {path: /api/health, port: 3000}, periodSeconds: 3}
+          volumeMounts:
+            - {name: config, mountPath: /etc/grafana/provisioning/datasources/datasources.yaml, subPath: datasources.yaml}
+            - {name: config, mountPath: /etc/grafana/provisioning/dashboards/dashboards.yaml, subPath: dashboards.yaml}
+            - {name: config, mountPath: /dashboards/traces.json, subPath: traces.json}
+      volumes:
+        - {name: config, configMap: {name: config}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: grafana, namespace: o4-poc}
+spec:
+  selector: {app: grafana}
+  ports: [{port: 3000}]
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata: {name: grafana, namespace: o4-poc}
+spec:
+  rules:
+    - host: grafana.lgtm.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend: {service: {name: grafana, port: {number: 3000}}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: app, namespace: o4-poc}
+spec:
+  selector: {matchLabels: {app: app}}
+  template:
+    metadata: {labels: {app: app}}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: app
+          image: curlimages/curl:8.11.1@sha256:c1fe1679c34d9784c1b0d1e5f62ac0a79fca01fb6377cdd33e90473c6f9f9a69
+          command: [/app/exemplars]
+          env:
+            - {name: OTEL_SERVICE_NAME, value: backend}
+            - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://collector:4317"}
+          volumeMounts: [{name: app, mountPath: /app, readOnly: true}]
+      volumes:
+        - {name: app, hostPath: {path: /home/vagrant/o4/bin, type: Directory}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: app, namespace: o4-poc}
+spec:
+  selector: {app: app}
+  ports: [{port: 8080}]

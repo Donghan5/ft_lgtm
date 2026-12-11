@@ -1,0 +1,13 @@
+== 2026-12-11T13:10:23+00:00
+PASS  slow request appears as an exemplar (b78adfe865b2779680c6ccbbb7cd7cb3)
+PASS  slow trace has span 'POST /api/run'
+PASS  slow trace has span 'compilation'
+PASS  slow trace has span 'execution'
+PASS  failed request appears as an exemplar (ff485540c7430b9d78864e0980d11429)
+PASS  failed trace has span 'POST /api/run'
+PASS  failed trace has span 'compilation'
+PASS  failed trace has span 'execution'
+PASS  failed trace carries an error status
+PASS  logs found by trace ID
+PASS  Grafana rejects anonymous access (401)
+failures: 0

@@ -151,7 +151,7 @@ Validation gate (PoC required): [`rules/testing.md` §6.1](../../rules/testing.m
 | Logs | Backend SDK: OTLP | OTLP | Logs processor | OTLP HTTP → Loki | C |
 | Application metrics | Backend SDK: OTLP | OTLP | Metrics processor (`source=application`) | Remote write → Mimir | C |
 | Infrastructure metrics (bonus) | Node Exporter, kube-state-metrics, Kubelet / cAdvisor: scrape | Prometheus (Kubernetes service discovery, allow-listed series) | Metrics processor (`source=infrastructure`) | Remote write → Mimir | C |
-| Exemplars | Attached to application histograms | OTLP | Metrics processor | Remote write → Mimir (exemplar storage) | C; end-to-end exemplar support **V** |
+| Exemplars | Attached to application histograms | OTLP | Metrics processor | Remote write → Mimir (exemplar storage) | C; end-to-end support confirmed (O4, 2026-12-11) |
 | Profiles | Profile exporter: push | — (bypasses collector) | — | Pyroscope | **P**; protocol **V** |
 
 OTLP transport (gRPC or HTTP) from producers, processor types (batching, memory limits) and ports are **D**.
@@ -205,7 +205,7 @@ Status: C.
 
 | Link | Mechanism | Status |
 |---|---|---|
-| Duration graph point → trace | Exemplar carrying trace ID on the request duration histogram | C; end-to-end path **V** (O4) |
+| Duration graph point → trace | Exemplar carrying trace ID on the request duration histogram | C; end-to-end path confirmed (O4, 2026-12-11) |
 | Availability latency point → verification trace (Deep IPFS bonus) | Exemplar on the availability latency histogram | C |
 
 ### 6.2 Structured logging
@@ -264,6 +264,6 @@ Validation questions:
 | O1 | Outcome classification for successful / failed / total counters | Resolved → §2.2 |
 | O2 | Code identifier for executions without a CID (same as [application.md A5](application.md#11-open-questions)) | Resolved → §3.4 |
 | O3 | Kubo trace-context acceptance and span export | **V** |
-| O4 | End-to-end exemplar path (SDK → collector → Mimir → Grafana) | **V** |
+| O4 | End-to-end exemplar path (SDK → collector → Mimir → Grafana) | C: resolved → works as designed (§6.1, 2026-12-11) |
 | O5 | Profiling format, push protocol, span-ID tagging and Grafana linkage | **V** |
 | O6 | Telemetry export failure policy for traces, metrics, logs | **D** |

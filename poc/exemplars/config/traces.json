@@ -1,0 +1,27 @@
+{
+  "uid": "o4-traces",
+  "title": "O4 traces",
+  "schemaVersion": 41,
+  "time": {"from": "now-15m", "to": "now"},
+  "refresh": "",
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Request duration over time",
+      "gridPos": {"x": 0, "y": 0, "w": 24, "h": 14},
+      "datasource": {"type": "prometheus", "uid": "mimir"},
+      "fieldConfig": {"defaults": {"unit": "s", "custom": {"axisSoftMin": 0, "axisSoftMax": 5}}, "overrides": []},
+      "options": {"tooltip": {"mode": "single"}},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(histogram_quantile(0.95, sum by (le) (rate(run_request_duration_seconds_bucket[1m]))) >= 0) or histogram_quantile(0.95, sum by (le) (run_request_duration_seconds_bucket))",
+          "legendFormat": "p95",
+          "range": true,
+          "exemplar": true
+        }
+      ]
+    }
+  ]
+}
