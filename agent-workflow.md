@@ -16,7 +16,7 @@ All agents follow this document as a priority rule.
 - Start review requests according to Section 2 without waiting for a separate user instruction.
 - Agents communicate only through the Herdr CLI. Never launch another agent's CLI directly
   as a subprocess.
-  (→ check candidate: deny direct execution of `codex`/`agy`/`claude` in `.claude/settings.json` — not yet implemented)
+  (enforced: `.claude/settings.json` deny, `rules/security.md` G4)
 - If the Herdr skill is unavailable, refer to the output of `herdr --skill`.
 
 ---
@@ -256,10 +256,10 @@ When a task is complete, leave the following.
 ## 10. Constraints
 
 - Multiple agents never modify the same file at the same time.
-- Never read `.env` files. (→ check candidate: deny in `.claude/settings.json` — not yet implemented)
+- Never read `.env` files. (enforced: `.claude/settings.json` deny, `rules/security.md` G4)
 - Never access or modify a database directly.
-  (→ check candidate: deny DB CLIs and Supabase writes in `.claude/settings.json` — not yet implemented)
+  (enforced for database CLIs: `.claude/settings.json` deny, `rules/security.md` G4)
 - Never re-delegate a review to another agent.
 - Do not add unnecessary abstractions.
 - Never commit or push without user approval.
-  (→ check candidate: set commit/push to ask in `.claude/settings.json` — not yet implemented)
+  (enforced: `.claude/settings.json` ask, `rules/security.md` G4)
