@@ -20,9 +20,9 @@ Completion criteria are owned by [`rules/testing.md`](../rules/testing.md) §4; 
 | MS9 | Bonus | Starts only after MS8 | Blocked by MS8 |
 
 No product code exists yet. MS2 so far: Makefile, install and deploy scripts, namespaces with default-deny ingress,
-hosts entries, `make check`, the gate targets and `.claude/settings.json`; parts that need approval report NOT
-CONFIGURED. Images and Node.js approved 2026-12-12 (`infrastructure.md` §3.1). **Next: MS2 gate parts that the
-approvals unblock (frontend tools, image scan).**
+hosts entries, `make check`, the gate targets and `.claude/settings.json`; parts without inputs yet report NOT
+CONFIGURED. Images and Node.js approved 2026-12-12 (`infrastructure.md` §3.1). Frontend lint, Vitest, `npm audit` and the
+third-party image report are wired and run once their inputs exist. **Next: MS3.**
 
 ## 2. Decisions needed first
 
@@ -42,9 +42,10 @@ Runtime dependencies and base images also need approval before use (`AGENTS.md` 
 
 | Item | Milestone |
 |---|---|
-| Gate parts blocked by approvals report NOT CONFIGURED | MS2 |
 | `agent-workflow.md` §0 and §10 still mark the `.claude/settings.json` checks as not implemented; updating them needs approval | MS2 |
 | The 45 s ingress timeout is recorded but not applied; Traefik is configured with the product routes | MS3 |
+| Trivy misconfiguration check KSV-0125 (untrusted registry) fails every Docker Hub image; decide trusted registries or a K2 entry before the first workload manifest | MS3 |
+| `AGENTS.md` §8 and `rules/security.md` §10 do not yet show the frontend checks and the image report; updating them needs approval | MS2 |
 | Re-check the backend and frontend images (`infrastructure.md` §3.1) before the first Dockerfile is written (human request, 2026-12-12) | MS3 |
 | Wasmtime must be pinned to 51.0.1: the bindings v51.0.0 ship two critical vulnerabilities (`poc/wasmtime-go/RESULTS.md` §6) | MS3 |
 | Wasm child process, A9 and the toolchain inside the backend image are untested ([`reminders.md`](reminders.md)) | MS3 |

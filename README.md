@@ -25,5 +25,5 @@ To open the sites from the host machine, add this line to its hosts file
 192.168.56.10 lgtm.local grafana.lgtm.local ipfs.lgtm.local
 ```
 
-Development gates (inside the VM): `make tools` once, then `make lint`, `make test`, `make test-integration`,
+Development gates (inside the VM): `make tools` once (Go, Node.js and the gate tools, checksum-verified), then `make lint`, `make test`, `make test-integration`,
 `make scan`.

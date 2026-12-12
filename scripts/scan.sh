@@ -13,14 +13,54 @@ scan_committable_files_for_secrets() (
   trivy fs --quiet --scanners secret --exit-code 1 "$copy"
 )
 
+# Images of every container, init container and ephemeral container in the rendered k8s/ manifests.
+manifest_images() {
+  sudo k3s kubectl kustomize k8s |
+    sudo k3s kubectl create --dry-run=client -o json -f - |
+    jq -r '.. | objects | (.containers?, .initContainers?, .ephemeralContainers?) | arrays | .[] | objects
+      | .image | strings' |
+    sort -u
+}
+
+every_image_pinned_by_digest() {
+  local unpinned status=0
+  unpinned=$(grep -v '@sha256:[0-9a-f]\{64\}$' <<<"$1") || status=$?
+  ((status <= 1)) || return 1
+  [[ -z $unpinned ]] || { echo "not pinned by digest (SC1): $unpinned"; return 1; }
+}
+
+# Third-party images are reported, not failed (rules/security.md 7); the step fails only when Trivy cannot scan.
+report_image_vulnerabilities() {
+  local image=$1 count
+  count=$(trivy image --quiet --image-src remote --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed \
+    --format json "$image" | jq '[.Results[]?.Vulnerabilities[]?] | length') || return 1
+  echo "REPORT  $image: $count HIGH/CRITICAL with a fix available"
+}
+
+scan_images() {
+  local images image
+  images=$(manifest_images) || { step "list images in k8s/" false; return 0; }
+  if [[ -z $images ]]; then
+    not_configured "Trivy image scan: no images in k8s/ yet"
+    return 0
+  fi
+  step "images in k8s/ pinned by digest (SC1)" every_image_pinned_by_digest "$images"
+  while IFS= read -r image; do
+    step "Trivy report: ${image%@*}" report_image_vulnerabilities "$image"
+  done <<<"$images"
+}
+
 main() {
   step "Trivy misconfiguration scan of k8s/ (K1-K6)" trivy config --quiet --exit-code 1 k8s
   step "Trivy secret scan of committable files (X3)" scan_committable_files_for_secrets
   if has_go_packages "govulncheck"; then
     step "govulncheck" bash -c "cd backend && govulncheck ./..."
   fi
-  not_configured "npm audit --omit=dev: Node.js toolchain not approved yet"
-  not_configured "Trivy image scan: images not approved yet"
+  if has_frontend_project "npm audit"; then
+    step "npm audit --omit=dev (high or above)" bash -c "cd frontend && npm audit --omit=dev --audit-level=high"
+  fi
+  scan_images
+  not_configured "Trivy scan of images built from this repository (fails the gate): no Dockerfile yet"
   finish
 }
 

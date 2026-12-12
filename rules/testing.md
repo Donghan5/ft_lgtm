@@ -171,6 +171,6 @@ then exits with status 2, so an incomplete gate never passes. Until a mechanism 
 | TS5–TS7 | Agent procedure; reviewer checks that the summary lists the targets run | Review only |
 | TS9 | Makefile review | Review only |
 | TS10, TS13 | `depguard` deny for assertion libraries; ESLint `no-restricted-imports` for `@testing-library/*` | Check candidate |
-| TS11, TS14, TS15 | `make test` | Not configured |
+| TS11, TS14, TS15 | `make test` | `go test -race` and Vitest configured, no code yet; J1 fixture diff not configured |
 | TS16–TS20 | `make check` | Cluster, namespace, hosts and ingress checks configured; deny tests need workloads; N1–N3 enforcement **V** |
 | TS21–TS25 | PoC records in specifications and `docs/validation.md`; review | Review only |

@@ -2,7 +2,8 @@
 # Sourced by the gate scripts. A gate passes only when every step ran and passed.
 
 readonly GO=/usr/local/go/bin/go
-PATH=$(dirname "$GO"):$PATH
+readonly NODE_BIN=/usr/local/node/bin
+PATH=$(dirname "$GO"):$NODE_BIN:$PATH
 export PATH
 
 failures=0
@@ -16,6 +17,7 @@ step() {
   else
     failures=$((failures + 1))
     echo "FAIL  $name"
+    return 1
   fi
 }
 
@@ -47,6 +49,44 @@ has_go_packages() {
     not_configured "$label: no Go packages yet (MS3)"
     return 1
   fi
+}
+
+# Returns 0 when frontend has a project whose lockfile is tracked by git, staged or committed (SC1). Otherwise records
+# the gate as not configured (no project) or as failed (lockfile missing or untracked) and returns 1.
+has_frontend_project() {
+  local label=$1
+  if [[ ! -f frontend/package.json ]]; then
+    not_configured "$label: no frontend project yet"
+    return 1
+  fi
+  if [[ ! -f frontend/package-lock.json ]] ||
+    ! git -c safe.directory="$PWD" ls-files --error-unmatch frontend/package-lock.json >/dev/null 2>&1; then
+    failures=$((failures + 1))
+    echo "FAIL  $label: frontend/package-lock.json is missing or not tracked by git (SC1)"
+    return 1
+  fi
+  if [[ -e frontend/npm-shrinkwrap.json ]]; then
+    failures=$((failures + 1))
+    echo "FAIL  $label: frontend/npm-shrinkwrap.json overrides package-lock.json; remove it (SC1)"
+    return 1
+  fi
+}
+
+# Installs the locked frontend dependencies without running their install scripts. Runs once per gate.
+frontend_dependencies_installed=false
+install_frontend_dependencies() {
+  if [[ $frontend_dependencies_installed == true ]]; then
+    return 0
+  fi
+  (cd frontend && npm ci --ignore-scripts --no-audit --no-fund) || return 1
+  frontend_dependencies_installed=true
+}
+
+# Runs a locked frontend tool from frontend/node_modules/.bin.
+in_frontend() {
+  local tool=$1
+  shift
+  (cd frontend && "node_modules/.bin/$tool" "$@")
 }
 
 # Runs grep "${@:2}" over the committable files matching the git pathspec $1 (gitignored build output and

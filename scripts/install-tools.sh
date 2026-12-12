@@ -8,7 +8,10 @@ readonly GOLANGCI_VERSION=2.16.0
 readonly GOLANGCI_SHA256=9bb2f6f4a1d527a30f4dbf185efcb6435e86578f3bef62eb0a476467ca15e758
 readonly TRIVY_VERSION=0.77.0
 readonly TRIVY_SHA256=c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
+readonly NODE_VERSION=v26.15.0
+readonly NODE_SHA256=8cca2e7a67e8e7d21ba7929638b18c5ad1c77a3229c1105b687dd1522b7c3fc6
 readonly GO=/usr/local/go/bin/go
+readonly NODE_DIR=/usr/local/node
 
 download_verified() {
   local url=$1 sha256=$2 target=$3
@@ -54,12 +57,25 @@ install_trivy() (
   sudo tar -C /usr/local/bin -xzf "$archive" trivy
 )
 
+install_node() (
+  if [[ -x $NODE_DIR/bin/node && $("$NODE_DIR/bin/node" --version) == "$NODE_VERSION" ]]; then
+    exit 0
+  fi
+  archive=$(mktemp)
+  trap 'rm -f "$archive"' EXIT
+  download_verified "https://nodejs.org/dist/$NODE_VERSION/node-$NODE_VERSION-linux-x64.tar.xz" "$NODE_SHA256" "$archive"
+  sudo rm -rf "$NODE_DIR"
+  sudo mkdir -p "$NODE_DIR"
+  sudo tar -C "$NODE_DIR" --strip-components=1 -xJf "$archive"
+)
+
 main() {
   sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq gcc >/dev/null
   install_go
   install_golangci_lint
   install_govulncheck
   install_trivy
+  install_node
 }
 
 main

@@ -46,7 +46,7 @@ main() {
     step "$name resolves to $INGRESS_ADDRESS" resolves_to_ingress "$name"
     step "$name answers over HTTP through the ingress" ingress_answers "$name"
   done
-  not_configured "routes and workloads (frontend, backend, IPFS gateway, Grafana): images not approved yet"
+  not_configured "routes and workloads (frontend, backend, IPFS gateway, Grafana): no workload manifests yet"
   not_configured "TS16 smoke Job, TS17-TS19 deny tests with positive controls: need workloads"
   finish
 }
