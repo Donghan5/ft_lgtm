@@ -21,7 +21,8 @@ Completion criteria are owned by [`rules/testing.md`](../rules/testing.md) §4; 
 
 No product code exists yet. MS2 so far: Makefile, install and deploy scripts, namespaces with default-deny ingress,
 hosts entries, `make check`, the gate targets and `.claude/settings.json`; parts that need approval report NOT
-CONFIGURED. **Next: Node.js version and image approvals (§2).**
+CONFIGURED. Images and Node.js approved 2026-12-12 (`infrastructure.md` §3.1). **Next: MS2 gate parts that the
+approvals unblock (frontend tools, image scan).**
 
 ## 2. Decisions needed first
 
@@ -29,7 +30,7 @@ Every item is **D** (human decision). Details are in the linked specifications.
 
 | Milestone | Decisions |
 |---|---|
-| MS2 | Decided 2026-12-12 (`infrastructure.md` §2, §4.1, §9). Still needed: Node.js version, base images for backend and frontend, Grafana and Kubo images |
+| MS2 | Decided 2026-12-12 (`infrastructure.md` §2, §3.1, §4.1, §9) |
 | MS3 | A3: API schema, HTTP status codes, size caps. A4: slot count. Server and frontend timeout values; ingress 45 s decided 2026-12-12 ([`application.md`](specifications/application.md) §3, §6, §11) |
 | MS4 | **A12: pins left by a timed-out upload (must be decided before this milestone starts).** File names in the uploaded directory; swarm 4001 exposure |
 | MS6 | Span names, instrument names and units, interval measured by the duration panels, O6: export failure policy, Loki labels and log fields ([`observability.md`](specifications/observability.md)) |
@@ -44,6 +45,7 @@ Runtime dependencies and base images also need approval before use (`AGENTS.md` 
 | Gate parts blocked by approvals report NOT CONFIGURED | MS2 |
 | `agent-workflow.md` §0 and §10 still mark the `.claude/settings.json` checks as not implemented; updating them needs approval | MS2 |
 | The 45 s ingress timeout is recorded but not applied; Traefik is configured with the product routes | MS3 |
+| Re-check the backend and frontend images (`infrastructure.md` §3.1) before the first Dockerfile is written (human request, 2026-12-12) | MS3 |
 | Wasmtime must be pinned to 51.0.1: the bindings v51.0.0 ship two critical vulnerabilities (`poc/wasmtime-go/RESULTS.md` §6) | MS3 |
 | Wasm child process, A9 and the toolchain inside the backend image are untested ([`reminders.md`](reminders.md)) | MS3 |
 | The process limit of 64 was tested with sequential builds only | MS3 |

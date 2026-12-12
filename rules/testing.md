@@ -156,7 +156,7 @@ Pre-approved under `AGENTS.md` §3, in addition to `rules/clean-code.md` §4 and
 |---|---|
 | Vitest | Frontend L1 tests and the J1 TS side |
 | `curl`, `jq` | Cluster smoke script |
-| `curlimages/curl` image (pinned by digest) | NetworkPolicy probe pod, smoke query Job (TS16) |
+| `curlimages/curl` image (8.24.0, pinned by digest: [`infrastructure.md`](../docs/specifications/infrastructure.md) §3.1) | NetworkPolicy probe pod, smoke query Job (TS16) |
 
 ## 8. Enforcement map
 

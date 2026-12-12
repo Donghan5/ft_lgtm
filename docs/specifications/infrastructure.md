@@ -50,6 +50,30 @@ Status tags (**C** confirmed · **P** proposed · **V** requires technical valid
 Upstream equivalents (Prometheus for Mimir, Jaeger for Tempo, Alloy for the collector) are allowed by the subject;
 the architecture selects Mimir, Loki, Tempo and the OpenTelemetry Collector.
 
+### 3.1 Images and runtimes
+
+Approved 2026-12-12 (C). Images are pinned by tag and digest ([`rules/security.md`](../../rules/security.md) SC1); an
+upgrade needs approval and a new known-vulnerability lookup (SC4).
+
+| Use | Image or runtime | Digest | License |
+|---|---|---|---|
+| Frontend build stage; frontend lint and tests (`make tools`) | Node.js 26.15.0 (LTS until 2029-04-30); `node:26.15.0-trixie-slim` | `sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818` | MIT |
+| Frontend runtime | `nginxinc/nginx-unprivileged:1.30.6-alpine` (UID 101, port 8080) | `sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03` | BSD-2-Clause |
+| Backend build stage | `golang:1.27.5-trixie` | `sha256:0927a69e8e51ee2a7c8a9eebd81faf0dc9b363f3192a7e84f8c9b41635565f3c` | BSD-3-Clause |
+| Backend runtime | `debian:trixie-20261123-slim`: provides the glibc, `libstdc++`, `libgcc_s` and `libtinfo` that wasi-sdk's clang and lld need (checked 2026-12-12; `distroless/cc-debian13` lacks `libtinfo`) | `sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0` | Debian (DFSG) |
+| Grafana | `grafana/grafana:13.4.0` | `sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2` | AGPL-3.0 |
+| Mimir | `grafana/mimir:3.2.7` | `sha256:f040b3af6573f8f84403888ff121b45f0d981369622a5f93740d157367346fa6` | AGPL-3.0 |
+| Loki | `grafana/loki:3.7.11` | `sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e` | AGPL-3.0 |
+| Tempo | `grafana/tempo:3.1.2` | `sha256:9864b014568ad47fb5e8aab0a7b177c93fd4c0de73d80b2d7375a17cf0b0a731` | AGPL-3.0 |
+| OpenTelemetry Collector | `otel/opentelemetry-collector-contrib:0.167.0`: the `otelcol-k8s` distribution has no Prometheus remote write exporter (§3, [observability.md §4](observability.md#4-collector-pipelines-and-transport)) | `sha256:f563e1c93442c64c14b6922c9ec92ef611b74af509987e17014e685d64f2b8d0` | Apache-2.0 |
+| IPFS node, verification peer | `ipfs/kubo:v0.43.2` | `sha256:31b965f24ee47e3cb3832a5e3973f5102dd643932a9621a8c2fd7dbe5a0a799b` | MIT / Apache-2.0 |
+| Probe pod, smoke query Job ([`rules/testing.md`](../../rules/testing.md) TS16, TS18) | `curlimages/curl:8.24.0` | `sha256:7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c` | curl |
+
+Known-vulnerability lookup (Trivy 0.77.0, 2026-12-12, HIGH / CRITICAL with a fix available): Mimir, Loki, the
+Collector and curl 0; Grafana 9 (Alpine packages, bundled Tempo data source plugin); Tempo 2 (collector modules); Kubo
+51 (mostly the `gosu` entrypoint helper, built with Go 1.19); Debian slim 7 and nginx 33 (OS packages, fixed by the
+next base image build); Node.js build stage 25 (not shipped). Gate handling: `rules/security.md` §7.
+
 ## 4. Services, ports and routing
 
 ### 4.1 Ingress

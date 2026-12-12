@@ -112,7 +112,7 @@ Pre-approved security scanners (`AGENTS.md` §3), each pinned per SC3:
 | `govulncheck` | Go dependencies, reachable vulnerabilities | Any finding |
 | `gosec` (golangci-lint linter) | Go security patterns (X4, file modes, `exec`) | Any finding |
 | `npm audit --omit=dev` | Frontend production dependencies | High or above |
-| Trivy | Image CVEs; Kubernetes manifest misconfiguration (K1–K6); repository secrets (X3) | CVE: HIGH / CRITICAL with a fix available; misconfiguration not listed in the K2 table; any secret |
+| Trivy | Image CVEs; Kubernetes manifest misconfiguration (K1–K6); repository secrets (X3) | CVE: HIGH / CRITICAL with a fix available, in images built from this repository (backend, frontend); in third-party images the same findings are reported, not failed, and are resolved by upgrading the pinned version (SC4) (2026-12-12). Misconfiguration not listed in the K2 table; any secret |
 
 ## 8. Agent execution
 
