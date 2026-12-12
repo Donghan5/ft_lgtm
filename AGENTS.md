@@ -99,7 +99,7 @@ Prose does not guarantee compliance. Current state of the main rules:
 |---|---|---|
 | Reviewers are READ-ONLY | Disposable copy + agy deny settings (`agent-workflow.md` §7) | Implemented for agy; Codex `-s read-only` not validated |
 | No direct agent CLI subprocess, no `.env` reads, no Kubernetes Secret reads, no DB access, commit/push confirmation | `.claude/settings.json` permissions (target list: `rules/security.md` G4) | Implemented (2026-12-12); pattern-based, not a sandbox |
-| Code quality gates | `rules/clean-code.md` §5 | Go configured (`make lint`, no Go code yet); TypeScript not configured |
-| Architecture gates | `rules/clean-architecture.md` §8 | Go configured (`make lint`, no Go code yet); TypeScript not configured |
+| Code quality gates | `rules/clean-code.md` §5 | Go and TypeScript configured (`make lint`); no product code yet |
+| Architecture gates | `rules/clean-architecture.md` §8 | Go and the TypeScript `fetch` boundary configured (`make lint`); no product code yet |
 | Security gates | `rules/security.md` §10 | Partly configured (`make lint`, `make scan`); see §10 |
-| Testing gates | `rules/testing.md` | Make targets exist; Go unit tests configured (no Go code yet); others not configured |
+| Testing gates | `rules/testing.md` | `go test -race` and Vitest configured (`make test`, no product code yet); J1 fixture diff, integration tests and cluster deny tests not configured |

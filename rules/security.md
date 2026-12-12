@@ -150,6 +150,6 @@ yet. Until a mechanism is configured, the rule is enforced only by review.
 | X5, X6 | Telemetry tests asserting absent attributes and log fields | Not configured |
 | K1–K6, X3 | Trivy misconfiguration and secret scan | Configured (`make scan`) |
 | N1–N3 | Network policy deny tests in the cluster | **V** |
-| SC1–SC4, dependencies | `govulncheck`, `npm audit`, Trivy image scan; review | `govulncheck` configured (`make scan`); `npm audit` and image scan not configured |
+| SC1–SC4, dependencies | `govulncheck`, `npm audit`, Trivy image scan; review | Configured (`make scan`): `govulncheck`; `npm audit` with a git-tracked lockfile and no `npm-shrinkwrap.json`; every manifest image pinned by digest; third-party image CVEs reported (§7). Not configured: scan of images built from this repository (no Dockerfile yet) |
 | G4 | `.claude/settings.json` | Implemented (2026-12-12) |
 | S5, S7, X1, X2, X7, X8, G1–G3 | Review (Codex diff, Gemini consistency) | Review only |
