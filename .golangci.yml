@@ -1,0 +1,93 @@
+version: "2"
+
+run:
+  build-tags: [integration]
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
+
+linters:
+  default: none
+  enable:
+    - errcheck
+    - staticcheck
+    - bodyclose
+    - contextcheck
+    - noctx
+    - errorlint
+    - depguard
+    - gosec
+    - funlen
+    - gocyclo
+    - revive
+    - mnd
+    - unused
+  settings:
+    errcheck:
+      check-blank: true
+    funlen:
+      lines: 48
+      statements: -1
+      ignore-comments: false
+    gocyclo:
+      min-complexity: 10
+    revive:
+      rules:
+        - name: max-control-nesting
+          arguments: [3]
+        - name: var-naming
+    depguard:
+      rules:
+        wasmtime:
+          files: ["$all", "!**/internal/wasm/**"]
+          deny:
+            - {pkg: github.com/bytecodealliance/wasmtime-go, desc: "Wasmtime belongs to internal/wasm only (rules/clean-architecture.md 1)"}
+        otel-sdk:
+          files: ["$all", "!**/cmd/server/**"]
+          deny:
+            - {pkg: go.opentelemetry.io/otel/sdk, desc: "OTel SDK only in cmd/server (T3); use the OTel API"}
+            - {pkg: go.opentelemetry.io/otel/exporters, desc: "OTel exporters only in cmd/server (T3)"}
+        core:
+          files: ["**/internal/run/**"]
+          deny:
+            - {pkg: net/http, desc: "core must not import net/http (rules/clean-architecture.md 1)"}
+            - {pkg: database/sql, desc: "core must not import database/sql (rules/clean-architecture.md 1)"}
+            - {pkg: ft_lgtm/backend/internal/httpapi, desc: "dependencies point inward: core imports no delivery package"}
+            - {pkg: ft_lgtm/backend/internal/compiler, desc: "core imports no adapter; wire adapters in cmd/server"}
+            - {pkg: ft_lgtm/backend/internal/wasm, desc: "core imports no adapter; wire adapters in cmd/server"}
+            - {pkg: ft_lgtm/backend/internal/ipfs, desc: "core imports no adapter; wire adapters in cmd/server"}
+        httpapi:
+          files: ["**/internal/httpapi/**"]
+          deny:
+            - {pkg: ft_lgtm/backend/internal/compiler, desc: "httpapi imports internal/run only, never adapters"}
+            - {pkg: ft_lgtm/backend/internal/wasm, desc: "httpapi imports internal/run only, never adapters"}
+            - {pkg: ft_lgtm/backend/internal/ipfs, desc: "httpapi imports internal/run only, never adapters"}
+        compiler:
+          files: ["**/internal/compiler/**"]
+          deny:
+            - {pkg: ft_lgtm/backend/internal/wasm, desc: "adapters never import each other; connect them in cmd/server"}
+            - {pkg: ft_lgtm/backend/internal/ipfs, desc: "adapters never import each other; connect them in cmd/server"}
+            - {pkg: ft_lgtm/backend/internal/httpapi, desc: "adapters never import the delivery package"}
+        wasm:
+          files: ["**/internal/wasm/**"]
+          deny:
+            - {pkg: ft_lgtm/backend/internal/compiler, desc: "adapters never import each other; connect them in cmd/server"}
+            - {pkg: ft_lgtm/backend/internal/ipfs, desc: "adapters never import each other; connect them in cmd/server"}
+            - {pkg: ft_lgtm/backend/internal/httpapi, desc: "adapters never import the delivery package"}
+        ipfs:
+          files: ["**/internal/ipfs/**"]
+          deny:
+            - {pkg: ft_lgtm/backend/internal/compiler, desc: "adapters never import each other; connect them in cmd/server"}
+            - {pkg: ft_lgtm/backend/internal/wasm, desc: "adapters never import each other; connect them in cmd/server"}
+            - {pkg: ft_lgtm/backend/internal/httpapi, desc: "adapters never import the delivery package"}
+  exclusions:
+    generated: strict
+    rules:
+      - path: _test\.go
+        linters: [mnd]
+
+formatters:
+  enable:
+    - gofmt
+    - goimports

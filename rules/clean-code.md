@@ -103,7 +103,9 @@ contradicting J1), `gochecknoglobals` (also rejects immutable tables; check cand
 
 ## 5. Enforcement map
 
-Status: nothing is configured yet. Until a mechanism is configured, the rule is enforced only by review.
+Status (2026-12-12): Go checks are configured in `.golangci.yml`, `.golangci-advisory.yml` and `scripts/lint.sh`
+(`make lint`) but have no Go code to run on yet; TypeScript checks are not configured (Node.js not approved).
+Until a mechanism runs, the rule is enforced only by review.
 Mechanisms per rule: Enforcement columns in §1–§3. Formatting: `gofmt`, Prettier; import groups: `goimports`.
 
 Settings whose defaults would not enforce the rule (read from upstream source on 2026-12-10, `golangci-lint` v2.16.0):

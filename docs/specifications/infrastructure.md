@@ -28,7 +28,8 @@ Status tags (**C** confirmed · **P** proposed · **V** requires technical valid
 | Host | Single virtual machine; all tools and services run inside it | C |
 | VM definition | `Vagrantfile` at the repository root (VirtualBox, `bento/ubuntu-24.04` pinned, 6 vCPU, 12 GB, NAT + host-only `192.168.56.10`); packages and deployment belong to `make` | C (2026-12-10) |
 | Cluster | Local Kubernetes cluster inside the VM; distribution k3s | C (2026-12-09) |
-| Name resolution | Local DNS / hosts entries map the three hostnames to the ingress | C; mechanism **D** |
+| Name resolution | Local DNS / hosts entries map the three hostnames to the ingress. `make` adds them to the VM's `/etc/hosts` (host-only address `192.168.56.10`); setting up the host machine is documented in the README | C; mechanism C (2026-12-12) |
+| `make` on a fresh VM | How `make` itself is installed (the base box has none; the README currently lists a manual `apt-get install make`) | **D** |
 | Cloud services | None | C |
 
 ## 3. Workloads
@@ -61,8 +62,8 @@ the architecture selects Mimir, Loki, Tempo and the OpenTelemetry Collector.
 | `ipfs.lgtm.local` | IPFS Gateway Service | C |
 | `grafana.lgtm.local` | Grafana Service | C |
 
-Ingress controller implementation is **D** (k3s bundles Traefik by default). Its response timeout must exceed the HTTP
-request timeout in [application.md §6.1](application.md#61-timeouts).
+Ingress controller: Traefik bundled with k3s (C, 2026-12-12; used by the IPFS and O4 PoCs). Its response timeout must
+exceed the HTTP request timeout in [application.md §6.1](application.md#61-timeouts) (value **D**).
 
 ### 4.2 Services
 
@@ -149,7 +150,9 @@ All three sources are scraped by the collector's Prometheus receiver; pipeline a
 | Pyroscope | Pyroscope PVC (**P**) |
 | Ingress | Frontend, Backend, IPFS Gateway, Grafana Services; local DNS / hosts entries |
 
-Deployment order in the Makefile is **D**; it must respect this table.
+Deployment order in the Makefile (C, 2026-12-12): packages → k3s → namespaces and network policies → Mimir, Loki,
+Tempo → Collector → Grafana → IPFS node → backend and frontend → ingress routes. The observability stack comes first
+so the application records telemetry from its first start.
 
 ## 10. Delivery constraints (subject)
 

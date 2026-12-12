@@ -1,6 +1,6 @@
 # Milestones
 
-Status as of 2026-12-11. Milestones and their order approved on 2026-12-11.
+Status as of 2026-12-12. Milestones and their order approved on 2026-12-11.
 Completion criteria are owned by [`rules/testing.md`](../rules/testing.md) §4; manual results by
 [`validation.md`](validation.md). The prefix is MS because M1–M10 are manual checklist items.
 
@@ -10,7 +10,7 @@ Completion criteria are owned by [`rules/testing.md`](../rules/testing.md) §4; 
 |---|---|---|---|
 | MS0 | Design and rules | Architecture, specifications and rules approved | Done |
 | MS1 | Blocking PoCs (TS24) | A2, A8, A9, A10, R4 and B5 pass | Done (2026-12-11) |
-| MS2 | Foundation | Gate targets and the agent permission file exist; `make` deploys a skeleton | Not started |
+| MS2 | Foundation | Gate targets and the agent permission file exist; `make` deploys a skeleton | In progress (2026-12-12) |
 | MS3 | Backend execution | `POST /api/run` compiles and runs C under every limit | Not started |
 | MS4 | IPFS | A successful run returns a CID for a directory with source and output | Not started |
 | MS5 | Frontend | The seven items of the subject, V.1.1, work (M7) | Not started |
@@ -19,8 +19,9 @@ Completion criteria are owned by [`rules/testing.md`](../rules/testing.md) §4; 
 | MS8 | Mandatory validated (TS8) | Fresh VM: `make`, `make check`, M1–M10 all pass | Not started |
 | MS9 | Bonus | Starts only after MS8 | Blocked by MS8 |
 
-No product code exists yet: `backend/`, `frontend/`, `k8s/` and `dashboards/` are empty, and there is no Makefile.
-**Next: MS2.**
+No product code exists yet. MS2 so far: Makefile, install and deploy scripts, namespaces with default-deny ingress,
+hosts entries, `make check` and the gate targets; parts that need approval report NOT CONFIGURED.
+**Next: MS2 approvals (§2).**
 
 ## 2. Decisions needed first
 
@@ -28,7 +29,7 @@ Every item is **D** (human decision). Details are in the linked specifications.
 
 | Milestone | Decisions |
 |---|---|
-| MS2 | Name resolution, ingress controller, Makefile deployment order ([`infrastructure.md`](specifications/infrastructure.md)) |
+| MS2 | Decided 2026-12-12 (`infrastructure.md` §2, §4.1, §9). Still needed: Node.js version, base images for backend and frontend, Grafana and Kubo images, how `make` itself is installed on a fresh VM |
 | MS3 | A3: API schema, HTTP status codes, size caps. A4: slot count. Server and ingress timeout values ([`application.md`](specifications/application.md) §3, §6, §11) |
 | MS4 | **A12: pins left by a timed-out upload (must be decided before this milestone starts).** File names in the uploaded directory; swarm 4001 exposure |
 | MS6 | Span names, instrument names and units, interval measured by the duration panels, O6: export failure policy, Loki labels and log fields ([`observability.md`](specifications/observability.md)) |
@@ -40,8 +41,8 @@ Runtime dependencies and base images also need approval before use (`AGENTS.md` 
 
 | Item | Milestone |
 |---|---|
-| `.claude/settings.json` and all quality gates are not configured (`AGENTS.md` §8) | MS2 |
-| Gemini review is unavailable: agy 1.5.28 ignores one deny rule, so read-only cannot be guaranteed (`poc/landlock/RESULTS.md` §8) | MS2 |
+| `.claude/settings.json` is not in place (draft awaiting approval); gate parts blocked by approvals report NOT CONFIGURED | MS2 |
+| `AGENTS.md` §8 and `rules/security.md` §10 still say the gates are not configured; updating them needs approval | MS2 |
 | Wasmtime must be pinned to 51.0.1: the bindings v51.0.0 ship two critical vulnerabilities (`poc/wasmtime-go/RESULTS.md` §6) | MS3 |
 | Wasm child process, A9 and the toolchain inside the backend image are untested ([`reminders.md`](reminders.md)) | MS3 |
 | The process limit of 64 was tested with sequential builds only | MS3 |
@@ -49,5 +50,6 @@ Runtime dependencies and base images also need approval before use (`AGENTS.md` 
 | NetworkPolicy N1–N3: only the Kubo RPC deny / allow pair was tested | MS7 |
 | `README.md` does not meet subject ch. VI yet (italic first line, three sections) | MS8 |
 
-`poc/a2-toolchain` is not merged into `main`. The Landlock PoC must not be run again (G2).
+The Landlock PoC must not be run again (G2). PoC Ingresses use the product hostnames (`grafana.lgtm.local`,
+`ipfs.lgtm.local`); remove the PoC namespaces before product routes are deployed.
 Each PoC is deleted once its implementation lands (TS22).

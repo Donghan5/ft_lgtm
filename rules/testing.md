@@ -160,7 +160,8 @@ Pre-approved under `AGENTS.md` §3, in addition to `rules/clean-code.md` §4 and
 
 ## 8. Enforcement map
 
-Status: nothing is configured yet. Until a mechanism is configured, the rule is enforced only by review.
+Status (2026-12-12): the Makefile targets exist. Each target reports any part it cannot run yet as NOT CONFIGURED and
+then exits with status 2, so an incomplete gate never passes. Until a mechanism runs, the rule is enforced only by review.
 
 | Rule | Mechanism | Status |
 |---|---|---|
@@ -171,5 +172,5 @@ Status: nothing is configured yet. Until a mechanism is configured, the rule is 
 | TS9 | Makefile review | Review only |
 | TS10, TS13 | `depguard` deny for assertion libraries; ESLint `no-restricted-imports` for `@testing-library/*` | Check candidate |
 | TS11, TS14, TS15 | `make test` | Not configured |
-| TS16–TS20 | `make check` | Not configured; N1–N3 enforcement **V** |
+| TS16–TS20 | `make check` | Cluster, namespace, hosts and ingress checks configured; deny tests need workloads; N1–N3 enforcement **V** |
 | TS21–TS25 | PoC records in specifications and `docs/validation.md`; review | Review only |

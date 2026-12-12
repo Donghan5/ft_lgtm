@@ -88,13 +88,14 @@ and response parsing. Components never call `fetch` directly. MUST.
 
 ## 8. Enforcement map
 
-Status: nothing is configured yet. Until a mechanism is configured, the rule is enforced only by review.
+Status (2026-12-12): `depguard` and the cgo check are configured but have no Go code to run on yet. Until a mechanism
+runs, the rule is enforced only by review.
 
 | Rule | Mechanism | Status |
 |---|---|---|
 | §1 import cycles | Go compiler | Built in |
-| §1 direct imports, T3 | `depguard` (golangci-lint): core deny list, adapter-to-adapter deny, OTel SDK only in `cmd/server` | Not configured |
-| §1 no cgo in core (transitive) | `make lint`: `CGO_ENABLED=0 go build ./internal/run/...` | Not configured |
+| §1 direct imports, T3 | `depguard` (golangci-lint): core deny list, adapter-to-adapter deny, OTel SDK only in `cmd/server` | Configured (`.golangci.yml`) |
+| §1 no cgo in core (transitive) | `make lint`: `CGO_ENABLED=0 go build ./internal/run/...` | Configured (`scripts/lint.sh`) |
 | §1 transitive pure-Go imports into core | Gemini consistency review; `go list -deps` check if the finding recurs (`agent-workflow.md` §5) | Review only |
 | §7 | ESLint core `no-restricted-globals` (`fetch`), disabled only in `src/api/` | Not configured |
 | P1–P4, §3, §4, W1–W3, T1, T2, T4, T5 | Review (Codex diff, Gemini consistency); R7 tests exercise §3 through fakes | Review only |

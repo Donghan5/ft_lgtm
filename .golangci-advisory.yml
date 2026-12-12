@@ -1,0 +1,23 @@
+version: "2"
+
+run:
+  build-tags: [integration]
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
+
+linters:
+  default: none
+  enable:
+    - revive
+  settings:
+    revive:
+      rules:
+        - name: argument-limit
+          arguments: [5]
+        - name: flag-parameter
+        - name: indent-error-flow
+        - name: superfluous-else
+  exclusions:
+    generated: strict
