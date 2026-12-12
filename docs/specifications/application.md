@@ -176,7 +176,7 @@ Values are configuration with defaults, not hard-coded constants.
 | Rule | Status |
 |---|---|
 | Sum of stage timeouts (15 + 5 + 5 + 5 s) stays below the HTTP request timeout | C |
-| Ingress, backend HTTP server write timeout and frontend request timeout must each exceed the HTTP request timeout | C; values **D** |
+| Ingress, backend HTTP server write timeout and frontend request timeout must each exceed the HTTP request timeout | C; ingress 45 s (C, 2026-12-12); other values **D** |
 | SQLite busy timeout for short URL generation | **D** (A11) |
 | Pins left on the IPFS node after an upload timeout | **D** (A12) |
 

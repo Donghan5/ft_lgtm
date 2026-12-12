@@ -13,7 +13,6 @@ Run everything inside the VM:
 ```sh
 vagrant up
 vagrant ssh
-sudo apt-get install -y make   # the base box has no make
 cd /vagrant
 make          # install packages and k3s, add the hostnames to the VM's /etc/hosts, deploy
 make check    # cluster checks

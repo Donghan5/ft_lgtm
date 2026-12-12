@@ -1,0 +1,22 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(**/.env)",
+      "Read(**/.env.*)",
+      "Bash(kubectl get secret*)",
+      "Bash(kubectl describe secret*)",
+      "Bash(k3s kubectl get secret*)",
+      "Bash(k3s kubectl describe secret*)",
+      "Bash(sudo k3s kubectl get secret*)",
+      "Bash(sudo k3s kubectl describe secret*)",
+      "Bash(codex*)",
+      "Bash(agy*)",
+      "Bash(claude*)",
+      "Bash(sqlite3*)"
+    ],
+    "ask": [
+      "Bash(git commit*)",
+      "Bash(git push*)"
+    ]
+  }
+}

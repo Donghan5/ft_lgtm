@@ -98,8 +98,8 @@ Prose does not guarantee compliance. Current state of the main rules:
 | Rule | Mechanism | Status |
 |---|---|---|
 | Reviewers are READ-ONLY | Disposable copy + agy deny settings (`agent-workflow.md` §7) | Implemented for agy; Codex `-s read-only` not validated |
-| No direct agent CLI subprocess, no `.env` reads, no Kubernetes Secret reads, no DB access, commit/push confirmation | `.claude/settings.json` permissions (target list: `rules/security.md` G4) | Not implemented (no project settings file) |
-| Code quality gates | `rules/clean-code.md` §5 | Not configured |
-| Architecture gates | `rules/clean-architecture.md` §8 | Not configured |
-| Security gates | `rules/security.md` §10 | Not configured |
-| Testing gates | `rules/testing.md` | Not configured |
+| No direct agent CLI subprocess, no `.env` reads, no Kubernetes Secret reads, no DB access, commit/push confirmation | `.claude/settings.json` permissions (target list: `rules/security.md` G4) | Implemented (2026-12-12); pattern-based, not a sandbox |
+| Code quality gates | `rules/clean-code.md` §5 | Go configured (`make lint`, no Go code yet); TypeScript not configured |
+| Architecture gates | `rules/clean-architecture.md` §8 | Go configured (`make lint`, no Go code yet); TypeScript not configured |
+| Security gates | `rules/security.md` §10 | Partly configured (`make lint`, `make scan`); see §10 |
+| Testing gates | `rules/testing.md` | Make targets exist; Go unit tests configured (no Go code yet); others not configured |

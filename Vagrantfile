@@ -11,4 +11,6 @@ Vagrant.configure("2") do |config|
     vb.cpus = 6
     vb.memory = 12_288
   end
+
+  config.vm.provision "shell", inline: "apt-get update && apt-get install -y --no-install-recommends make"
 end

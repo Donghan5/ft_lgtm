@@ -123,7 +123,7 @@ Reviewer isolation: `agent-workflow.md` §7.
 | G1 | Malicious or resource-exhausting fixtures (fork loops, endless loops, `/proc` or path includes) are built only for the wasm target and run only in the project sandbox or the backend container inside the VM; never compiled or run natively | MUST |
 | G2 | Sandbox settings (§1, §2, K1, §5, limits) are never relaxed, even temporarily, for debugging or tests. If relaxation seems necessary, stop and report (`AGENTS.md` §6) | MUST |
 | G3 | Agents never read Kubernetes Secret resources or print secret values; only existence and metadata may be checked | MUST |
-| G4 | Target `.claude/settings.json` rules: deny `kubectl get secret*` / `kubectl describe secret*`, reads of `**/.env*`, direct `codex` / `agy` / `claude` execution, database CLIs (e.g. `sqlite3`); ask for `git commit` / `git push`. Path- and pattern-based denies can be bypassed and do not replace G1–G3. Implementation requires approval | Not implemented |
+| G4 | Target `.claude/settings.json` rules: deny `kubectl get secret*` / `kubectl describe secret*`, reads of `**/.env*`, direct `codex` / `agy` / `claude` execution, database CLIs (e.g. `sqlite3`); ask for `git commit` / `git push`. Path- and pattern-based denies can be bypassed and do not replace G1–G3. Changes require approval | Implemented (2026-12-12) |
 
 ## 9. Residual risks
 
@@ -136,7 +136,8 @@ Reviewer isolation: `agent-workflow.md` §7.
 
 ## 10. Enforcement map
 
-Status: nothing is configured yet. Until a mechanism is configured, the rule is enforced only by review.
+Status (2026-12-12): `make lint` and `make scan` run the configured mechanisms; there is no product code to run them on
+yet. Until a mechanism is configured, the rule is enforced only by review.
 
 | Rule | Mechanism | Status |
 |---|---|---|
@@ -145,10 +146,10 @@ Status: nothing is configured yet. Until a mechanism is configured, the rule is 
 | I1 | Import-check tests with fixtures importing each denied function | Not configured |
 | I2–I5 | Sandbox tests (memory, time, output, no preopen); I5 configuration comparison test | Not configured |
 | S1, S2, S4, S6 | `internal/httpapi` tests (oversized body, internal error body, redirect target, headers) | Not configured |
-| X4 | `gosec` | Not configured |
+| X4 | `gosec` | Configured (`make lint`) |
 | X5, X6 | Telemetry tests asserting absent attributes and log fields | Not configured |
-| K1–K6, X3 | Trivy misconfiguration and secret scan | Not configured |
+| K1–K6, X3 | Trivy misconfiguration and secret scan | Configured (`make scan`) |
 | N1–N3 | Network policy deny tests in the cluster | **V** |
-| SC1–SC4, dependencies | `govulncheck`, `npm audit`, Trivy image scan; review | Not configured |
-| G4 | `.claude/settings.json` | Not implemented |
+| SC1–SC4, dependencies | `govulncheck`, `npm audit`, Trivy image scan; review | `govulncheck` configured (`make scan`); `npm audit` and image scan not configured |
+| G4 | `.claude/settings.json` | Implemented (2026-12-12) |
 | S5, S7, X1, X2, X7, X8, G1–G3 | Review (Codex diff, Gemini consistency) | Review only |

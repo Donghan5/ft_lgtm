@@ -60,7 +60,7 @@ excluded. The other rules apply to Go and all TypeScript. Go-specific terms (`de
 |---|---|---|---|
 | F1 | At most **50 lines** per function or method, from the declaration line through the closing brace, blank and comment lines included. A function literal counts inside its enclosing function; one assigned at package level is a function itself | MUST | Go: `funlen`; review for package-level literals. TS: ESLint `max-lines-per-function` |
 | F2 | Cyclomatic complexity at most **10** | MUST | Go: `gocyclo`. TS: ESLint `complexity` |
-| F3 | Nesting depth at most **3**: each `if` / `else`, loop and `case` body adds one level. A function literal continues the depth of its enclosing function | MUST | Go: `revive` `max-control-nesting`. TS: ESLint `max-depth`. Review for function literals, which the tools restart at zero |
+| F3 | Nesting depth at most **3**: each `if` / `else`, loop and `case` body adds one level. A function literal continues the depth of its enclosing function | MUST | Go: `revive` `max-control-nesting`. TS: ESLint `max-depth`. Review for function literals, which the tools restart at zero, and for Go `range` loops, which `revive` does not count |
 | F4 | At most **5 parameters** per function, method or literal, receiver excluded and `context.Context` included; constructor injection (`rules/clean-architecture.md` §5) is an accepted justification for more. A function receives only what it uses; a parameter struct exists only if it names a domain concept or a configuration | SHOULD | Review, with `revive` `argument-limit` as advisory |
 | F5 | No boolean parameter that selects between different behaviours; write two functions | SHOULD | Review, with `revive` `flag-parameter` as advisory |
 | F6 | Guard clauses first; no `else` after a terminating branch; a condition becomes a named predicate when the name makes the decision clearer | SHOULD | Review, with `revive` `indent-error-flow`, `superfluous-else` as advisory |
@@ -114,7 +114,7 @@ Settings whose defaults would not enforce the rule (read from upstream source on
 |---|---|---|
 | F1 | `funlen`: `lines: 48`, `statements: -1`, `ignore-comments: false` | It excludes the first and last line; `statements: 0` means the default of 40, not off. Function literals outside a function declaration are not checked: review |
 | F2 | `gocyclo`: `min-complexity: 10` | Reports only above the value; default 30 |
-| F3, F4 | `revive`: `max-control-nesting: [3]`, `argument-limit: [5]` | Defaults are 5 and 8. Nesting counts each `else if` as a further level; `argument-limit` ignores unnamed parameters |
+| F3, F4 | `revive`: `max-control-nesting: [3]`, `argument-limit: [5]` | Defaults are 5 and 8. Nesting counts each `else if` as a further level and does not count `range` loops (checked 2026-12-12: depth 3 passes, depth 4 fails); `argument-limit` ignores unnamed parameters |
 | F1–F3 (TS) | ESLint: `max-lines-per-function: 50`, `complexity: 10`, `max-depth: 3`, on `.ts` files | Off unless enabled; functions without JSX in `.tsx` files: review |
 | F13 | `golangci-lint`: `run.build-tags: [integration]` | Files behind the approved `integration` tag (`rules/testing.md` TS12) are otherwise not linted |
 | F3–F6, F8 | `revive`: list every rule explicitly | Any explicit rule turns the default rule set off |
