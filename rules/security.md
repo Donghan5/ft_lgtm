@@ -25,7 +25,7 @@ Optional profiling and every bonus feature operate inside these rules; none of t
 |---|---|---|
 | B1 | The backend builds the compiler argv; the request can choose only the language. No user-supplied flags | MUST |
 | B2 | `cmd.Env` is an explicit allowlist; the backend environment is never inherited | MUST |
-| B3 | The workspace has a random name and mode `0700` under a parent directory with mode `0711`; the compiler cwd is the workspace and the source is passed as the relative path `main.c` | MUST |
+| B3 | The workspace has a random name and mode `0700` under a parent directory with mode `0700` (2026-12-13: the compiler runs under the backend's own UID, so the others' search bit is not needed); the compiler cwd is the workspace and the source is passed as the relative path `main.c` | MUST |
 | B4 | Resource limits (`RLIMIT_CPU`, `RLIMIT_DATA`, `RLIMIT_FSIZE`, `RLIMIT_NOFILE`, `RLIMIT_NPROC`) are applied by re-executing the backend binary as a helper subcommand that calls `setrlimit` and then `exec`s the compiler. `RLIMIT_AS` is not used: it also counts address space that the Go runtime of the helper only reserves, and the helper can fail before `exec`. `RLIMIT_NPROC` counts every process and thread of the UID on the VM (backend threads and other pods included), hence the dedicated UID in K1. Values: `application.md` §4 (**C**, initial, 2026-12-11). Process group and reaping: R3 | MUST |
 | B5 | Landlock restricts the compiler to read-only toolchain paths and read / write on its own workspace (this also blocks `/proc` and other workspaces). Implemented with `golang.org/x/sys/unix`; if the rules cannot be applied, the compiler is not started. Landlock does not revoke files that are already open, so the helper passes only the standard streams to the compiler (2026-12-11). Not a network control: UDP and MPTCP pass (N2). Validated by the B5 PoC (**C**, 2026-12-11; `application.md` §4.2) | MUST |
 | B6 | Bubblewrap, nsjail and per-slot UIDs are not used (they need user namespaces or `CAP_SETUID`, contradicting K1) | MUST |
@@ -63,7 +63,7 @@ Two layers: the post-compile import check (`application.md` §4) and the runtime
 | K3 | `automountServiceAccountToken: false`, except the Collector and kube-state-metrics | MUST |
 | K4 | RBAC verbs are `get`, `list`, `watch` only; no wildcards; no access to `secrets`. Only the two bindings in `infrastructure.md` §7 exist | MUST |
 | K5 | `ipfs.lgtm.local` routes to the gateway port 8080 only; the RPC API (`/api/v0`, port 5001) is never exposed by any route. The gateway stays read-only | MUST |
-| K6 | No NodePort or LoadBalancer Service except swarm 4001 (its exposure mechanism: **D**) | MUST |
+| K6 | No NodePort or LoadBalancer Service. Swarm 4001 is exposed with `hostPort` 4001 TCP and UDP on the Kubo pod, as in the IPFS PoC (2026-12-13); any Trivy finding for it is listed in the K2 table with this reason | MUST |
 
 K2 exceptions (filled in when manifests are written):
 
@@ -132,24 +132,35 @@ Reviewer isolation: `agent-workflow.md` §7.
 | Compiler reads other concurrent workspaces or `/proc/1/environ` | Until B5 is implemented | Mitigated by B3 and X1 |
 | A compromised compiler process signals the backend (same UID), changes modes or checks existence of other workspaces' files, or sends UDP / MPTCP | Always: not covered by Landlock ABI 4 | No way to do this from C source alone was found (B5 PoC); network: N2 |
 | IPFS storage exhaustion through repeated runs (every upload is pinned) | Always | Per-upload size bounded by S1; stated in README. Rate limiting is revisited when bonus work starts |
+| Content pinned but its CID never shown to the user | An IPFS upload that times out on the backend side after Kubo already pinned it (A12, 2026-12-13) | Pin left in place; the timeout is recorded. The UI states that every Run publishes the code publicly and permanently (S7), so nothing is published that the user did not agree to |
 | Network policies not enforced | Until §5 enforcement is validated | Deny tests; do not claim isolation before they pass |
 
 ## 10. Enforcement map
 
-Status (2026-12-12): `make lint` and `make scan` run the configured mechanisms; there is no product code to run them on
-yet. Until a mechanism is configured, the rule is enforced only by review.
+Status (2026-12-13): `make lint`, `make test`, `make test-integration` and `make scan` run on the backend code (MS3).
+Until a mechanism is configured, the rule is enforced only by review; "Partly" names what review still covers.
 
 | Rule | Mechanism | Status |
 |---|---|---|
-| B1–B4, S3 | Compiler adapter tests (env contents, workspace modes, limits applied, fork / file-read fixtures per G1) | Not configured |
-| B5 | Compiler adapter tests (file-read fixtures per G1) | Not configured |
-| I1 | Import-check tests with fixtures importing each denied function | Not configured |
-| I2–I5 | Sandbox tests (memory, time, output, no preopen); I5 configuration comparison test | Not configured |
-| S1, S2, S4, S6 | `internal/httpapi` tests (oversized body, internal error body, redirect target, headers) | Not configured |
+| B1 | Handler rejects unknown request fields such as `flags` (`TestRejectsInvalidRequests`); the argv itself is built in code | Partly: review for the argv |
+| B2 | `TestCompilerDoesNotInheritTheBackendEnvironment` (L2) | Configured |
+| B3 | `TestRunCreatesPrivateWorkspaces`, `TestNewRefusesAWorkspaceRootWithAnotherMode` | Configured |
+| B4 | `TestHelperAppliesEveryLimit` (L2, each limit read back from `/proc/self/limits`), `TestHelperRefusesAnUnconfiguredLimit` (L2); `TestCompilerLimits` (file size, wall time, L2); `TestFourConcurrentRuns` (L2) | Configured |
+| S3 | `TestDiagnosticsHaveNoHostPaths`, `TestCrashMarkers`; `TestCompilerIsolation` (L2) | Configured |
+| B5 | `TestCompilerIsolation` (L2: host file through `#include`, `#embed`, `.incbin`, `../`, `/proc/self/environ`, `/proc/1/environ`) | Partly: refusal to start when the rules cannot be applied, write denial on the toolchain and fd passing by review |
+| I1 | `TestCheckImportsRejectsEveryOtherPreview1Function` (each preview1 function outside the allowlist), `TestCheckImportsNamesEveryDeniedImport`, `TestCheckImportsAcceptsEveryAllowedFunction` | Configured |
+| I2 | `depguard` keeps Wasmtime inside `internal/wasm` | Partly: review for the single construction point inside the package |
+| I3 | `TestSandboxRefusesModulesOverTheStoreLimits` (L2: memory, table elements, second table), `TestEveryLimitHasAViolationFixture` (L2) | Configured; the instance count of 1 cannot be exceeded by a core module and is covered by review |
+| I4 | `TestExampleOutcomes` (L2: empty stdin, `argv[0]` only, no environment), `TestSandboxRejectsThreads` (L2) | Partly: no on-disk module cache and the component model setting by review |
+| I5 | Configuration comparison test | Not configured (profiling is **P**) |
+| S1 | `TestRejectsInvalidRequests` (body and source caps), `TestRunRejectsBeforeTakingASlot` | Configured |
+| S2 | `TestSuccessBody`, `TestInternalErrorsHideDetails`, `TestProgramFailuresAreResults` | Partly: the full field list is checked by the J1 fixture diff (not configured) |
+| S4 | Redirect target test | Not configured (bonus) |
+| S6 | `TestUnmatchedRoutesCarryTheSecurityHeaders`, `TestCrossOriginRequestsGetNoCORSHeaders` | Partly: backend API only; frontend responses and ingress routing not configured yet |
 | X4 | `gosec` | Configured (`make lint`) |
 | X5, X6 | Telemetry tests asserting absent attributes and log fields | Not configured |
 | K1–K6, X3 | Trivy misconfiguration and secret scan | Configured (`make scan`) |
 | N1–N3 | Network policy deny tests in the cluster | **V** |
-| SC1–SC4, dependencies | `govulncheck`, `npm audit`, Trivy image scan; review | Configured (`make scan`): `govulncheck`; `npm audit` with a git-tracked lockfile and no `npm-shrinkwrap.json`; every manifest image pinned by digest; third-party image CVEs reported (§7). Not configured: scan of images built from this repository (no Dockerfile yet) |
+| SC1–SC4, dependencies | `govulncheck`, `npm audit`, Trivy image scan; review | Configured (`make scan`): `govulncheck`; `npm audit` with a git-tracked lockfile and no `npm-shrinkwrap.json`; every manifest image pinned by digest; third-party image CVEs reported (§7). scan of the backend image built from this repository (2026-12-13). Not configured: the frontend image (no Dockerfile yet) |
 | G4 | `.claude/settings.json` | Implemented (2026-12-12) |
 | S5, S7, X1, X2, X7, X8, G1–G3 | Review (Codex diff, Gemini consistency) | Review only |

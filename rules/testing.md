@@ -21,7 +21,7 @@ Each level includes the previous one.
 
 | ID | Rule | Level |
 |---|---|---|
-| TS1 | Every work report states the reached level and what is not yet validated (e.g. "L1; real Kubo not validated"). This is the content of the Validation line in `agent-workflow.md` §8 | MUST |
+| TS1 | Every work report states the reached level and what is not yet validated (e.g. "L1; real Kubo not validated"). This is the content of the Verification line of the final `[DONE]` report (`agent-workflow.md` §8) | MUST |
 | TS2 | An agent never marks a manual (M) evidence item as done. It supplies the procedure and expected result; the item counts only after the human records the result with a date in `docs/validation.md` | MUST |
 | TS3 | Individual L3 uses the development VM. A clean `make` on a fresh VM is required for "mandatory validated" (`AGENTS.md` §4, bonus start condition) and right before evaluation | MUST |
 | TS4 | Passing tests with a host toolchain (e.g. local clang) does not count as L2 | MUST |
@@ -167,10 +167,10 @@ then exits with status 2, so an incomplete gate never passes. Until a mechanism 
 |---|---|---|
 | TS1, TS2 | Final summary review; `docs/validation.md` entries by the human | Review only |
 | TS3, TS8 | Fresh-VM run recorded in `docs/validation.md` | Not configured |
-| TS4, TS12 | `make test-integration` runs only in the Dockerfile build stage | Not configured |
+| TS4, TS12 | `make test-integration` runs only in the Dockerfile build stage | Configured (2026-12-13): the `test` stage of `backend/Dockerfile`, as UID 10050 |
 | TS5–TS7 | Agent procedure; reviewer checks that the summary lists the targets run | Review only |
 | TS9 | Makefile review | Review only |
 | TS10, TS13 | `depguard` deny for assertion libraries; ESLint `no-restricted-imports` for `@testing-library/*` | Check candidate |
-| TS11, TS14, TS15 | `make test` | `go test -race` and Vitest configured, no code yet; J1 fixture diff not configured |
+| TS11, TS14, TS15 | `make test` | `go test -race` runs on the backend (2026-12-13); Vitest configured, no frontend code yet; J1 fixture diff not configured |
 | TS16–TS20 | `make check` | Cluster, namespace, hosts and ingress checks configured; deny tests need workloads; N1–N3 enforcement **V** |
 | TS21–TS25 | PoC records in specifications and `docs/validation.md`; review | Review only |

@@ -69,9 +69,15 @@ install_node() (
   sudo tar -C "$NODE_DIR" --strip-components=1 -xJf "$archive"
 )
 
+# Patched Wasmtime binding that backend/go.mod replaces the published one with (backend/wasmtime-binding.sh).
+install_wasmtime_binding() {
+  ../backend/wasmtime-binding.sh "$GO" "$PWD/../backend/third_party/wasmtime-go"
+}
+
 main() {
-  sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq gcc >/dev/null
+  sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq gcc xz-utils >/dev/null
   install_go
+  install_wasmtime_binding
   install_golangci_lint
   install_govulncheck
   install_trivy

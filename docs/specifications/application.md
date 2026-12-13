@@ -148,7 +148,7 @@ source cap fits under the body cap.
 |---|---|---|
 | Interface | One common compiler interface; one strategy per language (C, Rust, Go, AssemblyScript), selected from the request language | C |
 | Isolation | Compiler runs as an isolated process inside a per-request temporary workspace; fixed argv, environment allowlist, resource limits, Landlock: [`rules/security.md`](../../rules/security.md) §1 | C (2026-12-09; Landlock 2026-12-11) |
-| Compiler limits | CPU, memory, wall time, process count; configured independently of WASI runtime limits. CPU 15 s, memory (`RLIMIT_DATA`) 1 GiB, file size 16 MiB, open files 64, processes and threads 64 (tested with sequential builds only); wall time: §6.1 | C (initial, 2026-12-11) |
+| Compiler limits | CPU, memory, wall time, process count; configured independently of WASI runtime limits. CPU 15 s, memory (`RLIMIT_DATA`) 1 GiB, file size 16 MiB, open files 64, processes and threads 64; wall time: §6.1. 4 concurrent builds exceed 64 when `wasm-ld` starts one thread per CPU, so the link runs with `-Wl,--threads=1`; the process limit will be raised to a value measured from the backend pod's peak task count under 4 concurrent requests (MS7) | C (initial, 2026-12-11; `--threads=1` and the raise approved 2026-12-13) |
 | Output check | Module must target the expected WASM target and import only allowed WASI functions; otherwise → compilation error naming the denied import. Allowlist: [`rules/security.md`](../../rules/security.md) I1 (list confirmed for C, 2026-12-10) | C (2026-12-09) |
 | Toolchain (C) | wasi-sdk 34.0, target `wasm32-wasip1`; compile and link as separate steps ([`rules/security.md`](../../rules/security.md) S3); the link step runs `wasm-ld` directly, not through the clang driver, so a killed link leaves no zombie (R3, §4.2). Link arguments are derived from `clang -###` when the backend image is built, and a test checks that the module matches a clang-driver link; linker stack size 1 MiB, inside the 10 MB memory limit; `clock()` enabled through the wasi-libc process-clock emulation. `signal.h` and `setjmp.h` are not supported | C (2026-12-10; direct `wasm-ld` link 2026-12-11) |
 | Toolchains (other languages) | Toolchain per language, WASM target and versions | **V** |
@@ -199,6 +199,7 @@ One sandbox configuration is shared by all languages. No capability is granted u
 | Process isolation | Module compilation, instantiation and guest execution run in one child process per request, so they can be killed together | C (2026-12-10) |
 | Child process memory | 256 MB, `RLIMIT_DATA` set by the child before it compiles the module; separate from the 10 MB guest limit | C (initial, 2026-12-10) |
 | Output cap enforcement | The 10 kB cap must be enforced while output is written, not after the guest exits | C; mechanism: A8 |
+| Clock and randomness | `clock_time_get` and `random_get` use the host clock and host randomness; runs are not deterministic, so the same source may produce different output | C (2026-12-13) |
 | Imports and runtime configuration | `poll_oneoff`, `path_*`, `fd_prestat_*`, `fd_readdir`, `sock_*` denied at the import check; no inherited stdin / environment / arguments; profiling never changes this configuration: [`rules/security.md`](../../rules/security.md) §2 | C (2026-12-09) |
 
 ## 6. Concurrency and resource lifecycle
@@ -206,7 +207,7 @@ One sandbox configuration is shared by all languages. No capability is granted u
 | Stage | Rule | Status |
 |---|---|---|
 | Admission | Validate request and language **before** acquiring a slot | C |
-| Slot | Bounded semaphore in the API server; acquisition wait per §6.1 (initial value: immediate rejection) | C; 4 slots (initial, 2026-12-13). Worst case per slot: 1 GiB compiler + 256 MB Wasm child. `RLIMIT_NPROC` (64) counts every process and thread of the backend UID, so 4 concurrent builds must be tested before the count is treated as working |
+| Slot | Bounded semaphore in the API server; acquisition wait per §6.1 (initial value: immediate rejection) | C; 4 slots (initial, 2026-12-13). Worst case per slot: 1 GiB compiler + 256 MB Wasm child. `RLIMIT_NPROC` counts every process and thread of the backend UID; 4 concurrent builds pass under 64 with single-threaded linking (§4), and the final value is set from an MS7 measurement |
 | Busy | Timeout → "service busy" response; no slot held, no workspace created | C |
 | Workspace | Created after slot acquisition; holds source and build artifacts | C |
 | Cleanup | On every path after slot acquisition (compilation error, runtime error, IPFS failure, short URL success or failure): delete workspace and release slot **before** building the response | C |
@@ -234,7 +235,7 @@ Values are configuration with defaults, not hard-coded constants.
 | Ingress, backend HTTP server write timeout and frontend request timeout must each exceed the HTTP request timeout. Each outer layer outlasts the inner one, so the most specific error reaches the user: request 35 s < server write 40 s < ingress 45 s < frontend 50 s | C; ingress 45 s (2026-12-12); server write 40 s and frontend 50 s (2026-12-13) |
 | Other backend HTTP server timeouts: `ReadHeaderTimeout` 5 s, `ReadTimeout` 10 s (512 KiB body), `IdleTimeout` 60 s. `WriteTimeout` does not cancel the handler; the 35 s request context does | C (initial, 2026-12-13) |
 | SQLite busy timeout for short URL generation | **D** (A11) |
-| Pins left on the IPFS node after an upload timeout | **D** (A12) |
+| Pins left on the IPFS node after an upload timeout | Left in place; the timeout is recorded (span error, counter, log) and listed as a residual risk ([`rules/security.md`](../../rules/security.md) §9). C (A12, 2026-12-13) |
 
 ## 7. Error handling
 
@@ -262,7 +263,7 @@ Values are configuration with defaults, not hard-coded constants.
 | Trace context | Active trace context injected into the RPC request | C |
 | Code identifier | Resulting CID recorded in the trace as an additional identifier ([observability.md §3.4](observability.md#34-source-code-identification)) | C |
 | Link | `ipfs.lgtm.local/ipfs/<CID>`; same CID must resolve on public gateways | C (subject) |
-| File names inside the directory | Not specified | **D** |
+| File names inside the directory | `main.c` (the source name of the language strategy, as in the compiler workspace), `stdout.txt`, `stderr.txt`; all three always present, possibly empty; raw bytes; a truncated output is uploaded truncated; no metadata file (S5) | C (2026-12-13) |
 | Public reachability | Node must be reachable from the public IPFS network; NAT limits must be explained at evaluation | C (subject); see [infrastructure.md §6](infrastructure.md#6-ipfs-network-exposure-and-verification-peer-isolation) |
 
 ### 8.2 Content availability verification
@@ -298,6 +299,7 @@ its own spans. Both are version-specific and **V**. Telemetry details: [observab
 | Collision | `UNIQUE` violation → regenerate while retries remain | C; retry limit **D** |
 | Failure | Retries exhausted or storage error → short URL unavailable (partial success, §3.2) | C |
 | Format | `lgtm.local/s/<short_id>` | C |
+| Repeated requests | No idempotency key or deduplication: each Run creates a new short ID, even for the same source | C (2026-12-13) |
 
 ### 9.2 Persistence
 
@@ -344,4 +346,4 @@ This table is the single source for profiling failure isolation.
 | A9 | Whether epoch interruption terminates a guest blocked in a host call; otherwise an outer wall-clock watchdog is required | C: resolved → epochs do not interrupt a blocked host call, but no tested call of the 14 imports allowed by [`rules/security.md`](../../rules/security.md) I1 blocked in the §5 configuration (stdin not inherited, `fd_write` replaced as in A8): every tested loop, 12 at a time included, ended within 5.3 s. No separate watchdog: the parent process kills a child that misses its deadline (§5). Re-test if I1, A8 or the stdin setting changes (`poc/wasmtime-go/`, not tested in the backend container; status approved 2026-12-11) |
 | A10 | How the runtime initialization timeout is enforced, since host-side module compilation is not covered by epoch interruption | C: resolved → run in a child process and kill it on expiry (§5, 2026-12-10) |
 | A11 | SQLite busy timeout for short URL generation | **D** |
-| A12 | Handling of pins created by an IPFS upload that timed out on the backend side. MUST be decided before the IPFS upload stage is implemented (human request 2026-12-09) | **D** |
+| A12 | Handling of pins created by an IPFS upload that timed out on the backend side. MUST be decided before the IPFS upload stage is implemented (human request 2026-12-09) | C (2026-12-13): pins are left; no cleanup. **V**: whether Kubo v0.43.2 aborts an `add` when the client disconnects; if it keeps working, revisit |

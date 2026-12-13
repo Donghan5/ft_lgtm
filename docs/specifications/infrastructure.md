@@ -67,6 +67,7 @@ upgrade needs approval and a new known-vulnerability lookup (SC4).
 | Tempo | `grafana/tempo:3.1.2` | `sha256:9864b014568ad47fb5e8aab0a7b177c93fd4c0de73d80b2d7375a17cf0b0a731` | AGPL-3.0 |
 | OpenTelemetry Collector | `otel/opentelemetry-collector-contrib:0.167.0`: the `otelcol-k8s` distribution has no Prometheus remote write exporter (§3, [observability.md §4](observability.md#4-collector-pipelines-and-transport)) | `sha256:f563e1c93442c64c14b6922c9ec92ef611b74af509987e17014e685d64f2b8d0` | Apache-2.0 |
 | IPFS node, verification peer | `ipfs/kubo:v0.43.2` | `sha256:31b965f24ee47e3cb3832a5e3973f5102dd643932a9621a8c2fd7dbe5a0a799b` | MIT / Apache-2.0 |
+| Image builder on the VM (`make install`): builds the backend and frontend images and runs the backend test stage ([`rules/testing.md`](../../rules/testing.md) §2) | Docker Engine 29.10.2 from Docker's apt repository (`docker-ce`, `docker-ce-cli`, `containerd.io` 2.4.3, `docker-buildx-plugin` 0.39.1), versions pinned and held; repository key checked by SHA-256. Used through `sudo` only: no user joins the `docker` group (2026-12-13) | — | Apache-2.0 |
 | Probe pod, smoke query Job ([`rules/testing.md`](../../rules/testing.md) TS16, TS18) | `curlimages/curl:8.24.0` | `sha256:7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c` | curl |
 
 Known-vulnerability lookup (Trivy 0.77.0, 2026-12-12, HIGH / CRITICAL with a fix available): Mimir, Loki, the
@@ -75,8 +76,10 @@ Collector and curl 0; Grafana 9 (Alpine packages, bundled Tempo data source plug
 next base image build); Node.js build stage 25 (not shipped). Gate handling: `rules/security.md` §7.
 Re-check 2026-12-13 (backend and frontend images): `nginx:1.30.9-alpine` 3 (busybox); the other pins have no newer build
 and the same counts. Both runtime images are built from this repository, so their findings fail `make scan`: the backend
-runtime's 7 (glibc, OpenSSL, zstd) are checked again when the backend Dockerfile is written, the frontend runtime's 3
-when the frontend Dockerfile is written.
+runtime's 7 (glibc, OpenSSL, zstd) were reproduced by `make scan` on the built backend image (2026-12-13). Decided
+2026-12-13: the backend runtime stage upgrades only the affected packages (`libc6`, `libc-bin`, `libssl3t64`,
+`openssl-provider-legacy`, `libzstd1`) with `apt-get install --only-upgrade` until a base build includes the fixes;
+the image contents then depend on the build date. Remove the upgrade when the base pin moves past it. The frontend runtime's 3 are checked again when the frontend Dockerfile is written.
 
 ## 4. Services, ports and routing
 
@@ -99,7 +102,7 @@ exceed the HTTP request timeout in [application.md §6.1](application.md#61-time
 |---|---|---|---|---|
 | IPFS Gateway | 8080 | Via ingress only (`ipfs.lgtm.local`) | Browsers, short URL redirects | C |
 | IPFS RPC | 5001 | ClusterIP only, never exposed | Backend | C |
-| IPFS Swarm | 4001 | Reachable by the external IPFS peer network | External peers | C; Service type and host exposure **D** |
+| IPFS Swarm | 4001 | Reachable by the external IPFS peer network | External peers | C; `hostPort` 4001 TCP and UDP on the Kubo pod, no Service of type NodePort or LoadBalancer (2026-12-13, `rules/security.md` K6) |
 | Verification peer RPC (Deep IPFS bonus) | — | ClusterIP only | Backend availability verifier (with trace context) | C; port **D** |
 | Pyroscope | — | ClusterIP only | Profile exporter, Grafana | **P**; port **D** |
 | kube-state-metrics (bonus) | 8080 | Scrape target | Collector | C |
@@ -117,7 +120,7 @@ exceed the HTTP request timeout in [application.md §6.1](application.md#61-time
 | SQLite short URL mapping (bonus) | Short URL PVC → PV | VM local persistent storage | C |
 | Pyroscope profiles | Pyroscope PVC | VM local persistent storage | **P** |
 | Verification peer repository (Deep IPFS bonus) | Ephemeral (not persisted) | — | C |
-| Temporary compile workspace | emptyDir with `sizeLimit`, per-request directory ([`rules/security.md`](../../rules/security.md) K1) | — | C (2026-12-10); `sizeLimit` value **D** |
+| Temporary compile workspace | emptyDir with `sizeLimit`, per-request directory ([`rules/security.md`](../../rules/security.md) K1) | — | C (2026-12-10); `sizeLimit` value **D**. `LGTM_WORKSPACE_ROOT` names a subdirectory of the mount, which the backend creates with mode `0700`; the mount point itself (`0777`) is refused (B3, 2026-12-13) |
 | Mimir, Loki, Tempo data | Not specified | — | **D** |
 
 Replica constraint: a volume holding SQLite is mounted by the single backend replica only.

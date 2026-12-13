@@ -11,7 +11,7 @@ Completion criteria are owned by [`rules/testing.md`](../rules/testing.md) §4; 
 | MS0 | Design and rules | Architecture, specifications and rules approved | Done |
 | MS1 | Blocking PoCs (TS24) | A2, A8, A9, A10, R4 and B5 pass | Done (2026-12-11) |
 | MS2 | Foundation | Gate targets and the agent permission file exist; `make` deploys a skeleton | In progress (2026-12-12) |
-| MS3 | Backend execution | `POST /api/run` compiles and runs C under every limit | Not started |
+| MS3 | Backend execution | `POST /api/run` compiles and runs C under every limit | In progress (uncommitted) |
 | MS4 | IPFS | A successful run returns a CID for a directory with source and output | Not started |
 | MS5 | Frontend | The seven items of the subject, V.1.1, work (M7) | Not started |
 | MS6 | Observability | Both dashboards, logs for a span and exemplars work (M3–M6) | Not started |
@@ -19,10 +19,17 @@ Completion criteria are owned by [`rules/testing.md`](../rules/testing.md) §4; 
 | MS8 | Mandatory validated (TS8) | Fresh VM: `make`, `make check`, M1–M10 all pass | Not started |
 | MS9 | Bonus | Starts only after MS8 | Blocked by MS8 |
 
-No product code exists yet. MS2 so far: Makefile, install and deploy scripts, namespaces with default-deny ingress,
+MS2 so far: Makefile, install and deploy scripts, namespaces with default-deny ingress,
 hosts entries, `make check`, the gate targets and `.claude/settings.json`; parts without inputs yet report NOT
 CONFIGURED. Images and Node.js approved 2026-12-12 (`infrastructure.md` §3.1). Frontend lint, Vitest, `npm audit` and the
-third-party image report are wired and run once their inputs exist. **Next: MS3.**
+third-party image report are wired and run once their inputs exist.
+
+MS3 so far (2026-12-13, uncommitted): `backend/` with the core, the C compiler adapter, the wasm child runtime and
+the HTTP handler; unit tests (L1) pass; `make test-integration` builds the `test` stage of `backend/Dockerfile` and the L2 tests pass
+there as UID 10050 (toolchain and wasm child inside the image); `make scan` passes on the backend image after the targeted package upgrade (§3).
+Decided 2026-12-13: Docker Engine as the image builder, single-threaded `wasm-ld`
+with `RLIMIT_NPROC` raised after an MS7 measurement, gosec G103 excluded for `landlock.go` only, workspace root `0700`
+(B3), host clock and randomness for guests, no idempotency key for short URLs.
 
 ## 2. Decisions needed first
 
@@ -32,7 +39,7 @@ Every item is **D** (human decision). Details are in the linked specifications.
 |---|---|
 | MS2 | Decided 2026-12-12 (`infrastructure.md` §2, §3.1, §4.1, §9) |
 | MS3 | Decided 2026-12-13: A3 schema, status codes and size caps, A4 slot count, server and frontend timeouts ([`application.md`](specifications/application.md) §3, §6); KSV-0125 trusted registries and the frontend runtime image ([`rules/security.md`](../rules/security.md) §7, [`infrastructure.md`](specifications/infrastructure.md) §3.1) |
-| MS4 | **A12: pins left by a timed-out upload (must be decided before this milestone starts).** File names in the uploaded directory; swarm 4001 exposure |
+| MS4 | Decided 2026-12-13: A12 pins left in place, directory files `main.c` / `stdout.txt` / `stderr.txt`, swarm 4001 through `hostPort` ([`application.md`](specifications/application.md) §6.1, §8.1, §11; [`rules/security.md`](../rules/security.md) K6, §9) |
 | MS6 | Span names, instrument names and units, interval measured by the duration panels, O6: export failure policy, Loki labels and log fields ([`observability.md`](specifications/observability.md)) |
 | MS7 | Workload kinds, ports, storage for Mimir / Loki / Tempo, resource limits, probes |
 
@@ -43,10 +50,12 @@ Runtime dependencies and base images also need approval before use (`AGENTS.md` 
 | Item | Milestone |
 |---|---|
 | The 45 s ingress timeout is recorded but not applied; Traefik is configured with the product routes | MS3 |
-| Backend runtime image: 7 fixable HIGH (glibc, OpenSSL, zstd) on 2026-12-13 with no newer Debian build; check again when the backend Dockerfile is written. Manifest images name their registry (`docker.io/…`) for KSV-0125 | MS3 |
-| Wasmtime must be pinned to 51.0.1: the bindings v51.0.0 ship two critical vulnerabilities (`poc/wasmtime-go/RESULTS.md` §6) | MS3 |
-| Wasm child process, A9 and the toolchain inside the backend image are untested ([`reminders.md`](reminders.md)) | MS3 |
-| The process limit of 64 was tested with sequential builds only; test it with 4 concurrent builds (the slot count) | MS3 |
+| Backend runtime image: the 7 fixable HIGH in `debian:trixie-20261123-slim` are fixed by upgrading only the affected packages in the runtime stage (2026-12-13, `infrastructure.md` §3.1); drop the upgrade when a newer base build is pinned. Manifest images name their registry (`docker.io/…`) for KSV-0125 | MS5 / MS7 |
+| Wasmtime must be pinned to 51.0.1: the bindings v51.0.0 ship two critical vulnerabilities (`poc/wasmtime-go/RESULTS.md` §6). Pinned by `backend/wasmtime-binding.sh`; `TestPatchedRuntimeIsLinked` checks the linked version | MS3 |
+| The wasm child and the toolchain pass in the image's `test` stage (2026-12-13); A9 under the K1 pod security context is still untested ([`reminders.md`](reminders.md)) | MS7 |
+| `LGTM_WORKSPACE_ROOT` must name a subdirectory of the workspace emptyDir, not its mount point: the backend refuses an existing root whose mode is not `0700`, and kubelet creates emptyDir mounts `0777` (`infrastructure.md` §5) | MS7 |
+| VM disk is 31 GB: one backend test and scan build leaves about 10 GB of Docker build cache (82 % used on 2026-12-13; a full disk failed `make test-integration` once). Bound the build cache or the disk before the MS7 images are added | MS7 |
+| `RLIMIT_NPROC` stays 64 with single-threaded `wasm-ld` until the backend pod's peak task count under 4 concurrent requests is measured (`application.md` §4) | MS7 |
 | Frontend runtime image `nginx:1.30.9-alpine`: 3 fixable HIGH (busybox) on 2026-12-13; check again when the frontend Dockerfile is written | MS5 |
 | Exemplars were tested on one p95 panel; the subject requires them on the duration graphs | MS6 |
 | NetworkPolicy N1–N3: only the Kubo RPC deny / allow pair was tested | MS7 |

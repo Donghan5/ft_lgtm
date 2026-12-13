@@ -18,7 +18,7 @@ Resources: execution slot, workspace, compiler process, Wasmtime objects, file d
 | R3 | The compiler runs in its own process group. On timeout or cancellation the whole group is killed and reaped with `Wait`; no zombie survives. Resource limits and isolation: `rules/security.md` §1 | MUST | Lifecycle tests (fork-spawning and non-terminating guest sources) |
 | R4 | Wasmtime objects exist only in the per-request child process (`application.md` §5), never in the backend process. Engine, linker, store and module are closed explicitly; an instance is released with its store. Objects without a usable `Close` (e.g. the `Module.Imports()` list) may rely on child exit (2026-12-11) | MUST | Wasmtime Go bindings PoC (`poc/wasmtime-go/`); review |
 | R5 | The code that starts a goroutine owns it: it has a termination condition (context) and, for background work, a concurrency bound. No fire-and-forget goroutines | MUST | `goleak` in tests; review |
-| R6 | A cleanup failure is logged and counted; it never changes the already decided outcome and is never silently dropped. Orphan IPFS pins are not covered (A12, **D**) | MUST | `errcheck`; review that the failure is logged and counted |
+| R6 | A cleanup failure is logged and counted; it never changes the already decided outcome and is never silently dropped. Orphan IPFS pins from a timed-out upload are left in place (A12, 2026-12-13; `rules/security.md` §9) | MUST | `errcheck`; review that the failure is logged and counted |
 | R7 | Every failure path after slot acquisition has a test that asserts slot release and workspace deletion | MUST | Review |
 | R8 | `recover` exists only once, at the HTTP handler boundary, and maps a panic to an internal error. No per-stage `recover`; cleanup relies on `defer` | MUST | `make lint`: `recover(` only in `internal/httpapi`; review of count and placement |
 
@@ -103,8 +103,8 @@ contradicting J1), `gochecknoglobals` (also rejects immutable tables; check cand
 
 ## 5. Enforcement map
 
-Status (2026-12-12): Go checks are configured in `.golangci.yml`, `.golangci-advisory.yml` and `scripts/lint.sh` (`make
-lint`) but have no Go code to run on yet. TypeScript checks run once `frontend/package.json` exists: `make lint` runs
+Status (2026-12-13): Go checks are configured in `.golangci.yml`, `.golangci-advisory.yml` and `scripts/lint.sh` (`make
+lint`) and run on the backend code. TypeScript checks run once `frontend/package.json` exists: `make lint` runs
 `tsc`, ESLint, stylelint and Prettier from the locked dependencies. It fails when the resolved `tsconfig.json` lacks
 `strict` or `noUncheckedIndexedAccess`, turns an option implied by `strict` back off, sets `noCheck`, or leaves a source
 under `src/` uncompiled, and when the ESLint configuration resolved for any source file (and for probe files) ignores it
@@ -121,4 +121,5 @@ Settings whose defaults would not enforce the rule (read from upstream source on
 | F3, F4 | `revive`: `max-control-nesting: [3]`, `argument-limit: [5]` | Defaults are 5 and 8. Nesting counts each `else if` as a further level and does not count `range` loops (checked 2026-12-12: depth 3 passes, depth 4 fails); `argument-limit` ignores unnamed parameters |
 | F1–F3 (TS) | ESLint: `max-lines-per-function: 50`, `complexity: 10`, `max-depth: 3`, on `.ts` files | Off unless enabled; functions without JSX in `.tsx` files: review |
 | F13 | `golangci-lint`: `run.build-tags: [integration]` | Files behind the approved `integration` tag (`rules/testing.md` TS12) are otherwise not linted |
+| F13 | `golangci-lint`: gosec G103 excluded for `backend/internal/compiler/landlock.go` only (approved 2026-12-13) | `x/sys/unix` has no Landlock wrappers; the two Landlock syscalls take `unsafe.Pointer` to kernel ABI structs, as validated by the B5 PoC. Every other file is still checked |
 | F3–F6, F8 | `revive`: list every rule explicitly | Any explicit rule turns the default rule set off |

@@ -8,7 +8,7 @@ readonly FOREIGN_BUILD_TAG='^\s*//go:build(?! integration$)|^\s*//\s*\+build'
 
 gofmt_is_clean() {
   local unformatted
-  unformatted=$("$(dirname "$GO")/gofmt" -l backend) || return 1
+  unformatted=$("$(dirname "$GO")/gofmt" -l backend/cmd backend/internal) || return 1
   [[ -z $unformatted ]] || { echo "$unformatted"; return 1; }
 }
 

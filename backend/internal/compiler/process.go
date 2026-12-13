@@ -1,0 +1,69 @@
+package compiler
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os/exec"
+	"syscall"
+	"time"
+)
+
+// selfExecutable re-executes the backend binary as the helper (rules/security.md B4).
+const selfExecutable = "/proc/self/exe"
+
+// stepConfig is how compiler steps are started.
+type stepConfig struct {
+	OutputLimit int
+	WaitDelay   time.Duration
+}
+
+// stepStatus is how a compiler step ended.
+type stepStatus struct {
+	exitCode int
+	signaled bool
+	output   []byte
+}
+
+func (s stepStatus) succeeded() bool {
+	return !s.signaled && s.exitCode == 0
+}
+
+// stepEnvironment is the whole environment of a compiler step (rules/security.md B2).
+func stepEnvironment() []string {
+	return []string{"PATH=/nonexistent", "LC_ALL=C"}
+}
+
+// runStep runs one compiler step through the helper in its own process group, in the workspace. On cancellation the
+// whole group is killed and reaped (rules/clean-code.md R3), and the context's cause is returned.
+func runStep(ctx context.Context, step stepConfig, workspace string, spec stepSpec) (stepStatus, error) {
+	encoded, err := json.Marshal(spec)
+	if err != nil {
+		return stepStatus{}, fmt.Errorf("encode step: %w", err)
+	}
+	output := newCappedBuffer(step.OutputLimit)
+	command := exec.CommandContext(ctx, selfExecutable, HelperCommand)
+	command.Stdin = bytes.NewReader(encoded)
+	command.Dir = workspace
+	command.Env = stepEnvironment()
+	command.Stdout = output
+	command.Stderr = output
+	command.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	command.Cancel = func() error { return syscall.Kill(-command.Process.Pid, syscall.SIGKILL) }
+	command.WaitDelay = step.WaitDelay
+	err = command.Run()
+	if ctx.Err() != nil {
+		return stepStatus{}, context.Cause(ctx)
+	}
+	var exit *exec.ExitError
+	if err != nil && !errors.As(err, &exit) {
+		return stepStatus{}, fmt.Errorf("run compiler step: %w", err)
+	}
+	status := stepStatus{exitCode: command.ProcessState.ExitCode(), output: output.Bytes()}
+	if wait, isWaitStatus := command.ProcessState.Sys().(syscall.WaitStatus); isWaitStatus {
+		status.signaled = wait.Signaled()
+	}
+	return status, nil
+}

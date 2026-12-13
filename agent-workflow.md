@@ -102,7 +102,7 @@ Severity:
 |---|---|
 | `high` | Must be applied. If not applied, record a clear rebuttal |
 | `med` | Claude decides to apply or defer (one-line reason when deferring) |
-| `nit` | Not applied automatically. Listed only under `nits` in the final summary |
+| `nit` | Not applied automatically. Reported only when the human asks (Section 8) |
 
 - When both reviewers report the same problem, treat it as one severity level higher.
 - When a `[check candidate]` appears twice, build the check instead of adding a sentence to this document.
@@ -221,21 +221,12 @@ Claude always makes the changes. Apply all three layers of enforcement below; if
 
 ## 8. Final summary (Claude)
 
-When a task is complete, leave the following.
+When a task is complete, report in the `AGENTS.md` §9 format (2026-12-13). The final `[DONE]` report carries:
 
-```
-## Change summary
-- What changed and why (2–4 lines)
-
-## Validation
-- Lint / type checks / tests run, and their results
-
-## Review results
-- Applied: [high/med items]
-- Deferred: [item — reason]
-- nits: [list]
-- Unresolved (beyond 2 cycles): [items]
-```
+- Result: what changed and why
+- Verification: targets run and their results, the reached level and what is not yet validated (`rules/testing.md` TS1)
+- Remaining issues: deferred review findings with a reason, findings unresolved after 2 cycles, a reviewer that could
+  not be called or a review treated as failed; nits only when asked
 
 ---
 

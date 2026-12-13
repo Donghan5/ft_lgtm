@@ -1,0 +1,121 @@
+package run
+
+import (
+	"context"
+	"io"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"go.uber.org/goleak"
+)
+
+func TestMain(m *testing.M) {
+	goleak.VerifyTestMain(m)
+}
+
+type fakeCompiler func(ctx context.Context, workspace string, source string) ([]byte, error)
+
+func (f fakeCompiler) Compile(ctx context.Context, workspace string, source string) ([]byte, error) {
+	return f(ctx, workspace, source)
+}
+
+type fakeRuntime func(ctx context.Context, module []byte) (Execution, error)
+
+func (f fakeRuntime) Execute(ctx context.Context, module []byte) (Execution, error) {
+	return f(ctx, module)
+}
+
+func compiles(module []byte) fakeCompiler {
+	return func(context.Context, string, string) ([]byte, error) { return module, nil }
+}
+
+func executes(execution Execution, err error) fakeRuntime {
+	return func(context.Context, []byte) (Execution, error) { return execution, err }
+}
+
+func newTestPipeline(t *testing.T, config Config, compiler Compiler, runtime Runtime) *Pipeline {
+	t.Helper()
+	if config.WorkspaceRoot == "" {
+		config.WorkspaceRoot = filepath.Join(t.TempDir(), "workspaces")
+	}
+	if config.Slots == 0 {
+		config.Slots = 1
+	}
+	if config.SourceLimit == 0 {
+		config.SourceLimit = 64
+	}
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	pipeline, err := New(config, map[Language]Compiler{"c": compiler}, runtime, logger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return pipeline
+}
+
+func requireNoWorkspace(t *testing.T, pipeline *Pipeline) {
+	t.Helper()
+	entries, err := os.ReadDir(pipeline.config.WorkspaceRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 0 {
+		t.Fatalf("workspace root holds %d entries after the run, want 0", len(entries))
+	}
+}
+
+func requireSlotFree(t *testing.T, pipeline *Pipeline) {
+	t.Helper()
+	if len(pipeline.slots) != 0 {
+		t.Fatalf("%d slots held after the run, want 0", len(pipeline.slots))
+	}
+}
+
+func TestOutcomeZeroValueIsInvalid(t *testing.T) {
+	var result Result
+	if result.Outcome == OutcomeSuccess || result.Outcome.String() != "invalid" {
+		t.Fatalf("zero Outcome = %v (%q), want an invalid outcome", result.Outcome, result.Outcome)
+	}
+}
+
+func TestOutcomeNames(t *testing.T) {
+	want := map[Outcome]string{
+		OutcomeSuccess: "success", OutcomePartialSuccess: "partial_success", OutcomeInvalidRequest: "invalid_request",
+		OutcomeBusy: "busy", OutcomeCompileError: "compile_error", OutcomeRuntimeError: "runtime_error",
+		OutcomeInternalError: "internal_error",
+	}
+	for outcome, name := range want {
+		if outcome.String() != name {
+			t.Errorf("%d.String() = %q, want %q", outcome, outcome.String(), name)
+		}
+	}
+}
+
+func TestRunRejectsBeforeTakingASlot(t *testing.T) {
+	called := false
+	compiler := fakeCompiler(func(context.Context, string, string) ([]byte, error) {
+		called = true
+		return helloModule(), nil
+	})
+	pipeline := newTestPipeline(t, Config{SourceLimit: 4}, compiler, executes(Execution{}, nil))
+	for name, request := range map[string]Request{
+		"unsupported language": {Language: "cobol", Source: "x"},
+		"source too large":     {Language: "c", Source: "12345"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			result, err := pipeline.Run(t.Context(), request)
+			if err != nil || result.Outcome != OutcomeInvalidRequest {
+				t.Fatalf("Run() = %v, %v; want invalid_request", result.Outcome, err)
+			}
+			requireNoWorkspace(t, pipeline)
+		})
+	}
+	if called {
+		t.Fatal("compiler called for a rejected request")
+	}
+	result, err := pipeline.Run(t.Context(), Request{Language: "c", Source: "1234"})
+	if err != nil || result.Outcome != OutcomeSuccess {
+		t.Fatalf("Run(source at the limit) = %v, %v; want success", result.Outcome, err)
+	}
+}

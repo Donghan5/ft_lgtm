@@ -50,6 +50,19 @@ report_image_vulnerabilities() {
   echo "REPORT  $image: $count HIGH/CRITICAL with a fix available"
 }
 
+# Images built from this repository fail the gate on fixable HIGH / CRITICAL findings (rules/security.md 7).
+scan_built_image() (
+  local dockerfile_dir=$1 archive image
+  archive=$(mktemp -d) || exit 1
+  image=""
+  trap 'sudo rm -rf "$archive"; [[ -z $image ]] || sudo docker image rm "$image" >/dev/null' EXIT
+  image=$(sudo docker build --quiet "$dockerfile_dir") || exit 1
+  sudo docker save --output "$archive/image.tar" "$image" || exit 1
+  sudo chmod a+r "$archive/image.tar" || exit 1
+  trivy image --quiet --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 \
+    --input "$archive/image.tar"
+)
+
 scan_images() {
   local images image
   images=$(manifest_images) || { step "list images in k8s/" false; return 0; }
@@ -75,7 +88,8 @@ main() {
     step "npm audit --omit=dev (high or above)" bash -c "cd frontend && npm audit --omit=dev --audit-level=high"
   fi
   scan_images
-  not_configured "Trivy scan of images built from this repository (fails the gate): no Dockerfile yet"
+  step "Trivy scan of the backend image (fails on fixable HIGH / CRITICAL)" scan_built_image backend
+  not_configured "Trivy scan of the frontend image (fails the gate): no frontend Dockerfile yet (MS5)"
   finish
 }
 

@@ -1,0 +1,62 @@
+package run
+
+import (
+	"errors"
+	"fmt"
+)
+
+var (
+	ErrUnsupportedLanguage = errors.New("unsupported language")
+	ErrSourceTooLarge      = errors.New("source exceeds the size limit")
+	ErrBusy                = errors.New("no execution slot available")
+)
+
+// CompileError is a compilation failure or an incompatible module. Diagnostics are shown to the user and must not
+// contain host paths (rules/security.md S3).
+type CompileError struct {
+	Diagnostics string
+}
+
+func (e *CompileError) Error() string {
+	return "compilation failed"
+}
+
+// RuntimeError is a non-successful exit, a trap or an exceeded limit. Execution holds the output written before it.
+type RuntimeError struct {
+	Limit     Limit
+	Trap      string
+	Execution Execution
+}
+
+func (e *RuntimeError) Error() string {
+	if e.Limit != LimitNone {
+		return fmt.Sprintf("execution exceeded the %s limit", e.Limit)
+	}
+	if e.Trap != "" {
+		return "execution trapped: " + e.Trap
+	}
+	return fmt.Sprintf("execution exited with status %d", e.Execution.ExitCode)
+}
+
+// classify maps an error kind to an outcome (rules/clean-architecture.md §3 ②). An error it cannot classify is
+// returned unchanged and means an internal error.
+func classify(err error) (Result, error) {
+	var compileErr *CompileError
+	var runtimeErr *RuntimeError
+	switch {
+	case errors.Is(err, ErrUnsupportedLanguage), errors.Is(err, ErrSourceTooLarge):
+		return Result{Outcome: OutcomeInvalidRequest}, nil
+	case errors.Is(err, ErrBusy):
+		return Result{Outcome: OutcomeBusy}, nil
+	case errors.As(err, &compileErr):
+		return Result{Outcome: OutcomeCompileError, Diagnostics: compileErr.Diagnostics}, nil
+	case errors.As(err, &runtimeErr):
+		return Result{
+			Outcome:   OutcomeRuntimeError,
+			Execution: runtimeErr.Execution,
+			Limit:     runtimeErr.Limit,
+			Trap:      runtimeErr.Trap,
+		}, nil
+	}
+	return Result{}, err
+}

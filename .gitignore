@@ -18,3 +18,9 @@ node_modules/
 .DS_Store
 .idea/
 .vscode/
+
+# Patched Wasmtime binding (backend/wasmtime-binding.sh)
+/backend/third_party/
+
+# Pending decision proposals (AGENTS.md §9: kept out of Git)
+/docs/proposals/
