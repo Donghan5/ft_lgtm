@@ -1,6 +1,6 @@
 # Milestones
 
-Status as of 2026-12-12. Milestones and their order approved on 2026-12-11.
+Status as of 2026-12-13. Milestones and their order approved on 2026-12-11.
 Completion criteria are owned by [`rules/testing.md`](../rules/testing.md) §4; manual results by
 [`validation.md`](validation.md). The prefix is MS because M1–M10 are manual checklist items.
 
@@ -31,7 +31,7 @@ Every item is **D** (human decision). Details are in the linked specifications.
 | Milestone | Decisions |
 |---|---|
 | MS2 | Decided 2026-12-12 (`infrastructure.md` §2, §3.1, §4.1, §9) |
-| MS3 | Options: [`proposals/ms3-decisions.md`](proposals/ms3-decisions.md). A3: API schema, HTTP status codes, size caps. A4: slot count. Server and frontend timeout values; ingress 45 s decided 2026-12-12 ([`application.md`](specifications/application.md) §3, §6, §11) |
+| MS3 | Decided 2026-12-13: A3 schema, status codes and size caps, A4 slot count, server and frontend timeouts ([`application.md`](specifications/application.md) §3, §6); KSV-0125 trusted registries and the frontend runtime image ([`rules/security.md`](../rules/security.md) §7, [`infrastructure.md`](specifications/infrastructure.md) §3.1) |
 | MS4 | **A12: pins left by a timed-out upload (must be decided before this milestone starts).** File names in the uploaded directory; swarm 4001 exposure |
 | MS6 | Span names, instrument names and units, interval measured by the duration panels, O6: export failure policy, Loki labels and log fields ([`observability.md`](specifications/observability.md)) |
 | MS7 | Workload kinds, ports, storage for Mimir / Loki / Tempo, resource limits, probes |
@@ -43,11 +43,11 @@ Runtime dependencies and base images also need approval before use (`AGENTS.md` 
 | Item | Milestone |
 |---|---|
 | The 45 s ingress timeout is recorded but not applied; Traefik is configured with the product routes | MS3 |
-| Trivy misconfiguration check KSV-0125 (untrusted registry) fails every Docker Hub image; decide trusted registries or a K2 entry before the first workload manifest (options: [`proposals/ms3-decisions.md`](proposals/ms3-decisions.md) §7) | MS3 |
-| Re-check the backend and frontend images (`infrastructure.md` §3.1) before the first Dockerfile is written (human request, 2026-12-12); checked 2026-12-13, decision pending: [`proposals/image-recheck.md`](proposals/image-recheck.md) | MS3 |
+| Backend runtime image: 7 fixable HIGH (glibc, OpenSSL, zstd) on 2026-12-13 with no newer Debian build; check again when the backend Dockerfile is written. Manifest images name their registry (`docker.io/…`) for KSV-0125 | MS3 |
 | Wasmtime must be pinned to 51.0.1: the bindings v51.0.0 ship two critical vulnerabilities (`poc/wasmtime-go/RESULTS.md` §6) | MS3 |
 | Wasm child process, A9 and the toolchain inside the backend image are untested ([`reminders.md`](reminders.md)) | MS3 |
-| The process limit of 64 was tested with sequential builds only | MS3 |
+| The process limit of 64 was tested with sequential builds only; test it with 4 concurrent builds (the slot count) | MS3 |
+| Frontend runtime image `nginx:1.30.9-alpine`: 3 fixable HIGH (busybox) on 2026-12-13; check again when the frontend Dockerfile is written | MS5 |
 | Exemplars were tested on one p95 panel; the subject requires them on the duration graphs | MS6 |
 | NetworkPolicy N1–N3: only the Kubo RPC deny / allow pair was tested | MS7 |
 | `README.md` does not meet subject ch. VI yet (italic first line, three sections) | MS8 |

@@ -64,8 +64,7 @@ Status of every row: **C** (decision approved 2026-12-09).
 | `POST /api/run` | Accept source code and language; compile, execute, share; return result | C |
 | `GET /s/<short_id>` (bonus) | Resolve short URL to the IPFS directory (§9.3) | C |
 
-Request and response body schemas (field names, encoding, size limit on submitted source) are **D**.
-The response must carry the information elements below.
+Request and response bodies: §3.3. The response must carry the information elements below.
 
 ### 3.2 `POST /api/run` response semantics
 
@@ -77,15 +76,71 @@ The response must carry the information elements below.
 | Failure — invalid request | Request validation failed or language unsupported | error details | Error details | C |
 | Failure — service busy | No execution slot before wait timeout (§6) | error details | Error details | C |
 | Failure — compilation error | Compilation failed or module incompatible (§4) | compiler diagnostics | Error details | C |
-| Failure — runtime / resource limit | Non-successful exit, trap, or limit exceeded (§5) | error details; inclusion of partial output **D** | Error details | C |
+| Failure — runtime / resource limit | Non-successful exit, trap, or limit exceeded (§5) | error details and the output written before the failure (2026-12-13) | Error details and that output | C |
 | Failure — internal error | Failure after admission that prevents successful execution and is not one of the above | error details | Error details | C |
 
 Short URL conditions and fields apply only once Social Sharing (bonus, §9) is implemented; before that, Success means
 execution and IPFS upload succeeded.
 
-HTTP status codes for `POST /api/run` outcomes are **D**. Failed executions are not uploaded to IPFS.
+Failed executions are not uploaded to IPFS.
+
+HTTP status codes (C, 2026-12-13). A compilation or runtime failure is a result about the user's program, not a failed
+request, so it returns 200; 4xx and 5xx mean the request or the service failed. OpenTelemetry HTTP server conventions
+mark only 5xx server spans as errors, so the HTTP error rate reflects service health and program results are counted by
+the execution counter.
+
+| Outcome | Status |
+|---|---|
+| Success, partial success, compilation error, runtime / resource limit | 200 |
+| Invalid request | 400; 413 above the body cap (§3.3); 415 when `Content-Type` is not `application/json`; 405 for another method |
+| Service busy | 503 with `Retry-After: 1` |
+| Internal error, including the HTTP request timeout (§6.1) | 500 |
 Response outcomes are not execution-counter outcomes; their classification is defined only in
 [observability.md §2.2](observability.md#22-execution-counter-policy).
+
+### 3.3 Request and response bodies
+
+Status: **C** (2026-12-13). JSON, UTF-8.
+
+Request (`Content-Type: application/json`); unknown fields are rejected as an invalid request:
+
+```json
+{ "language": "c", "source": "#include <stdio.h>\n..." }
+```
+
+Response; a field is absent when it does not apply. Success:
+
+```json
+{
+  "outcome": "success",
+  "run":   { "exit_code": 0, "limit": null, "trap": null,
+             "stdout": "hello, world\n", "stderr": "", "truncated": false },
+  "share": { "cid": "bafy...", "ipfs_url": "http://ipfs.lgtm.local/ipfs/bafy..." }
+}
+```
+
+Other outcomes carry these fields instead of `share`:
+
+| Outcome | Fields |
+|---|---|
+| `partial_success` | `run`, `warning`; `share` too when only the short URL failed |
+| `compile_error` | `compile` |
+| `runtime_error` | `run` (output written before the failure) |
+| `invalid_request`, `busy`, `internal_error` | `error` |
+
+| Field | Values |
+|---|---|
+| `outcome` | `success`, `partial_success`, `invalid_request`, `busy`, `compile_error`, `runtime_error`, `internal_error` (one per row of §3.2; the two partial rows share `partial_success` and differ by `warning`) |
+| `run.limit` | `time`, `memory`, `output` or `null`; set only with `runtime_error` |
+| `run.trap` | Trap kind when the guest trapped for a reason other than a limit, else `null` |
+| `run.stdout`, `run.stderr` | Guest output; invalid UTF-8 (including a character split by the 10 kB cap) is replaced by U+FFFD. The IPFS upload keeps the raw bytes |
+| `compile.diagnostics` | Compiler output as text (S3 applies). A structured `markers` field for per-line editor markers may be added later without changing this one |
+| `warning` | `ipfs_upload_failed`; `short_url_unavailable` once Social Sharing exists |
+| `error` | Fixed message per outcome, plus `trace_id` for an internal error ([`rules/security.md`](../../rules/security.md) S2) |
+
+Size caps ([`rules/security.md`](../../rules/security.md) S1): source 64 KiB, measured after JSON decoding; request body
+512 KiB. JSON escaping can grow a source up to six times (`\u0000` for one control byte), so every source under the
+source cap fits under the body cap.
 
 ## 4. Compilation
 
@@ -151,7 +206,7 @@ One sandbox configuration is shared by all languages. No capability is granted u
 | Stage | Rule | Status |
 |---|---|---|
 | Admission | Validate request and language **before** acquiring a slot | C |
-| Slot | Bounded semaphore in the API server; acquisition wait per §6.1 (initial value: immediate rejection) | C; slot count **D** |
+| Slot | Bounded semaphore in the API server; acquisition wait per §6.1 (initial value: immediate rejection) | C; 4 slots (initial, 2026-12-13). Worst case per slot: 1 GiB compiler + 256 MB Wasm child. `RLIMIT_NPROC` (64) counts every process and thread of the backend UID, so 4 concurrent builds must be tested before the count is treated as working |
 | Busy | Timeout → "service busy" response; no slot held, no workspace created | C |
 | Workspace | Created after slot acquisition; holds source and build artifacts | C |
 | Cleanup | On every path after slot acquisition (compilation error, runtime error, IPFS failure, short URL success or failure): delete workspace and release slot **before** building the response | C |
@@ -176,7 +231,8 @@ Values are configuration with defaults, not hard-coded constants.
 | Rule | Status |
 |---|---|
 | Sum of stage timeouts (15 + 5 + 5 + 5 s) stays below the HTTP request timeout | C |
-| Ingress, backend HTTP server write timeout and frontend request timeout must each exceed the HTTP request timeout | C; ingress 45 s (C, 2026-12-12); other values **D** |
+| Ingress, backend HTTP server write timeout and frontend request timeout must each exceed the HTTP request timeout. Each outer layer outlasts the inner one, so the most specific error reaches the user: request 35 s < server write 40 s < ingress 45 s < frontend 50 s | C; ingress 45 s (2026-12-12); server write 40 s and frontend 50 s (2026-12-13) |
+| Other backend HTTP server timeouts: `ReadHeaderTimeout` 5 s, `ReadTimeout` 10 s (512 KiB body), `IdleTimeout` 60 s. `WriteTimeout` does not cancel the handler; the 35 s request context does | C (initial, 2026-12-13) |
 | SQLite busy timeout for short URL generation | **D** (A11) |
 | Pins left on the IPFS node after an upload timeout | **D** (A12) |
 
@@ -279,8 +335,8 @@ This table is the single source for profiling failure isolation.
 |---|---|---|
 | A1 | Which WASI runtime is used | Resolved → Wasmtime (§1.1) |
 | A2 | Toolchains, WASM targets and versions per language, including AssemblyScript WASI bridging | C: resolved → §4, §4.1 (2026-12-10); other languages **V** |
-| A3 | `POST /api/run` schema and HTTP status mapping. Requirements from `DESIGN.md`: distinguish limit types (time, memory, output) and runtime exit code; stdout and stderr separately with a truncation flag; diagnostics in a form that does not preclude per-line editor markers | **D** |
-| A4 | Slot count, verification bound, short ID length and retry limit (timeouts resolved → §6.1) | **D** |
+| A3 | `POST /api/run` schema and HTTP status mapping. Requirements from `DESIGN.md`: distinguish limit types (time, memory, output) and runtime exit code; stdout and stderr separately with a truncation flag; diagnostics in a form that does not preclude per-line editor markers | C: resolved → §3.2, §3.3 (2026-12-13) |
+| A4 | Slot count, verification bound, short ID length and retry limit (timeouts resolved → §6.1) | Slot count C: 4 (§6, 2026-12-13); verification bound, short ID length and retry limit **D** (bonus) |
 | A5 | Code identifier in traces for executions that never produce a CID | Resolved → [observability.md §3.4](observability.md#34-source-code-identification) |
 | A6 | Guest profiling feasibility and overhead within the 5 s / 10 MB limits, including whether the Wasmtime Go bindings expose the guest profiler | **V** |
 | A7 | Whether availability latency measured from the in-cluster peer reflects public-network propagation | **V** |

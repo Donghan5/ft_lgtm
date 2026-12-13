@@ -49,7 +49,7 @@ The core owns every port interface, its input / output types and its error kinds
 |---|---|---|
 | ① Library error → core error kind | Each adapter, at its boundary | Map Wasmtime traps and epoch interruption, compiler failures, Kubo errors and SQLite `UNIQUE` violations to error kinds defined in the core (e.g. time / memory / output limit, `*CompileError{Diagnostics}`, short ID collision). Adapters do not decide outcomes |
 | ② Core error kind → `Outcome` | One classify function in `internal/run` (= E4) | `errors.Is` / `errors.As` only. IPFS upload and short URL failures → partial success. Unclassifiable error → `run` returns it as `error` |
-| ③ `Outcome` → HTTP status and body | `internal/httpapi` | Mapping values: A3, **D** |
+| ③ `Outcome` → HTTP status and body | `internal/httpapi` | Mapping values: `application.md` §3.2, §3.3 |
 
 - MUST: a compilation failure is the typed error `*CompileError` carrying diagnostics, not a separate return value.
 - MUST: verification failures never reach classify; they are recorded only (`application.md` §7).

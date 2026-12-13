@@ -46,8 +46,8 @@ Two layers: the post-compile import check (`application.md` §4) and the runtime
 
 | ID | Rule | Level |
 |---|---|---|
-| S1 | Two size caps: HTTP body cap in `internal/httpapi`, source size cap in `internal/run`; the body cap exceeds the source cap. Values: A3, **D** | MUST |
-| S2 | A response carries only the outcome, guest stdout / stderr and truncation flag, compiler diagnostics, trap kind, exit code, CID / IPFS URL and short URL (bonus). Never Go error strings, host paths or wrapped internal messages. An internal error returns a fixed message and the `trace_id` | MUST |
+| S1 | Two size caps: HTTP body cap in `internal/httpapi`, source size cap in `internal/run`; the body cap exceeds the source cap. Values: source 64 KiB, body 512 KiB (`application.md` §3.3, 2026-12-13) | MUST |
+| S2 | A response carries only the outcome, guest stdout / stderr and truncation flag, compiler diagnostics, limit kind, trap kind, exit code, sharing warning, CID / IPFS URL and short URL (bonus) (fields: `application.md` §3.3). Never Go error strings, host paths or wrapped internal messages. An invalid request or busy response returns a fixed message; an internal error returns a fixed message and the `trace_id` | MUST |
 | S3 | Diagnostics contain no host path. Compilation (`-c`) and linking are separate steps using relative paths inside the workspace (B3), with crash diagnostics disabled, so no temporary path appears; the toolchain path prefix is removed before the response (A2 PoC, 2026-12-10). When the compiler or linker crashes, its output is discarded and the response carries a fixed message (2026-12-11). A crash is not recognisable by exit status alone: clang can crash with status 1, like an ordinary compile error (B5 PoC) | MUST |
 | S4 | `GET /s/:short_id` builds `Location` from the configured gateway base and the re-validated CID, never from a stored string (bonus; applies when implemented) | MUST |
 | S5 | The IPFS directory contains only the source and the execution output | MUST |
@@ -112,7 +112,7 @@ Pre-approved security scanners (`AGENTS.md` §3), each pinned per SC3:
 | `govulncheck` | Go dependencies, reachable vulnerabilities | Any finding |
 | `gosec` (golangci-lint linter) | Go security patterns (X4, file modes, `exec`) | Any finding |
 | `npm audit --omit=dev` | Frontend production dependencies | High or above |
-| Trivy | Image CVEs; Kubernetes manifest misconfiguration (K1–K6); repository secrets (X3) | CVE: HIGH / CRITICAL with a fix available, in images built from this repository (backend, frontend); in third-party images the same findings are reported, not failed, and are resolved by upgrading the pinned version (SC4) (2026-12-12). Misconfiguration not listed in the K2 table; any secret |
+| Trivy | Image CVEs; Kubernetes manifest misconfiguration (K1–K6); repository secrets (X3) | CVE: HIGH / CRITICAL with a fix available, in images built from this repository (backend, frontend); in third-party images the same findings are reported, not failed, and are resolved by upgrading the pinned version (SC4) (2026-12-12). Misconfiguration not listed in the K2 table; any secret. KSV-0125 (untrusted registry) reads the trusted list from `scripts/trivy-data/trusted-registries.json` (`docker.io`, 2026-12-13), so manifest images name their registry (`docker.io/grafana/grafana:…`, `docker.io/library/nginx:…`). The rule matches registries by suffix and skips names without `/`, so `make scan` also compares each manifest image's registry host exactly with that list |
 
 ## 8. Agent execution
 

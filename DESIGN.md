@@ -112,7 +112,7 @@ Contrast ratios are WCAG 2.x, computed against each background.
 | Partial — IPFS upload failed | ✓ Success | Output | ⚠ Sharing unavailable: IPFS upload failed |
 | Partial — short URL unavailable | ✓ Success | Output | IPFS link + ⚠ Short URL unavailable |
 | Compilation error | ✕ Compilation error | Compiler diagnostics, verbatim | — |
-| Runtime / resource limit | ✕ Specific kind: time limit (5 s), memory limit (10 MB), output limit (10 kB), runtime error (exit code N) | Error details | — |
+| Runtime / resource limit | ✕ Specific kind: time limit (5 s), memory limit (10 MB), output limit (10 kB), runtime error (exit code N) | Error details and the output written before the failure | — |
 | Service busy / invalid request / internal error | ✕ Specific kind | What the user can do (e.g. try again) | — |
 
 - MUST: user output and diagnostics are rendered as plain text only: no HTML interpretation

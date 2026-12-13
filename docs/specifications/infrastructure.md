@@ -58,7 +58,7 @@ upgrade needs approval and a new known-vulnerability lookup (SC4).
 | Use | Image or runtime | Digest | License |
 |---|---|---|---|
 | Frontend build stage; frontend lint and tests (`make tools`) | Node.js 26.15.0 (LTS until 2029-04-30); `node:26.15.0-trixie-slim` | `sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818` | MIT |
-| Frontend runtime | `nginxinc/nginx-unprivileged:1.30.6-alpine` (UID 101, port 8080) | `sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03` | BSD-2-Clause |
+| Frontend runtime | `nginx:1.30.9-alpine` (2026-12-13; replaces `nginxinc/nginx-unprivileged`, which had no build after 2026-10-19). The image runs as root on port 80 by default; for K1 our `nginx.conf` listens on 8080 with `pid` and temp paths under an emptyDir, and the pod runs as UID 101 (the image's `nginx` user) | `sha256:f4d899d80aace5e118306956588eb256be0a1bcac97058d98e4788cd1c9082d5` | BSD-2-Clause |
 | Backend build stage | `golang:1.27.5-trixie` | `sha256:0927a69e8e51ee2a7c8a9eebd81faf0dc9b363f3192a7e84f8c9b41635565f3c` | BSD-3-Clause |
 | Backend runtime | `debian:trixie-20261123-slim`: provides the glibc, `libstdc++`, `libgcc_s` and `libtinfo` that wasi-sdk's clang and lld need (checked 2026-12-12; `distroless/cc-debian13` lacks `libtinfo`) | `sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0` | Debian (DFSG) |
 | Grafana | `grafana/grafana:13.4.0` | `sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2` | AGPL-3.0 |
@@ -73,6 +73,10 @@ Known-vulnerability lookup (Trivy 0.77.0, 2026-12-12, HIGH / CRITICAL with a fix
 Collector and curl 0; Grafana 9 (Alpine packages, bundled Tempo data source plugin); Tempo 2 (collector modules); Kubo
 51 (mostly the `gosu` entrypoint helper, built with Go 1.19); Debian slim 7 and nginx 33 (OS packages, fixed by the
 next base image build); Node.js build stage 25 (not shipped). Gate handling: `rules/security.md` §7.
+Re-check 2026-12-13 (backend and frontend images): `nginx:1.30.9-alpine` 3 (busybox); the other pins have no newer build
+and the same counts. Both runtime images are built from this repository, so their findings fail `make scan`: the backend
+runtime's 7 (glibc, OpenSSL, zstd) are checked again when the backend Dockerfile is written, the frontend runtime's 3
+when the frontend Dockerfile is written.
 
 ## 4. Services, ports and routing
 

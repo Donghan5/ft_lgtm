@@ -29,6 +29,19 @@ every_image_pinned_by_digest() {
   [[ -z $unpinned ]] || { echo "not pinned by digest (SC1): $unpinned"; return 1; }
 }
 
+# KSV-0125 matches registries by suffix (evil-docker.io passes as docker.io) and skips names without a registry, so the
+# registry host is compared exactly here.
+every_image_from_trusted_registry() {
+  local trusted image untrusted=""
+  trusted=$(jq -er '.ksv0125.trusted_registries[]' scripts/trivy-data/trusted-registries.json) || return 1
+  while IFS= read -r image; do
+    if [[ $image != */* ]] || ! grep -qxF -- "${image%%/*}" <<<"$trusted"; then
+      untrusted+=" $image"
+    fi
+  done <<<"$1"
+  [[ -z $untrusted ]] || { echo "registry not in scripts/trivy-data/trusted-registries.json:$untrusted"; return 1; }
+}
+
 # Third-party images are reported, not failed (rules/security.md 7); the step fails only when Trivy cannot scan.
 report_image_vulnerabilities() {
   local image=$1 count
@@ -45,13 +58,15 @@ scan_images() {
     return 0
   fi
   step "images in k8s/ pinned by digest (SC1)" every_image_pinned_by_digest "$images"
+  step "images in k8s/ from a trusted registry (KSV-0125, exact host)" every_image_from_trusted_registry "$images"
   while IFS= read -r image; do
     step "Trivy report: ${image%@*}" report_image_vulnerabilities "$image"
   done <<<"$images"
 }
 
 main() {
-  step "Trivy misconfiguration scan of k8s/ (K1-K6)" trivy config --quiet --exit-code 1 k8s
+  step "Trivy misconfiguration scan of k8s/ (K1-K6)" \
+    trivy config --quiet --config-data scripts/trivy-data --exit-code 1 k8s
   step "Trivy secret scan of committable files (X3)" scan_committable_files_for_secrets
   if has_go_packages "govulncheck"; then
     step "govulncheck" bash -c "cd backend && govulncheck ./..."
