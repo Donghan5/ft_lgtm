@@ -31,7 +31,7 @@ Every item is **D** (human decision). Details are in the linked specifications.
 | Milestone | Decisions |
 |---|---|
 | MS2 | Decided 2026-12-12 (`infrastructure.md` §2, §3.1, §4.1, §9) |
-| MS3 | A3: API schema, HTTP status codes, size caps. A4: slot count. Server and frontend timeout values; ingress 45 s decided 2026-12-12 ([`application.md`](specifications/application.md) §3, §6, §11) |
+| MS3 | Options: [`proposals/ms3-decisions.md`](proposals/ms3-decisions.md). A3: API schema, HTTP status codes, size caps. A4: slot count. Server and frontend timeout values; ingress 45 s decided 2026-12-12 ([`application.md`](specifications/application.md) §3, §6, §11) |
 | MS4 | **A12: pins left by a timed-out upload (must be decided before this milestone starts).** File names in the uploaded directory; swarm 4001 exposure |
 | MS6 | Span names, instrument names and units, interval measured by the duration panels, O6: export failure policy, Loki labels and log fields ([`observability.md`](specifications/observability.md)) |
 | MS7 | Workload kinds, ports, storage for Mimir / Loki / Tempo, resource limits, probes |
@@ -42,10 +42,9 @@ Runtime dependencies and base images also need approval before use (`AGENTS.md` 
 
 | Item | Milestone |
 |---|---|
-| `agent-workflow.md` §0 and §10 still mark the `.claude/settings.json` checks as not implemented; updating them needs approval | MS2 |
 | The 45 s ingress timeout is recorded but not applied; Traefik is configured with the product routes | MS3 |
-| Trivy misconfiguration check KSV-0125 (untrusted registry) fails every Docker Hub image; decide trusted registries or a K2 entry before the first workload manifest | MS3 |
-| Re-check the backend and frontend images (`infrastructure.md` §3.1) before the first Dockerfile is written (human request, 2026-12-12) | MS3 |
+| Trivy misconfiguration check KSV-0125 (untrusted registry) fails every Docker Hub image; decide trusted registries or a K2 entry before the first workload manifest (options: [`proposals/ms3-decisions.md`](proposals/ms3-decisions.md) §7) | MS3 |
+| Re-check the backend and frontend images (`infrastructure.md` §3.1) before the first Dockerfile is written (human request, 2026-12-12); checked 2026-12-13, decision pending: [`proposals/image-recheck.md`](proposals/image-recheck.md) | MS3 |
 | Wasmtime must be pinned to 51.0.1: the bindings v51.0.0 ship two critical vulnerabilities (`poc/wasmtime-go/RESULTS.md` §6) | MS3 |
 | Wasm child process, A9 and the toolchain inside the backend image are untested ([`reminders.md`](reminders.md)) | MS3 |
 | The process limit of 64 was tested with sequential builds only | MS3 |
