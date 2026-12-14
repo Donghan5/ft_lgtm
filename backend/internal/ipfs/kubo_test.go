@@ -139,6 +139,11 @@ func TestUploadFailures(t *testing.T) {
 		"raw leaf instead of directory": func(w http.ResponseWriter, _ *http.Request) {
 			writeBody(t, w, `{"Name":"run","Hash":"bafkreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku"}`)
 		},
+		"stream error trailer": func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Trailer", "X-Stream-Error")
+			writeBody(t, w, `{"Name":"run","Hash":"`+directoryCIDValue+`"}`+"\n")
+			w.Header().Set("X-Stream-Error", "pin failed")
+		},
 		"oversized response": func(w http.ResponseWriter, _ *http.Request) {
 			writeBody(t, w, `{"Name":"`+strings.Repeat("a", maxResponseBytes)+`"}`+"\n"+
 				`{"Name":"run","Hash":"`+directoryCIDValue+`"}`+"\n")

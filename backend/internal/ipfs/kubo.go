@@ -97,6 +97,11 @@ func (k *Kubo) Upload(ctx context.Context, files []run.File) (string, error) {
 	if len(entries) > maxResponseBytes {
 		return "", errResponseTooLarge
 	}
+	// Kubo reports a failure after the 200 status line, such as a failed pin, in this trailer; it is set once the
+	// body has been read to EOF.
+	if streamErr := response.Trailer.Get("X-Stream-Error"); streamErr != "" {
+		return "", fmt.Errorf("add: stream error: %q", streamErr)
+	}
 	return directoryCID(entries)
 }
 
