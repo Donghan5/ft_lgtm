@@ -49,7 +49,7 @@ Every item is **D** (human decision). Details are in the linked specifications.
 | MS2 | Decided 2026-12-12 (`infrastructure.md` §2, §3.1, §4.1, §9) |
 | MS3 | Decided 2026-12-13: A3 schema, status codes and size caps, A4 slot count, server and frontend timeouts ([`application.md`](specifications/application.md) §3, §6); KSV-0125 trusted registries and the frontend runtime image ([`rules/security.md`](../rules/security.md) §7, [`infrastructure.md`](specifications/infrastructure.md) §3.1) |
 | MS4 | Decided 2026-12-13: A12 pins left in place, directory files `main.c` / `stdout.txt` / `stderr.txt`, swarm 4001 through `hostPort` ([`application.md`](specifications/application.md) §6.1, §8.1, §11; [`rules/security.md`](../rules/security.md) K6, §9) |
-| MS6 | Span names, instrument names and units, interval measured by the duration panels, O6: export failure policy, Loki labels and log fields ([`observability.md`](specifications/observability.md)) |
+| MS6 | Decided 2026-12-14: span names, error status on the root span, instrument names and units, rejection reasons, IPFS upload counter, duration panel sources and interval, O6 export failure policy, Loki labels and log fields, OTLP gRPC on 4317, dashboard provisioning, OTel Go modules ([`observability.md`](specifications/observability.md) §2–§8, [`infrastructure.md`](specifications/infrastructure.md) §3.3) |
 | MS7 | Workload kinds, ports, storage for Mimir / Loki / Tempo, resource limits, probes |
 
 Runtime dependencies and base images also need approval before use (`AGENTS.md` §3).

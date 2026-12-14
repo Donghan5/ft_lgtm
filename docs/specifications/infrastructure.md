@@ -101,6 +101,19 @@ Approved 2026-12-14 (C). Exact versions in `frontend/package.json`, the lockfile
 
 Deferred: `stylelint-config-standard` and `stylelint-config-css-modules`; the token rules are configured directly.
 
+### 3.3 Backend OpenTelemetry modules
+
+Approved 2026-12-14 (C), the versions validated by the O4 PoC ([observability.md §6.1.1](observability.md#611-o4-poc-observations-2026-12-11));
+pinned in `backend/go.mod` and `go.sum`. No `otelhttp`: the server span is created in `internal/httpapi`
+([observability.md §3.1](observability.md#31-span-hierarchy)).
+
+| Module | Version | License |
+|---|---|---|
+| `go.opentelemetry.io/otel`, `otel/sdk`, `otel/sdk/metric`, `otel/sdk/log` | v1.48.0 | Apache-2.0 |
+| `go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc`, `…/otlpmetric/otlpmetricgrpc` | v1.48.0 | Apache-2.0 |
+| `go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc` | v0.24.0 | Apache-2.0 |
+| `go.opentelemetry.io/contrib/bridges/otelslog` | v0.21.1 | Apache-2.0 |
+
 ## 4. Services, ports and routing
 
 ### 4.1 Ingress
@@ -133,7 +146,7 @@ server in a scratch namespace: 44 s → 200, 50 s → 504 after 45 s; without th
 | Node Exporter (bonus) | 9100 | Scrape target | Collector | C |
 | Kubelet / cAdvisor (bonus) | 10250 HTTPS | Scrape target (node agent) | Collector | C |
 | Frontend, Backend, Grafana | — | Via ingress (§4.1) | Ingress | C; ports and Service type **D** |
-| Collector | — | In-cluster | Backend (OTLP); Kubo peers (OTLP, **V**) | C; ports and Service type **D** |
+| Collector | 4317 (OTLP gRPC) | In-cluster, ClusterIP | Backend (OTLP); Kubo peers (OTLP, **V**) | C; port and Service type C (2026-12-14) |
 | Mimir, Loki, Tempo | — | In-cluster | Collector (write), Grafana (query) | C; ports and Service type **D** |
 
 ## 5. Persistent storage

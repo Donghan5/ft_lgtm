@@ -30,18 +30,33 @@ Status tags (**C** confirmed · **P** proposed · **V** requires technical valid
 ### 2.1 Definitions
 
 Status column: whether the metric exists. Unless stated otherwise, instrument types and per-metric label assignment
-are **P** (labels must come from the allowed set in §2.3), and instrument names and units are **D**.
+are **P** (labels must come from the allowed set in §2.3). Instrument names and units: §2.1.1.
 
 | Metric | Instrument | Labels | Purpose | Status |
 |---|---|---|---|---|
 | `code_executions_total` | Counter | `status` (`success`, `failure`); `language` **P** | Dashboard 1 successful / failed / total executions (§2.2) | C (name, instrument, `status` values) |
-| `code_execution_rejections_total` | Counter | `reason` (value set **D**) | Requests rejected before execution (§2.2) | C (name, instrument) |
-| Request duration | Histogram with exemplars | `language`, `status` | Measures the root span (`POST /api/run`) end to end. Dashboard 2 duration-over-time panel and exemplar entry point | C |
+| `code_execution_rejections_total` | Counter | `reason`: `invalid_request`, `unsupported_language`, `source_too_large`, `busy` (C, 2026-12-14) | Requests rejected before execution (§2.2) | C (name, instrument) |
+| Request duration | Histogram with exemplars | `language`, `status` (`success`, `failure`, `rejected`; C, 2026-12-14) | Measures the root span (`POST /api/run`) end to end. Dashboard 2 duration-over-time panel and exemplar entry point | C |
 | Durations by language | Histogram | `language` | Bonus panel; measured interval (root span or execution span) **D** | C |
 | Short URL generation (bonus) | Counter | `result` | Generations, collisions, storage errors | C |
 | Short URL resolution (bonus) | Counter | `result` (found, not_found, invalid, error) | Resolutions and redirect failures | C |
 | Independent in-cluster peer retrieval latency (content availability) | Histogram with exemplars | `result` | p50 / p95 latency, verification failures (Deep IPFS bonus) | C |
 | Execution slots in use | Up-down counter | — | Concurrency visibility | C |
+| IPFS uploads | Counter | `result` (`success`, `failure`, `timeout`) | Upload failures, which never change the execution outcome (§2.2) | C (2026-12-14) |
+
+#### 2.1.1 Instrument names and units
+
+Status: **C** (human decision 2026-12-14). The OTel instrument name is set by the backend; the Collector's Prometheus remote
+write adds the `_total` suffix to counters and the unit suffix to histograms. The semantic-convention name
+`http.server.request.duration` is not used: its attributes (method, route, status code) are outside the label set of §2.3.
+
+| Metric | OTel instrument | Unit | Stored in Mimir as |
+|---|---|---|---|
+| Executions | Counter `code_executions` | `{execution}` | `code_executions_total` |
+| Rejections | Counter `code_execution_rejections` | `{request}` | `code_execution_rejections_total` |
+| Request duration | Histogram `code_execution_request_duration`; bucket bounds 0.1, 0.25, 0.5, 1, 2, 3, 5, 7.5, 10, 15, 20, 30, 45 s | `s` | `code_execution_request_duration_seconds_*` |
+| Execution slots in use | UpDownCounter `code_execution_slots_in_use` | `{slot}` | `code_execution_slots_in_use` |
+| IPFS uploads | Counter `ipfs_uploads` | `{upload}` | `ipfs_uploads_total` |
 
 ### 2.2 Execution counter policy
 
@@ -56,7 +71,7 @@ this table: **C** (decision approved 2026-12-09).
 | `status="failure"`: compilation error, runtime / resource-limit error, or an internal failure after admission that prevents successful execution |
 | Invalid request, unsupported language and service busy increment `code_execution_rejections_total` only, never `code_executions_total` |
 | `code_executions_total` is incremented exactly once per admitted execution that reaches a terminal outcome |
-| IPFS upload, short URL generation, profiling and availability verification failures do not change an otherwise successful execution; each is tracked independently (short URL and verification: §2.1; IPFS upload and profiling: mechanism **D**) |
+| IPFS upload, short URL generation, profiling and availability verification failures do not change an otherwise successful execution; each is tracked independently (short URL, verification and IPFS upload: §2.1, IPFS upload with the `ipfs_uploads` counter and the span error status, 2026-12-14; profiling: mechanism **D**) |
 | HTTP status codes do not determine execution outcomes |
 | Total executions = `success` + `failure`. A successful execution does not imply that mandatory services or optional features worked |
 
@@ -65,7 +80,7 @@ Duration aggregation:
 | Rule | Status |
 |---|---|
 | Duration-over-time panel shows trace (root span) duration | C (subject: "trace duration over time") |
-| Interval measured by mean, longest and slowest execution panels (root span or execution span) | **D** |
+| Interval measured by mean, longest and slowest execution panels: the root span, like the duration-over-time panel | C (2026-12-14) |
 | Mean and longest duration are computed over the same execution population as Dashboard 1 | P |
 | Percentiles (p50 / p95) computed from histograms, not from averaged gauges | C |
 
@@ -99,7 +114,9 @@ availability verification           separate trace, span link → ipfs upload sp
     └── verification peer spans     routing / retrieval (V)
 ```
 
-The four mandatory spans (root, compilation, execution, IPFS upload) are **C**. Span names are **D**.
+The four mandatory spans (root, compilation, execution, IPFS upload) are **C**. Span names (C, 2026-12-14): `POST /api/run`
+(HTTP convention `{method} {route}`), `compilation`, `execution`, `ipfs.upload`. The server span is created in
+`internal/httpapi` without `otelhttp`, so `client.address` and `user_agent.original` are never set (§3.4).
 
 ### 3.2 Span attributes
 
@@ -110,7 +127,7 @@ The four mandatory spans (root, compilation, execution, IPFS upload) are **C**. 
 | Compilation | `language` | C |
 | Short URL generation | result, collision count | C |
 | `GET /s/<short_id>` | result: found / not_found / invalid / error | C |
-| Any failing span | Error status set on the span where the failure occurs; propagation to the root span **D** | C (subject) |
+| Any failing span | Error status set on the span where the failure occurs. The root span follows the HTTP server convention: error status only for a 5xx response (internal error), as in [application.md §3.2](application.md#32-post-apirun-response-semantics); it carries `run.outcome` so every failing run is searchable (C, 2026-12-14) | C (subject) |
 
 Source hash, CID and short ID are allowed as span attributes; §2.3 restricts metric and Loki index labels only.
 
@@ -154,13 +171,16 @@ Validation gate (PoC required): [`rules/testing.md` §6.1](../../rules/testing.m
 | Exemplars | Attached to application histograms | OTLP | Metrics processor | Remote write → Mimir (exemplar storage) | C; end-to-end support confirmed (O4, 2026-12-11) |
 | Profiles | Profile exporter: push | — (bypasses collector) | — | Pyroscope | **P**; protocol **V** |
 
-OTLP transport (gRPC or HTTP) from producers, processor types (batching, memory limits) and ports are **D**.
+OTLP transport (C, 2026-12-14): gRPC from the backend to the Collector Service on port 4317 (ClusterIP). Processors:
+`memory_limiter`, then batching. **V**: whether exporter-side batching replaces the `batch` processor, which logs a
+deprecation warning in 0.167.0 (§6.1.1).
 Scrape endpoints and RBAC: [infrastructure.md §7–8](infrastructure.md#8-infrastructure-metric-sources-bonus).
 
 ## 5. Dashboards
 
 Grafana is reached at `grafana.lgtm.local`. Data sources: Mimir (PromQL), Tempo (TraceQL), Loki (LogQL),
-Pyroscope (**P**). Dashboard JSON lives in `dashboards/`; provisioning mechanism is **D**.
+Pyroscope (**P**). Dashboard JSON lives in `dashboards/`; provisioning (C, 2026-12-14): a kustomize ConfigMap generated from
+`dashboards/*.json`, loaded by Grafana file provisioning (deployed with MS7).
 
 ### 5.1 Metrics dashboard (mandatory)
 
@@ -184,8 +204,13 @@ Execution slots in use and execution rejections are defined metrics (§2.1) with
 | Mean execution duration | — | C |
 | Longest execution duration | — | C |
 
-Whether each panel queries Tempo (TraceQL) or the Mimir duration histogram is **D**; the duration-over-time panel
-must use a series that carries exemplars.
+Sources (C, 2026-12-14); every panel measures the root span (§2.2):
+
+| Panel | Source |
+|---|---|
+| Duration over time | Mimir: p50 / p95 of `code_execution_request_duration`, with exemplars |
+| Mean execution duration | Mimir: `sum / count` of the same histogram, `status!="rejected"` |
+| Longest execution duration, slowest executions | Tempo: TraceQL search of root spans sorted by duration, one trace link per row; a histogram cannot give an exact maximum |
 
 ### 5.3 Infrastructure dashboard (bonus)
 
@@ -234,8 +259,8 @@ not compile or execute code.
 | Backend logs are structured and emitted through the OpenTelemetry SDK | C |
 | Every log record emitted inside a span carries trace ID and span ID | C |
 | Trace → "Logs for this span" in Grafana resolves via trace ID / span ID to Loki | C |
-| Log field schema beyond trace and span IDs | **D** |
-| Loki index labels beyond the exclusions in §2.3 | **D** |
+| Log fields beyond trace and span IDs: `event`, `outcome`, `language`, `source.hash`, `ipfs.cid`, stage durations (ms), output sizes, `exit_code`, `limit`, error kind. One record at the end of each stage and one at the end of each request. Never source code, diagnostics, stdout / stderr, client IP or User-Agent ([`rules/security.md`](../../rules/security.md) X5, X6) | C (2026-12-14) |
+| Loki index labels: `service_name` only; every other attribute is structured metadata | C (2026-12-14) |
 
 ### 6.3 Trace → profile
 
@@ -273,8 +298,8 @@ Validation questions:
 |---|---|
 | Profiling (if adopted) never fails an execution and exports asynchronously; failure logged only | **P** — [application.md §10](application.md#10-profiling-lifecycle-bonus) |
 | Availability verification failure never changes the execution result | C — [application.md §8.2](application.md#82-content-availability-verification) |
-| Trace, metric and log export failures must not fail or delay API responses | **D** — not stated in the approved diagrams |
-| Collector or backend unavailability behaviour (buffering, retry, drop) | **D** |
+| Trace, metric and log export failures must not fail or delay API responses: the SDK exports through batch processors and a periodic reader, drops on a full queue, export timeout 10 s, shutdown flush bounded at 5 s | C (2026-12-14) |
+| Collector or backend unavailability: the Collector applies `memory_limiter`, retries, then drops | C (2026-12-14) |
 
 ## 9. Open questions
 
@@ -285,4 +310,4 @@ Validation questions:
 | O3 | Kubo trace-context acceptance and span export | **V** |
 | O4 | End-to-end exemplar path (SDK → collector → Mimir → Grafana) | C: resolved → works as designed (§6.1, 2026-12-11) |
 | O5 | Profiling format, push protocol, span-ID tagging and Grafana linkage | **V** |
-| O6 | Telemetry export failure policy for traces, metrics, logs | **D** |
+| O6 | Telemetry export failure policy for traces, metrics, logs | C: resolved → §8 (2026-12-14) |

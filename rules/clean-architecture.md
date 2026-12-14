@@ -58,7 +58,7 @@ The core owns every port interface, its input / output types and its error kinds
 
 | Check | Location | Result on failure |
 |---|---|---|
-| Form: JSON decode, body size cap, required fields | `internal/httpapi` | Invalid request response without an `Outcome`; `code_execution_rejections_total` incremented with its own `reason` (value set **D**). Sole exception to E4 |
+| Form: JSON decode, body size cap, required fields | `internal/httpapi` | Invalid request response without an `Outcome`; `code_execution_rejections_total` incremented with its own `reason` (`invalid_request` or `source_too_large`; value set: `observability.md` §2.1). Sole exception to E4 |
 | Meaning: supported language (injected strategy map), source size limit | `internal/run`, first step, before slot acquisition | Invalid request `Outcome` via classify |
 
 ## 5. Composition root and dependency injection
