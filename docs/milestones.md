@@ -37,7 +37,7 @@ frontend image (`frontend/Dockerfile`, `nginx.conf`) serves the build as UID 101
 headers. Checked through a temporary proxy with the backend image and the PoC Kubo: success (CID), compilation error,
 time limit, exit code and invalid request responses. Decided 2026-12-14: the editor is mounted in a shadow root so
 CodeMirror's styles pass `default-src 'self'` (S6 unchanged), busybox upgraded in the frontend runtime stage, public
-gateway `ipfs.orbitor.dev` (`DESIGN.md` §7), `@lezer/highlight` for the grayscale highlight style. The shadow-root
+gateway `ipfs.orbitor.dev` (`DESIGN.md` §7), `@lezer/highlight` for the token-based highlight style, with the `--color-syntax-*` tokens of `DESIGN.md` §3. The shadow-root
 styling under the CSP passed a browser check (human, 2026-12-14). Open: the M7 result in `docs/validation.md`.
 
 ## 2. Decisions needed first
@@ -72,6 +72,7 @@ Runtime dependencies and base images also need approval before use (`AGENTS.md` 
 | Exemplars were tested on one p95 panel; the subject requires them on the duration graphs | MS6 |
 | The frontend accepts an `internal_error` without `trace_id`, because the backend sends none until the OTel setup; require it then (`application.md` §3.3, `rules/security.md` S2) | MS6 |
 | NetworkPolicy N1–N3: only the Kubo RPC deny / allow pair was tested | MS7 |
+| `make preview` / `make preview-stop` (`scripts/preview.sh`, 2026-12-14) serve the frontend and backend images on `192.168.56.10:18080` against the PoC Kubo until the cluster deploys them; remove them once `lgtm.local` serves the application | MS7 |
 | `README.md` does not meet subject ch. VI yet (italic first line, three sections) | MS8 |
 
 The Landlock PoC must not be run again (G2). PoC Ingresses use the product hostnames (`grafana.lgtm.local`,

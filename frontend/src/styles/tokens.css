@@ -12,6 +12,10 @@
   --color-success: #4cc274;
   --color-error: #f47067;
   --color-warning: #e2c044;
+  --color-syntax-keyword: #c586c0;
+  --color-syntax-type: #82aaff;
+  --color-syntax-string: #e8a5d0;
+  --color-syntax-number: #9cdcfe;
 
   --space-1: 4px;
   --space-2: 8px;

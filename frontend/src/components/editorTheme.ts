@@ -33,10 +33,13 @@ export const editorTheme = EditorView.theme(
 );
 
 export const editorHighlightStyle = HighlightStyle.define([
-  { tag: [tags.keyword, tags.controlKeyword, tags.modifier], fontWeight: "var(--weight-medium)" },
-  { tag: [tags.typeName, tags.standard(tags.typeName)], fontWeight: "var(--weight-medium)" },
-  { tag: [tags.string, tags.character, tags.number, tags.bool], color: "var(--color-text-secondary)" },
-  { tag: [tags.processingInstruction, tags.macroName], color: "var(--color-text-secondary)" },
+  {
+    tag: [tags.keyword, tags.controlKeyword, tags.modifier, tags.processingInstruction],
+    color: "var(--color-syntax-keyword)",
+  },
+  { tag: [tags.typeName, tags.standard(tags.typeName)], color: "var(--color-syntax-type)" },
+  { tag: [tags.string, tags.character], color: "var(--color-syntax-string)" },
+  { tag: [tags.number, tags.bool], color: "var(--color-syntax-number)" },
   {
     tag: [tags.comment, tags.lineComment, tags.blockComment],
     color: "var(--color-text-secondary)",

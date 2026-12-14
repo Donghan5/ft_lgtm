@@ -58,11 +58,18 @@ Contrast ratios are WCAG 2.x, computed against each background.
 | `--color-success` | `#4cc274` | Success status | 7.69 | 6.68 | 5.58 |
 | `--color-error` | `#f47067` | Failure status | 6.10 | 5.30 | **4.43** |
 | `--color-warning` | `#e2c044` | Partial success / sharing warnings | 9.83 | 8.54 | 7.13 |
+| `--color-syntax-keyword` | `#c586c0` | Editor: keywords, modifiers, preprocessor directives | 6.25 | 5.44 | 4.54 |
+| `--color-syntax-type` | `#82aaff` | Editor: type names | 7.58 | 6.59 | 5.50 |
+| `--color-syntax-string` | `#e8a5d0` | Editor: strings and characters | 8.89 | 7.73 | 6.45 |
+| `--color-syntax-number` | `#9cdcfe` | Editor: numbers and booleans | 11.67 | 10.15 | 8.47 |
 
 - MUST: text meets 4.5:1. Therefore `--color-text-muted` and `--color-error` text MUST NOT be placed on `--color-bg-elevated`.
 - MUST: the accent is used only for the Run button, focus indication and links. One accent; no second brand color.
 - MUST: status colors are used only for status. Status is never conveyed by color alone: always an icon and text
   (✓ / ✕ / ⚠ as SVG icons, plus a label).
+- MUST: `--color-syntax-*` colors are used only for syntax highlighting inside the editor, never for UI elements,
+  status or links. Comments use `--color-text-secondary` in italics. Syntax text sits on the panel and, when selected,
+  on `--color-bg-elevated`, so each syntax color meets 4.5:1 on both (approved 2026-12-14).
 - MUST: borders are decorative only; no control relies on the border alone to be identifiable.
 - Changing a color value MUST update the contrast table.
 

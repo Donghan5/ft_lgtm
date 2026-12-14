@@ -2,7 +2,7 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := all
 .NOTPARALLEL:
 
-.PHONY: all install deploy tools lint test test-integration scan check
+.PHONY: all install deploy tools lint test test-integration scan check preview preview-stop
 
 all: install deploy
 
@@ -29,3 +29,10 @@ scan:
 
 check:
 	scripts/check.sh
+
+# Temporary browser preview until MS7 (scripts/preview.sh); not part of all.
+preview:
+	scripts/preview.sh start
+
+preview-stop:
+	scripts/preview.sh stop
