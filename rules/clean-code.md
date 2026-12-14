@@ -92,7 +92,7 @@ and architecture dependency checks are fixed in `rules/security.md`, `rules/test
 | Area | Tools |
 |---|---|
 | Go | `gofmt`, `go vet`, `golangci-lint` (pinned version; linters: `errcheck`, `staticcheck`, `bodyclose`, `contextcheck`, `noctx`, `errorlint`, `depguard`, `gosec`, `funlen`, `gocyclo`, `revive`, `mnd`, `unused`; formatter: `goimports`), `go test -race`, `go.uber.org/goleak` (test-only) |
-| TypeScript | `tsc --strict` with `noUncheckedIndexedAccess`, ESLint + `typescript-eslint` (type-aware) + `eslint-plugin-react-hooks` (`rules-of-hooks`, `exhaustive-deps`), Prettier + `eslint-config-prettier`, `stylelint` |
+| TypeScript | `tsc --strict` with `noUncheckedIndexedAccess`, ESLint + `@eslint/js` + `typescript-eslint` (type-aware) + `eslint-plugin-react-hooks` (`rules-of-hooks`, `exhaustive-deps`), Prettier + `eslint-config-prettier`, `stylelint` |
 | C (guest examples) | `-Wall -Wextra -Werror` |
 
 Advisory checks (F4–F6) run as a separate `golangci-lint` pass with its own configuration and

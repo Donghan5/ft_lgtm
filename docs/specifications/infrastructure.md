@@ -81,6 +81,23 @@ runtime's 7 (glibc, OpenSSL, zstd) were reproduced by `make scan` on the built b
 `openssl-provider-legacy`, `libzstd1`) with `apt-get install --only-upgrade` until a base build includes the fixes;
 the image contents then depend on the build date. Remove the upgrade when the base pin moves past it. The frontend runtime's 3 are checked again when the frontend Dockerfile is written.
 
+### 3.2 Frontend packages
+
+Approved 2026-12-14 (C). Exact versions in `frontend/package.json`, the lockfile committed and installed with `npm ci`
+([`rules/security.md`](../../rules/security.md) SC1); an upgrade needs approval. Versions read from the npm registry on
+2026-12-14.
+
+| Use | Package | Version | License |
+|---|---|---|---|
+| Runtime | `react`, `react-dom` | 19.3.1 | MIT |
+| Runtime: editor, individual CodeMirror modules instead of the `codemirror` meta package (`basicSetup` brings autocompletion, search and lint UI that are not needed) | `@codemirror/state`, `@codemirror/view`, `@codemirror/commands`, `@codemirror/language`, `@codemirror/lang-cpp` | 6.7.6, 6.44.3, 6.11.2, 6.13.1, 6.0.3 | MIT |
+| Build | `vite`, `@vitejs/plugin-react` (optional peer dependencies not installed) | 8.4.2, 6.3.1 | MIT |
+| Build: TypeScript held at 6.0.3, not 7, because `typescript-eslint` 8.75.0 supports `typescript` `<6.1.0` only; move up when it supports 7 | `typescript` | 6.0.3 | Apache-2.0 |
+| Build: types | `@types/react`, `@types/react-dom` | 19.3.3, 19.3.0 | MIT |
+| Development tools ([`rules/clean-code.md`](../../rules/clean-code.md) §4, [`rules/testing.md`](../../rules/testing.md)) | `eslint`, `@eslint/js`, `typescript-eslint`, `eslint-plugin-react-hooks`, `prettier`, `eslint-config-prettier`, `stylelint`, `vitest` | 10.17.0, 10.0.1, 8.75.0, 7.1.1, 3.10.2, 10.2.0, 18.2.0, 5.1.2 | MIT |
+
+Deferred: `stylelint-config-standard` and `stylelint-config-css-modules`; the token rules are configured directly.
+
 ## 4. Services, ports and routing
 
 ### 4.1 Ingress
