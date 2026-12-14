@@ -16,8 +16,11 @@ done
 for uid in ft-lgtm-executions ft-lgtm-traces; do
   printf '{"kind":"dashboard","uid":"%s","body":%s}\n' "$uid" "$(query "$grafana/api/dashboards/uid/$uid" || echo null)"
 done
+# Only samples since the current backend pod started: a restarted backend continues the same series from 0, and the
+# last sample of the previous pod would otherwise stand in for the count before the smoke runs.
+window=$(($(date +%s) - BACKEND_START + 1))
 printf '{"kind":"executions","body":%s}\n' "$(query -G "$grafana/api/datasources/proxy/uid/mimir/api/v1/query" \
-  --data-urlencode 'query=sum by (status) (code_executions_total)' || echo null)"
+  --data-urlencode "query=sum by (status) (last_over_time(code_executions_total[${window}s]))" || echo null)"
 for hash in $SOURCE_HASHES; do
   ids=$(query -G "$grafana/api/datasources/proxy/uid/tempo/api/search" --data-urlencode "limit=5" \
     --data-urlencode "start=$SEARCH_START" --data-urlencode "end=$(($(date +%s) + 60))" \

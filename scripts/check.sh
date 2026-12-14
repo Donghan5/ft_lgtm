@@ -13,6 +13,7 @@ readonly APP_WORKLOADS=(ipfs backend frontend)
 readonly OBSERVABILITY_WORKLOADS=(mimir loki tempo collector grafana)
 readonly FIXTURES=scripts/check/fixtures
 readonly RUN_URL=http://lgtm.local/api/run
+readonly INGRESS_WAIT=30
 readonly GATEWAY_URL=http://ipfs.lgtm.local
 # Metrics reach Mimir after the SDK export interval (10 s) and remote write; traces after the batch timeouts.
 readonly TELEMETRY_ATTEMPTS=12
@@ -49,9 +50,16 @@ resolves_to_ingress() {
   [[ $(getent ahostsv4 "$1" | awk 'NR == 1 {print $1}') == "$INGRESS_ADDRESS" ]]
 }
 
+# Retried for INGRESS_WAIT seconds: right after make deploy, Traefik can answer 502 until it routes to the new pods.
 ingress_answers() {
-  local status
-  status=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 10 "http://$1${HEALTH_PATHS[$1]}") || return 1
+  local status deadline=$((SECONDS + INGRESS_WAIT))
+  while :; do
+    status=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 10 "http://$1${HEALTH_PATHS[$1]}") || status=000
+    if [[ $status == 200 ]] || ((SECONDS >= deadline)); then
+      break
+    fi
+    sleep 2
+  done
   echo "      $1${HEALTH_PATHS[$1]} -> HTTP $status"
   [[ $status == 200 ]]
 }
@@ -97,6 +105,7 @@ query_telemetry() {
   cleanup_cluster_objects
   kube -n observability create configmap smoke-query --from-file=scripts/check/smoke-query.sh >/dev/null || return 1
   sed -e "s/SOURCE_HASHES_PLACEHOLDER/$hashes/" -e "s/SEARCH_START_PLACEHOLDER/$SEARCH_START/" \
+    -e "s/BACKEND_START_PLACEHOLDER/$BACKEND_START/" \
     scripts/check/smoke-job.yaml | kube apply -f - >/dev/null || return 1
   kube -n observability wait --for=condition=Complete --timeout=90s job/smoke-query >/dev/null || return 1
   kube -n observability logs job/smoke-query >"$work/smoke-query.log" || return 1
@@ -246,6 +255,8 @@ main() {
     step "observability/$name Ready" workload_is_ready observability "$name"
   done
   SEARCH_START=$(date +%s)
+  # The backend uses Recreate, so every pod before this one stopped before it started (TS16 counter window).
+  BACKEND_START=$(date -d "$(kube -n app get pod -l app=backend,role=server -o jsonpath='{.items[0].status.startTime}')" +%s)
   hashes="$(source_hash success) $(source_hash compile_error) $(source_hash trap)"
   step "TS16 Job: counters before the smoke runs" query_telemetry "$hashes"
   before=$(executions_by_status 2>/dev/null || echo '{}')

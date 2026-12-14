@@ -22,6 +22,7 @@ spec:
           env:
             - {name: SOURCE_HASHES, value: "SOURCE_HASHES_PLACEHOLDER"}
             - {name: SEARCH_START, value: "SEARCH_START_PLACEHOLDER"}
+            - {name: BACKEND_START, value: "BACKEND_START_PLACEHOLDER"}
             - name: GRAFANA_PASSWORD
               valueFrom: {secretKeyRef: {name: grafana-admin, key: password}}
           securityContext:

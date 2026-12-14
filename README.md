@@ -30,7 +30,7 @@ The design is documented in `docs/architecture/` (diagrams) and `docs/specificat
 
 ## Instructions
 
-Requirements on the host: VirtualBox and Vagrant. The VM uses 6 vCPUs, 10 GB of RAM and up to 31 GB of disk.
+Requirements on the host: VirtualBox and Vagrant. The VM uses 6 vCPUs, 8 GB of RAM and up to 31 GB of disk.
 
 Run everything inside the VM:
 

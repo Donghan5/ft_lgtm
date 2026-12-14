@@ -26,7 +26,7 @@ Status tags (**C** confirmed · **P** proposed · **V** requires technical valid
 | Item | Specification | Status |
 |---|---|---|
 | Host | Single virtual machine; all tools and services run inside it | C |
-| VM definition | `Vagrantfile` at the repository root (VirtualBox, `bento/ubuntu-24.04` pinned, 6 vCPU, 10 GB (12 GB until 2026-12-14: lowered to leave the 15.3 GiB host about 5 GB for its desktop; cluster worst case about 9 GB), NAT + host-only `192.168.56.10`); packages and deployment belong to `make`, except `make` itself (shell provisioner) | C (2026-12-10; provisioner 2026-12-12; 10 GB 2026-12-14) |
+| VM definition | `Vagrantfile` at the repository root (VirtualBox, `bento/ubuntu-24.04` pinned, 6 vCPU, 8 GB (12 GB until 2026-12-14. VirtualBox keeps every page the guest has touched, so the VM ends up holding its full size on the 15.3 GiB host. Measured on a 10 GB VM, 2026-12-14: about 2.2 GB used under 4 concurrent requests, backend peak 133 MB; 8 GB also covers the backend worst case of 4 builds at their memory cap, about 5 GB), NAT + host-only `192.168.56.10`); packages and deployment belong to `make`, except `make` itself (shell provisioner) | C (2026-12-10; provisioner 2026-12-12; 8 GB 2026-12-14) |
 | Cluster | Local Kubernetes cluster inside the VM; distribution k3s | C (2026-12-09) |
 | Name resolution | Local DNS / hosts entries map the three hostnames to the ingress. `make` adds them to the VM's `/etc/hosts` (host-only address `192.168.56.10`); setting up the host machine is documented in the README | C; mechanism C (2026-12-12) |
 | `make` on a fresh VM | The base box has no `make`; the `Vagrantfile` shell provisioner installs it on `vagrant up` | C (2026-12-12) |
