@@ -32,15 +32,17 @@ The design is documented in `docs/architecture/` (diagrams) and `docs/specificat
 
 Requirements on the host: VirtualBox and Vagrant. The VM uses 6 vCPUs, 8 GB of RAM and up to 31 GB of disk.
 
-Run everything inside the VM:
+From the repository on the host (no root needed there):
 
 ```sh
-vagrant up
-vagrant ssh
-cd /vagrant
-make          # install packages, Docker Engine and k3s, add the hostnames to the VM's /etc/hosts, build and deploy
+make          # start the VM, then inside it: install packages, Docker Engine and k3s, add the hostnames to the VM's
+              # /etc/hosts, build and deploy
 make check    # smoke runs, telemetry and network policy checks against the cluster
 ```
+
+Run on the host, every target except `make browser` starts the VM with `vagrant up` and runs inside it through
+`vagrant ssh`; the `sudo` the scripts use is the VM's. Inside the VM (`vagrant ssh`, then `cd /vagrant`) the same
+targets run directly.
 
 To open the sites from the host machine, the three hostnames must resolve to `192.168.56.10`.
 
@@ -75,13 +77,13 @@ To open the sites from the host machine, the three hostnames must resolve to `19
   `LGTM_FIREFOX_PROFILE` change the port and the profile directory.
 
 Then open `http://lgtm.local`, run the example program, and follow the IPFS link in the result.
-Grafana is at `http://grafana.lgtm.local`, user `admin`. `make` generates the password; read it inside the VM with:
+Grafana is at `http://grafana.lgtm.local`, user `admin`. `make` generates the password; read it from the host with:
 
 ```sh
-sudo k3s kubectl -n observability get secret grafana-admin -o jsonpath='{.data.password}' | base64 -d; echo
+vagrant ssh -c "sudo k3s kubectl -n observability get secret grafana-admin -o jsonpath='{.data.password}' | base64 -d; echo"
 ```
 
-Development gates (inside the VM): `make tools` once (Go, Node.js and the gate tools, checksum-verified), then
+Development gates (from the host or inside the VM): `make tools` once (Go, Node.js and the gate tools, checksum-verified), then
 `make lint`, `make test`, `make test-integration` and `make scan`.
 
 ## Resources

@@ -2,7 +2,13 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := all
 .NOTPARALLEL:
 
-.PHONY: all install deploy tools lint test test-integration scan check browser
+VM_TARGETS := all install deploy tools lint test test-integration scan check
+
+.PHONY: $(VM_TARGETS) browser
+
+# The repository is mounted at /vagrant inside the VM. Anywhere else is the host, which may have no root
+# (42 school computers): every target except browser runs inside the VM through Vagrant.
+ifeq ($(CURDIR),/vagrant)
 
 all: install deploy
 
@@ -29,6 +35,14 @@ scan:
 
 check:
 	scripts/check.sh
+
+else
+
+$(VM_TARGETS):
+	vagrant up
+	vagrant ssh -c 'cd /vagrant && make $@'
+
+endif
 
 # Runs on the host, not in the VM: opens Firefox through a SOCKS proxy into the VM (scripts/browser.sh).
 # make browser URL=http://grafana.lgtm.local opens another page.

@@ -30,6 +30,7 @@ Status tags (**C** confirmed · **P** proposed · **V** requires technical valid
 | Cluster | Local Kubernetes cluster inside the VM; distribution k3s | C (2026-12-09) |
 | Name resolution | Local DNS / hosts entries map the three hostnames to the ingress. `make` adds them to the VM's `/etc/hosts` (host-only address `192.168.56.10`); setting up the host machine is documented in the README | C; mechanism C (2026-12-12) |
 | `make` on a fresh VM | The base box has no `make`; the `Vagrantfile` shell provisioner installs it on `vagrant up` | C (2026-12-12) |
+| `make` on the host | The host may have no root (42 school computers, 2026-12-14). Outside `/vagrant` every target except `browser` runs `vagrant up`, then the same target inside the VM through `vagrant ssh`; nothing is installed on the host | C (human decision 2026-12-14) |
 | Cloud services | None | C |
 
 ## 3. Workloads
