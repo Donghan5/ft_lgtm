@@ -99,10 +99,10 @@ Prose does not guarantee compliance. Current state of the main rules:
 |---|---|---|
 | Reviewers are READ-ONLY | Disposable copy + agy deny settings (`agent-workflow.md` §7) | Implemented for agy; Codex `-s read-only` not validated |
 | No direct agent CLI subprocess, no `.env` reads, no Kubernetes Secret reads, no DB access, commit/push confirmation | `.claude/settings.json` permissions (target list: `rules/security.md` G4) | Implemented (2026-12-12); pattern-based, not a sandbox |
-| Code quality gates | `rules/clean-code.md` §5 | Go and TypeScript configured (`make lint`); runs on the backend, no frontend code yet |
-| Architecture gates | `rules/clean-architecture.md` §8 | Go and the TypeScript `fetch` boundary configured (`make lint`); runs on the backend, no frontend code yet |
+| Code quality gates | `rules/clean-code.md` §5 | Go and TypeScript configured (`make lint`); runs on the backend and the frontend (2026-12-14) |
+| Architecture gates | `rules/clean-architecture.md` §8 | Go and the TypeScript `fetch` boundary configured (`make lint`); runs on the backend and the frontend (2026-12-14) |
 | Security gates | `rules/security.md` §10 | Partly configured (`make lint`, `make test`, `make test-integration`, `make scan`); see §10 |
-| Testing gates | `rules/testing.md` | `go test -race` (`make test`) and the L2 integration tests in the backend image (`make test-integration`) run on the backend; Vitest has no frontend code yet; J1 fixture diff and cluster deny tests not configured |
+| Testing gates | `rules/testing.md` | `go test -race` and Vitest (`make test`), the J1 wire-name contract test, and the L2 integration tests in the backend image (`make test-integration`) run (2026-12-14); cluster deny tests not configured |
 
 ## 9. Reporting
 

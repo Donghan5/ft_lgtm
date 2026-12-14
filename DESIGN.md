@@ -4,7 +4,7 @@ Frontend design constraints for the ft_lgtm playground. This is a developer tool
 must help a user write, run and share code. Stack (React + TypeScript, Vite, CodeMirror 6, CSS Modules + CSS custom
 properties, no UI component library) is recorded in `docs/specifications/application.md` §1.1.
 
-Rule levels: **MUST** / **SHOULD** / **MAY**. Enforcement candidates are listed in §11.
+Rule levels: **MUST** / **SHOULD** / **MAY**. Enforcement: §11.
 
 ## 1. Anti-patterns (AI-generated look) — MUST NOT
 
@@ -73,7 +73,11 @@ Contrast ratios are WCAG 2.x, computed against each background.
 | `--space-1` … `--space-4` | 4, 8, 12, 16 px |
 | `--size-control` | 32 px (buttons, selects) |
 | `--size-toolbar` | 44 px |
+| `--size-icon` | 16 px (status icons, spinner) |
+| `--size-min-width` | 360 px (minimum supported width, §2) |
 | `--radius` | 6 px (single radius for panels and controls) |
+| `--border-width` / `--focus-width` | 1 / 2 px (borders; focus outline and spinner stroke) |
+| `--duration` | 150 ms (state transitions, §9) |
 | `--font-ui` | system sans-serif stack |
 | `--font-mono` | system monospace stack |
 | `--text-sm` / `--text-md` / `--text-lg` | 12 / 14 / 16 px |
@@ -127,7 +131,9 @@ Contrast ratios are WCAG 2.x, computed against each background.
 - MUST: primary link `ipfs.lgtm.local/ipfs/<CID>`, opened in a new tab.
 - MUST: the CID is shown middle-truncated with the full value in a tooltip, plus a copy button with transient
   "Copied" feedback.
-- MUST: secondary public gateway link `ipfs.io/ipfs/<CID>` with a note that public propagation may take time.
+- MUST: secondary public gateway link `ipfs.orbitor.dev/ipfs/<CID>` (the public gateway of `infrastructure.md` §6; `ipfs.io`
+  cannot reach the node from the school network, 2026-12-10) with a note that public propagation may take time
+  (human decision 2026-12-14).
 - MUST: near the Run button, one line states that running publishes the code and its output publicly and permanently on
   IPFS (`rules/security.md` S7).
 - Short URL (bonus): same row pattern (value + copy) once implemented.
@@ -150,15 +156,15 @@ Contrast ratios are WCAG 2.x, computed against each background.
 Profiling UI (profiling is **P** / **V**), light theme, Cancel control, multi-file editing, user accounts.
 Adding any of these requires approval (`AGENTS.md` §5).
 
-## 11. Enforcement candidates
+## 11. Enforcement
 
-Not configured yet; tool choices are fixed in `rules/clean-code.md` §4.
+Configured in `frontend/` and run by `make lint` (2026-12-14), except where marked.
 
-| Rule | Candidate mechanism |
-|---|---|
-| Tokens only (no raw colors / px for color, spacing, radius, font) | stylelint: require `var(--…)` for those properties |
-| No gradients, `backdrop-filter`, decorative shadows, uppercase + letter-spacing | stylelint: disallowed property / value lists |
-| No `dangerouslySetInnerHTML` | ESLint core `no-restricted-syntax` on `JSXAttribute[name.name='dangerouslySetInnerHTML']` (no `eslint-plugin-react`) |
-| No emoji in UI strings | ESLint `no-restricted-syntax` on string literals with an emoji regex |
-| CSS Module class typos | Generated `.d.ts` for CSS Modules, checked by `tsc` — check candidate; generator not approved, add only on recurrence |
-| Contrast table stays correct | Small script recomputing ratios from `tokens.css`, run by `make lint` |
+| Rule | Mechanism | Status |
+|---|---|---|
+| Tokens only (no raw colors / px for color, spacing, radius, font) | stylelint (`frontend/stylelint.config.js`): `color-no-hex`, `color-named`, `unit-allowed-list` without `px` outside `tokens.css`, token-only value lists per property. Breakpoints use `em` (`56.25em` = 900 px at the 16 px browser default) | Configured |
+| No gradients, `backdrop-filter`, decorative shadows, uppercase + letter-spacing | stylelint: `function-disallowed-list`, `property-disallowed-list` | Configured |
+| No `dangerouslySetInnerHTML` | ESLint core `no-restricted-syntax` on `JSXAttribute[name.name='dangerouslySetInnerHTML']` (no `eslint-plugin-react`) | Configured |
+| No emoji in UI strings | ESLint `no-restricted-syntax` on string literals and JSX text with an emoji regex | Configured |
+| CSS Module class typos | Generated `.d.ts` for CSS Modules, checked by `tsc` — check candidate; generator not approved, add only on recurrence | Check candidate |
+| Contrast table stays correct | `scripts/contrast-table.mjs` recomputes every ratio of the §3 color table from `tokens.css` and fails on a differing value or ratio | Configured |

@@ -170,7 +170,7 @@ then exits with status 2, so an incomplete gate never passes. Until a mechanism 
 | TS4, TS12 | `make test-integration` runs only in the Dockerfile build stage | Configured (2026-12-13): the `test` stage of `backend/Dockerfile`, as UID 10050 |
 | TS5–TS7 | Agent procedure; reviewer checks that the summary lists the targets run | Review only |
 | TS9 | Makefile review | Review only |
-| TS10, TS13 | `depguard` deny for assertion libraries; ESLint `no-restricted-imports` for `@testing-library/*` | Check candidate |
-| TS11, TS14, TS15 | `make test` | `go test -race` runs on the backend (2026-12-13); Vitest configured, no frontend code yet; J1 fixture diff not configured |
+| TS10, TS13 | `depguard` deny for assertion libraries; ESLint `no-restricted-imports` for `@testing-library/*` and `jsdom`; Vitest `environment: "node"` | TS13 configured (2026-12-14, `frontend/eslint.config.js`, `frontend/vitest.config.ts`); `depguard` deny for assertion libraries: check candidate |
+| TS11, TS14, TS15 | `make test` | `go test -race` runs on the backend (2026-12-13); Vitest runs on the frontend (2026-12-14); J1: `TestWireNamesMatchTheFixture` fails when `backend/internal/run/testdata/wire-names.json` (outcome, limit and warning names) is stale, and `src/api/wireNames.test.ts` checks the TypeScript union against it (2026-12-14) |
 | TS16–TS20 | `make check` | Cluster, namespace, hosts and ingress checks configured; deny tests need workloads; N1–N3 enforcement **V** |
 | TS21–TS25 | PoC records in specifications and `docs/validation.md`; review | Review only |

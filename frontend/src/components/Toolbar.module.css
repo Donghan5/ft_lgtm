@@ -1,0 +1,107 @@
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--size-toolbar);
+  padding: var(--space-1) var(--space-3);
+  background: var(--color-bg-panel);
+  border-radius: var(--radius);
+}
+
+.name {
+  font-weight: var(--weight-medium);
+}
+
+.language {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-secondary);
+}
+
+.languageLabel {
+  font-size: var(--text-sm);
+}
+
+.select {
+  height: var(--size-control);
+  padding: 0 var(--space-2);
+  color: var(--color-text);
+  background: var(--color-bg-elevated);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius);
+  font-family: var(--font-ui);
+  font-size: var(--text-md);
+}
+
+.notice {
+  flex: 1;
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+  text-align: right;
+}
+
+.run {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--size-control);
+  padding: 0 var(--space-4);
+  color: var(--color-on-accent);
+  background: var(--color-accent);
+  border: none;
+  border-radius: var(--radius);
+  font-family: var(--font-ui);
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+  transition: background-color var(--duration) ease-out;
+}
+
+.run:hover:not(:disabled) {
+  background: var(--color-accent-hover);
+}
+
+.run:focus-visible {
+  outline-offset: var(--focus-width);
+}
+
+.run:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+.spinner {
+  width: var(--size-icon);
+  height: var(--size-icon);
+  border: var(--focus-width) solid var(--color-on-accent);
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 800ms linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 56.25em) {
+  .notice {
+    order: 1;
+    flex-basis: 100%;
+    text-align: left;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .run {
+    transition: none;
+  }
+
+  .spinner {
+    display: none;
+  }
+}

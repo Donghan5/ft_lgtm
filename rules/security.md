@@ -137,7 +137,7 @@ Reviewer isolation: `agent-workflow.md` §7.
 
 ## 10. Enforcement map
 
-Status (2026-12-13): `make lint`, `make test`, `make test-integration` and `make scan` run on the backend code (MS3).
+Status (2026-12-14): `make lint`, `make test`, `make test-integration` and `make scan` run on the backend and the frontend code.
 Until a mechanism is configured, the rule is enforced only by review; "Partly" names what review still covers.
 
 | Rule | Mechanism | Status |
@@ -154,14 +154,14 @@ Until a mechanism is configured, the rule is enforced only by review; "Partly" n
 | I4 | `TestExampleOutcomes` (L2: empty stdin, `argv[0]` only, no environment), `TestSandboxRejectsThreads` (L2) | Partly: no on-disk module cache and the component model setting by review |
 | I5 | Configuration comparison test | Not configured (profiling is **P**) |
 | S1 | `TestRejectsInvalidRequests` (body and source caps), `TestRunRejectsBeforeTakingASlot` | Configured |
-| S2 | `TestSuccessBody`, `TestInternalErrorsHideDetails`, `TestProgramFailuresAreResults` | Partly: the full field list is checked by the J1 fixture diff (not configured) |
+| S2 | `TestSuccessBody`, `TestInternalErrorsHideDetails`, `TestProgramFailuresAreResults`; the J1 wire-name test keeps outcome, limit and warning names equal in Go and TypeScript (2026-12-14) | Partly: the full field list and the `trace_id` of an internal error (MS6) by review |
 | S4 | Redirect target test | Not configured (bonus) |
-| S6 | `TestUnmatchedRoutesCarryTheSecurityHeaders`, `TestCrossOriginRequestsGetNoCORSHeaders` | Partly: backend API only; frontend responses and ingress routing not configured yet |
+| S6 | `TestUnmatchedRoutesCarryTheSecurityHeaders`, `TestCrossOriginRequestsGetNoCORSHeaders`; `frontend/nginx.conf` sets both headers on frontend responses (checked on the built image, 2026-12-14). CodeMirror is mounted in a shadow root so its styles are constructed stylesheets, not `<style>` elements that `default-src 'self'` blocks (human decision 2026-12-14; browser check **V**) | Partly: ingress routing not configured yet |
 | X4 | `gosec` | Configured (`make lint`) |
 | X5, X6 | Telemetry tests asserting absent attributes and log fields | Not configured |
 | K1–K6, X3 | Trivy misconfiguration and secret scan | Configured (`make scan`) |
 | N1–N3 | Network policy deny tests in the cluster | **V** |
-| SC1–SC4, dependencies | `govulncheck`, `npm audit`, Trivy image scan; review | Configured (`make scan`): `govulncheck`; `npm audit` with a git-tracked lockfile and no `npm-shrinkwrap.json`; every manifest image pinned by digest; third-party image CVEs reported (§7). scan of the backend image built from this repository (2026-12-13). Not configured: the frontend image (no Dockerfile yet) |
+| SC1–SC4, dependencies | `govulncheck`, `npm audit`, Trivy image scan; review | Configured (`make scan`): `govulncheck`; `npm audit` with a git-tracked lockfile and no `npm-shrinkwrap.json`; every manifest image pinned by digest; third-party image CVEs reported (§7). scan of the backend image built from this repository (2026-12-13) and of the frontend image (2026-12-14) |
 | G4 | `.claude/settings.json` | Implemented (2026-12-12) |
 | S5 | `TestRunUploadsTheDirectoryOfASuccessfulRun` (exactly `main.c`, `stdout.txt`, `stderr.txt`), `TestUploadSendsOneDirectoryAndReturnsItsCID` | Configured |
 | S7, X1, X2, X7, X8, G1–G3 | Review (Codex diff, Gemini consistency) | Review only |

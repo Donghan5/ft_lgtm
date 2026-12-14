@@ -88,7 +88,7 @@ and response parsing. Components never call `fetch` directly. MUST.
 
 ## 8. Enforcement map
 
-Status (2026-12-13): `depguard` and the cgo check run on the backend code; the §7 ESLint check has no frontend code yet. Until a mechanism
+Status (2026-12-14): `depguard` and the cgo check run on the backend code; the §7 ESLint check runs on the frontend code. Until a mechanism
 runs, the rule is enforced only by review.
 
 | Rule | Mechanism | Status |

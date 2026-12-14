@@ -1,0 +1,100 @@
+import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
+import { cpp } from "@codemirror/lang-cpp";
+import { bracketMatching, indentOnInput, syntaxHighlighting } from "@codemirror/language";
+import { EditorState, Prec, type Extension } from "@codemirror/state";
+import { EditorView, highlightActiveLineGutter, keymap, lineNumbers } from "@codemirror/view";
+import { useEffect, useRef } from "react";
+
+import { editorHighlightStyle, editorTheme } from "./editorTheme";
+import styles from "./CodeEditor.module.css";
+
+const DESCRIPTION_ID = "editor-description";
+const DESCRIPTION =
+  "Tab indents. Press Escape, then Tab, to move focus out of the editor. Ctrl or Cmd + Enter runs the program.";
+
+interface CodeEditorProps {
+  readonly initialSource: string;
+  readonly onChange: (source: string) => void;
+  readonly onRun: () => void;
+}
+
+function editorExtensions(onRun: () => void, onChange: (source: string) => void): Extension[] {
+  return [
+    Prec.highest(
+      keymap.of([
+        {
+          key: "Mod-Enter",
+          run: () => {
+            onRun();
+            return true;
+          },
+        },
+      ]),
+    ),
+    lineNumbers(),
+    highlightActiveLineGutter(),
+    history(),
+    indentOnInput(),
+    bracketMatching(),
+    cpp(),
+    syntaxHighlighting(editorHighlightStyle),
+    keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
+    editorTheme,
+    EditorView.contentAttributes.of({ "aria-label": "Source code", "aria-describedby": DESCRIPTION_ID }),
+    EditorView.updateListener.of((update) => {
+      if (update.docChanged) {
+        onChange(update.state.doc.toString());
+      }
+    }),
+  ];
+}
+
+// The editor lives in a shadow root: CodeMirror then installs its styles as constructed stylesheets instead of
+// <style> elements, which the frontend's Content-Security-Policy default-src 'self' would block (rules/security.md S6).
+// The description sits in the same shadow root because aria-describedby does not cross it.
+function attachEditorRoot(host: HTMLDivElement): ShadowRoot {
+  const root = host.shadowRoot ?? host.attachShadow({ mode: "open" });
+  const description = document.createElement("p");
+  description.id = DESCRIPTION_ID;
+  description.hidden = true;
+  description.textContent = DESCRIPTION;
+  root.replaceChildren(description);
+  return root;
+}
+
+export function CodeEditor({ initialSource, onChange, onRun }: CodeEditorProps) {
+  const host = useRef<HTMLDivElement>(null);
+  const onChangeRef = useRef(onChange);
+  const onRunRef = useRef(onRun);
+
+  useEffect(() => {
+    onChangeRef.current = onChange;
+    onRunRef.current = onRun;
+  }, [onChange, onRun]);
+
+  useEffect(() => {
+    if (host.current === null) {
+      return undefined;
+    }
+    const root = attachEditorRoot(host.current);
+    const extensions = editorExtensions(
+      () => {
+        onRunRef.current();
+      },
+      (source) => {
+        onChangeRef.current(source);
+      },
+    );
+    const view = new EditorView({ root, parent: root, state: EditorState.create({ doc: initialSource, extensions }) });
+    return () => {
+      view.destroy();
+      root.replaceChildren();
+    };
+  }, [initialSource]);
+
+  return (
+    <section className={styles.editor} aria-label="Editor">
+      <div ref={host} className={styles.host} />
+    </section>
+  );
+}

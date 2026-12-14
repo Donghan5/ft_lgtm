@@ -79,7 +79,9 @@ and the same counts. Both runtime images are built from this repository, so thei
 runtime's 7 (glibc, OpenSSL, zstd) were reproduced by `make scan` on the built backend image (2026-12-13). Decided
 2026-12-13: the backend runtime stage upgrades only the affected packages (`libc6`, `libc-bin`, `libssl3t64`,
 `openssl-provider-legacy`, `libzstd1`) with `apt-get install --only-upgrade` until a base build includes the fixes;
-the image contents then depend on the build date. Remove the upgrade when the base pin moves past it. The frontend runtime's 3 are checked again when the frontend Dockerfile is written.
+the image contents then depend on the build date. Remove the upgrade when the base pin moves past it. Frontend image (2026-12-14): the runtime's 3 (`busybox`, `busybox-binsh`, `ssl_client` 1.37.0-r31, fixed in r32) were
+reproduced on the built image; `nginx:1.30.9-alpine` is still the newest stable build, so the runtime stage runs
+`apk upgrade --no-cache` on those 3 packages only (human decision 2026-12-14). Remove it when the base pin moves past it.
 
 ### 3.2 Frontend packages
 
@@ -91,6 +93,7 @@ Approved 2026-12-14 (C). Exact versions in `frontend/package.json`, the lockfile
 |---|---|---|---|
 | Runtime | `react`, `react-dom` | 19.3.1 | MIT |
 | Runtime: editor, individual CodeMirror modules instead of the `codemirror` meta package (`basicSetup` brings autocompletion, search and lint UI that are not needed) | `@codemirror/state`, `@codemirror/view`, `@codemirror/commands`, `@codemirror/language`, `@codemirror/lang-cpp` | 6.7.6, 6.44.3, 6.11.2, 6.13.1, 6.0.3 | MIT |
+| Runtime: highlight tags for the token-based editor highlight style; already a dependency of `@codemirror/language` (approved 2026-12-14) | `@lezer/highlight` | 1.2.5 | MIT |
 | Build | `vite`, `@vitejs/plugin-react` (optional peer dependencies not installed) | 8.4.2, 6.3.1 | MIT |
 | Build: TypeScript held at 6.0.3, not 7, because `typescript-eslint` 8.75.0 supports `typescript` `<6.1.0` only; move up when it supports 7 | `typescript` | 6.0.3 | Apache-2.0 |
 | Build: types | `@types/react`, `@types/react-dom` | 19.3.3, 19.3.0 | MIT |

@@ -150,7 +150,7 @@ main() {
   if has_frontend_project "frontend lint"; then
     lint_frontend
   fi
-  not_configured "contrast table script (DESIGN.md 11): needs frontend tokens.css"
+  step "DESIGN.md color table matches tokens.css (DESIGN.md 11)" node scripts/contrast-table.mjs
   finish
 }
 

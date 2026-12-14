@@ -1,0 +1,13 @@
+.editor {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--color-bg-panel);
+  border-radius: var(--radius);
+}
+
+.host {
+  flex: 1;
+  min-height: 0;
+}

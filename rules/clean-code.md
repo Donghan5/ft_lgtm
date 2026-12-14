@@ -103,8 +103,8 @@ contradicting J1), `gochecknoglobals` (also rejects immutable tables; check cand
 
 ## 5. Enforcement map
 
-Status (2026-12-13): Go checks are configured in `.golangci.yml`, `.golangci-advisory.yml` and `scripts/lint.sh` (`make
-lint`) and run on the backend code. TypeScript checks run once `frontend/package.json` exists: `make lint` runs
+Status (2026-12-14): Go checks are configured in `.golangci.yml`, `.golangci-advisory.yml` and `scripts/lint.sh` (`make
+lint`) and run on the backend code. TypeScript checks run on the frontend code (`frontend/eslint.config.js`): `make lint` runs
 `tsc`, ESLint, stylelint and Prettier from the locked dependencies. It fails when the resolved `tsconfig.json` lacks
 `strict` or `noUncheckedIndexedAccess`, turns an option implied by `strict` back off, sets `noCheck`, or leaves a source
 under `src/` uncompiled, and when the ESLint configuration resolved for any source file (and for probe files) ignores it

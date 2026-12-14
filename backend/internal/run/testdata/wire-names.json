@@ -1,0 +1,19 @@
+{
+  "outcomes": [
+    "success",
+    "partial_success",
+    "invalid_request",
+    "busy",
+    "compile_error",
+    "runtime_error",
+    "internal_error"
+  ],
+  "limits": [
+    "time",
+    "memory",
+    "output"
+  ],
+  "warnings": [
+    "ipfs_upload_failed"
+  ]
+}
