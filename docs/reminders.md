@@ -14,6 +14,8 @@ Re-run the A9 tests when any of these changes:
 | Output cap mechanism (A8, the `fd_write` replacement) | Writing to a full pipe blocks and is not interrupted |
 | stdin setting | stdin is not inherited, so reads return EOF at once. A real stdin could block |
 
-Not validated yet:
+Checked in the cluster:
 
-- [ ] A9 inside the backend container (K1 security context). Check during backend implementation.
+- [x] A9 inside the backend container (K1 security context): the `limit: time (5 s)` step of `make check` passes
+  against the deployed backend pod on a fresh VM (2026-12-14). It covers the busy-loop guest only; the blocking
+  host-call cases above stay covered by the PoC.

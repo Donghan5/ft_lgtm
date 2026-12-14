@@ -45,7 +45,7 @@ const (
 	compilerDataBytes  = 1 * gibibyte
 	compilerFileBytes  = 16 * mebibyte
 	compilerOpenFiles  = 64
-	compilerProcesses  = 64
+	compilerProcesses  = 128
 	diagnosticsLimit   = 64 * kibibyte
 	compilerWaitDelay  = time.Second
 )

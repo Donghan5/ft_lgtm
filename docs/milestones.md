@@ -1,17 +1,6 @@
 # Milestones
 
-> **To do (human, on the VM):** delete the PoC namespaces `ipfs-poc` and `o4-poc`. Since 2026-12-14 their
-> Deployments run 0 replicas and their Ingresses are gone, so they no longer conflict with `make deploy` (hostPort 4001,
-> `grafana.lgtm.local`, `ipfs.lgtm.local`). Check what is left, then delete:
->
-> ```sh
-> vagrant ssh -c 'sudo k3s kubectl get all,pvc,ingress -n ipfs-poc; sudo k3s kubectl get all,pvc,ingress -n o4-poc'
-> vagrant ssh -c 'sudo k3s kubectl delete namespace ipfs-poc o4-poc'
-> ```
->
-> Their PVC data is lost. Remove this note afterwards.
-
-Status as of 2026-12-13. Milestones and their order approved on 2026-12-11.
+Status as of 2026-12-14. Milestones and their order approved on 2026-12-11.
 Completion criteria are owned by [`rules/testing.md`](../rules/testing.md) §4; manual results by
 [`validation.md`](validation.md). The prefix is MS because M1–M10 are manual checklist items.
 
@@ -24,9 +13,9 @@ Completion criteria are owned by [`rules/testing.md`](../rules/testing.md) §4; 
 | MS2 | Foundation | Gate targets and the agent permission file exist; `make` deploys a skeleton | In progress (2026-12-12) |
 | MS3 | Backend execution | `POST /api/run` compiles and runs C under every limit | Done (2026-12-14) |
 | MS4 | IPFS | A successful run returns a CID for a directory with source and output | Done (2026-12-14; L1, adapter checked against the PoC Kubo; end-to-end in the cluster at MS7) |
-| MS5 | Frontend | The seven items of the subject, V.1.1, work (M7) | In progress (2026-12-14, uncommitted) |
-| MS6 | Observability | Both dashboards, logs for a span and exemplars work (M3–M6) | In progress (2026-12-14, uncommitted; TS16 passes in the cluster, M3–M6 not yet checked by hand) |
-| MS7 | Deployment | `make` installs and deploys everything; `make check` passes | In progress (2026-12-14, uncommitted; `make deploy` and `make check` pass on the existing VM, fresh-VM `make` not yet run) |
+| MS5 | Frontend | The seven items of the subject, V.1.1, work (M7) | In progress (2026-12-14; served by the cluster at `lgtm.local`, M7 not yet recorded) |
+| MS6 | Observability | Both dashboards, logs for a span and exemplars work (M3–M6) | In progress (2026-12-14; TS16 passes in the cluster, M3–M6 not yet checked by hand) |
+| MS7 | Deployment | `make` installs and deploys everything; `make check` passes | In progress (2026-12-14; on a fresh VM `make` and `make check` pass, 0 failures, agent run; open: M1 recorded by the human) |
 | MS8 | Mandatory validated (TS8) | Fresh VM: `make`, `make check`, M1–M10 all pass | Not started |
 | MS9 | Bonus | Starts only after MS8 | Blocked by MS8 |
 
@@ -42,7 +31,7 @@ Decided 2026-12-13: Docker Engine as the image builder, single-threaded `wasm-ld
 with `RLIMIT_NPROC` raised after an MS7 measurement, gosec G103 excluded for `landlock.go` only, workspace root `0700`
 (B3), host clock and randomness for guests, no idempotency key for short URLs.
 
-MS5 so far (2026-12-14, uncommitted): `frontend/` with the editor, Run, result panel and sharing links; Vitest (L1),
+MS5 so far (2026-12-14): `frontend/` with the editor, Run, result panel and sharing links; Vitest (L1),
 `make lint` with every TypeScript, ESLint, stylelint, Prettier and contrast check, the J1 wire-name contract test; the
 frontend image (`frontend/Dockerfile`, `nginx.conf`) serves the build as UID 101 on a read-only root with the S6
 headers. Checked through a temporary proxy with the backend image and the PoC Kubo: success (CID), compilation error,
@@ -72,19 +61,16 @@ Runtime dependencies and base images also need approval before use (`AGENTS.md` 
 | The 45 s ingress timeout is deployed as the `app/backend` ServersTransport (checked 2026-12-14); the backend Service must carry its annotation (`infrastructure.md` §4.1) | MS7 |
 | Backend runtime image: the 7 fixable HIGH in `debian:trixie-20261123-slim` are fixed by upgrading only the affected packages in the runtime stage (2026-12-13, `infrastructure.md` §3.1); drop the upgrade when a newer base build is pinned. Manifest images name their registry (`docker.io/…`) for KSV-0125 | MS5 / MS7 |
 | Wasmtime must be pinned to 51.0.1: the bindings v51.0.0 ship two critical vulnerabilities (`poc/wasmtime-go/RESULTS.md` §6). Pinned by `backend/wasmtime-binding.sh`; `TestPatchedRuntimeIsLinked` checks the linked version | MS3 |
-| The wasm child and the toolchain pass in the image's `test` stage (2026-12-13); A9 under the K1 pod security context is still untested ([`reminders.md`](reminders.md)) | MS7 |
 | `LGTM_WORKSPACE_ROOT` must name a subdirectory of the workspace emptyDir, not its mount point: the backend refuses an existing root whose mode is not `0700`, and kubelet creates emptyDir mounts `0777` (`infrastructure.md` §5) | MS7 |
-| Trace context injection into the Kubo RPC request and the CID span attribute (`application.md` §8.1) need the OTel setup | MS6 |
-| Cleanup failures (workspace removal, Kubo response close) are logged but not counted (`rules/clean-code.md` R6) | MS6 |
-| End-to-end check: a run through the deployed backend returns a CID that resolves on `ipfs.lgtm.local` and a public gateway | MS7 |
-| VM disk is 31 GB: `make test-integration` and `make scan` now remove Docker build storage when they finish (2026-12-14). Check the peak during the MS7 image builds | MS7 |
-| `RLIMIT_NPROC` stays 64 with single-threaded `wasm-ld` until the backend pod's peak task count under 4 concurrent requests is measured (`application.md` §4) | MS7 |
 | Frontend runtime image `nginx:1.30.9-alpine`: the 3 fixable HIGH (busybox) are fixed by upgrading only those packages in the runtime stage (2026-12-14, `infrastructure.md` §3.1); drop the upgrade when a newer stable base build is pinned | MS7 |
-| Exemplars were tested on one p95 panel; the subject requires them on the duration graphs | MS6 |
-| The frontend accepts an `internal_error` without `trace_id`, because the backend sends none until the OTel setup; require it then (`application.md` §3.3, `rules/security.md` S2) | MS6 |
-| NetworkPolicy N1–N3: only the Kubo RPC deny / allow pair was tested | MS7 |
-| `make preview` / `make preview-stop` (`scripts/preview.sh`, 2026-12-14) serve the frontend and backend images on `192.168.56.10:18080` against the PoC Kubo until the cluster deploys them; remove them once `lgtm.local` serves the application | MS7 |
-| `README.md` does not meet subject ch. VI yet (italic first line, three sections) | MS8 |
+| Public gateway: `make check` confirms the run's CID on `ipfs.lgtm.local`; resolution from another network is M2 | MS8 |
+
+Resolved 2026-12-14: trace context into the Kubo RPC request and the `ipfs.cid` span attribute, counted cleanup
+failures, `trace_id` required on `internal_error`, exemplars on both series (p50, p95) of the duration graph, the full
+N1–N3 / TS19 deny tests and A9 under K1 in `make check`, the `ipfs.lgtm.local` end-to-end check, `RLIMIT_NPROC` raised from 64 to 128 (measured peak 61 tasks under 4 concurrent requests), the VM disk peak
+(16.5 GB of 31 GB during the `make deploy` image builds, 10.5 GB before), `README.md` rewritten for subject ch. VI
+(M8 still to be recorded), and the temporary `make preview` targets removed now that `lgtm.local` serves the
+application.
 
 The Landlock PoC must not be run again (G2). PoC Ingresses use the product hostnames (`grafana.lgtm.local`,
 `ipfs.lgtm.local`); remove the PoC namespaces before product routes are deployed.

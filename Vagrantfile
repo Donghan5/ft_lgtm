@@ -9,7 +9,7 @@ Vagrant.configure("2") do |config|
   config.vm.provider "virtualbox" do |vb|
     vb.name = "ft_lgtm"
     vb.cpus = 6
-    vb.memory = 12_288
+    vb.memory = 10_240
   end
 
   config.vm.provision "shell", inline: "apt-get update && apt-get install -y --no-install-recommends make"
