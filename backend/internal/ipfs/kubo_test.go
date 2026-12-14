@@ -103,14 +103,30 @@ func TestUploadSendsOneDirectoryAndReturnsItsCID(t *testing.T) {
 	}
 }
 
-func TestUploadFailures(t *testing.T) {
-	tests := map[string]http.HandlerFunc{
+func failedAddResponses(t *testing.T) map[string]http.HandlerFunc {
+	t.Helper()
+	return map[string]http.HandlerFunc{
 		"error status": func(w http.ResponseWriter, _ *http.Request) {
 			http.Error(w, `{"Message":"repo locked"}`, http.StatusInternalServerError)
 		},
 		"redirect": func(w http.ResponseWriter, r *http.Request) {
 			http.Redirect(w, r, "http://example.com/", http.StatusFound)
 		},
+		"stream error trailer": func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Trailer", "X-Stream-Error")
+			writeBody(t, w, `{"Name":"run","Hash":"`+directoryCIDValue+`"}`+"\n")
+			w.Header().Set("X-Stream-Error", "pin failed")
+		},
+		"oversized response": func(w http.ResponseWriter, _ *http.Request) {
+			writeBody(t, w, `{"Name":"`+strings.Repeat("a", maxResponseBytes)+`"}`+"\n"+
+				`{"Name":"run","Hash":"`+directoryCIDValue+`"}`+"\n")
+		},
+	}
+}
+
+func malformedAddResponses(t *testing.T) map[string]http.HandlerFunc {
+	t.Helper()
+	return map[string]http.HandlerFunc{
 		"no directory entry": func(w http.ResponseWriter, _ *http.Request) {
 			writeBody(t, w, `{"Name":"run/main.c","Hash":"bafkreia"}`+"\n")
 		},
@@ -139,17 +155,13 @@ func TestUploadFailures(t *testing.T) {
 		"raw leaf instead of directory": func(w http.ResponseWriter, _ *http.Request) {
 			writeBody(t, w, `{"Name":"run","Hash":"bafkreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku"}`)
 		},
-		"stream error trailer": func(w http.ResponseWriter, _ *http.Request) {
-			w.Header().Set("Trailer", "X-Stream-Error")
-			writeBody(t, w, `{"Name":"run","Hash":"`+directoryCIDValue+`"}`+"\n")
-			w.Header().Set("X-Stream-Error", "pin failed")
-		},
-		"oversized response": func(w http.ResponseWriter, _ *http.Request) {
-			writeBody(t, w, `{"Name":"`+strings.Repeat("a", maxResponseBytes)+`"}`+"\n"+
-				`{"Name":"run","Hash":"`+directoryCIDValue+`"}`+"\n")
-		},
 	}
-	for name, handler := range tests {
+}
+
+func TestUploadFailures(t *testing.T) {
+	handlers := failedAddResponses(t)
+	maps.Copy(handlers, malformedAddResponses(t))
+	for name, handler := range handlers {
 		t.Run(name, func(t *testing.T) {
 			if cid, err := newTestKubo(t, handler).Upload(t.Context(), testFiles()); err == nil {
 				t.Fatalf("Upload() = %q, nil; want an error", cid)
