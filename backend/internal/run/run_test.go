@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"go.uber.org/goleak"
 )
@@ -19,6 +20,20 @@ type fakeCompiler func(ctx context.Context, workspace string, source string) ([]
 
 func (f fakeCompiler) Compile(ctx context.Context, workspace string, source string) ([]byte, error) {
 	return f(ctx, workspace, source)
+}
+
+func (f fakeCompiler) SourceName() string { return "main.c" }
+
+type fakeUploader func(ctx context.Context, files []File) (string, error)
+
+func (f fakeUploader) Upload(ctx context.Context, files []File) (string, error) {
+	return f(ctx, files)
+}
+
+const testCID = "bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi"
+
+func uploads(cid string, err error) fakeUploader {
+	return func(context.Context, []File) (string, error) { return cid, err }
 }
 
 type fakeRuntime func(ctx context.Context, module []byte) (Execution, error)
@@ -37,6 +52,15 @@ func executes(execution Execution, err error) fakeRuntime {
 
 func newTestPipeline(t *testing.T, config Config, compiler Compiler, runtime Runtime) *Pipeline {
 	t.Helper()
+	return newSharingPipeline(t, config, Ports{
+		Compilers: map[Language]Compiler{"c": compiler},
+		Runtime:   runtime,
+		Uploader:  uploads(testCID, nil),
+	})
+}
+
+func newSharingPipeline(t *testing.T, config Config, ports Ports) *Pipeline {
+	t.Helper()
 	if config.WorkspaceRoot == "" {
 		config.WorkspaceRoot = filepath.Join(t.TempDir(), "workspaces")
 	}
@@ -46,8 +70,11 @@ func newTestPipeline(t *testing.T, config Config, compiler Compiler, runtime Run
 	if config.SourceLimit == 0 {
 		config.SourceLimit = 64
 	}
+	if config.UploadTimeout == 0 {
+		config.UploadTimeout = time.Minute
+	}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	pipeline, err := New(config, map[Language]Compiler{"c": compiler}, runtime, logger)
+	pipeline, err := New(config, ports, logger)
 	if err != nil {
 		t.Fatal(err)
 	}

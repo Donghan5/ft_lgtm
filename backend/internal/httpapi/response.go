@@ -19,8 +19,15 @@ const (
 type runResponse struct {
 	Outcome string        `json:"outcome"`
 	Run     *runBody      `json:"run,omitempty"`
+	Share   *shareBody    `json:"share,omitempty"`
+	Warning *string       `json:"warning,omitempty"`
 	Compile *compileBody  `json:"compile,omitempty"`
 	Error   *errorMessage `json:"error,omitempty"`
+}
+
+type shareBody struct {
+	CID     string `json:"cid"`
+	IPFSURL string `json:"ipfs_url"`
 }
 
 type runBody struct {
@@ -40,11 +47,20 @@ type errorMessage struct {
 	Message string `json:"message"`
 }
 
-// responseFor maps a classified result to its HTTP status and body (rules/clean-architecture.md §3 ③).
-func responseFor(result run.Result) (int, runResponse) {
+// responseFor maps a classified result to its HTTP status and body (rules/clean-architecture.md §3 ③). The IPFS link
+// is built from the configured gateway and the CID that the uploader validated.
+func responseFor(result run.Result, gatewayURL string) (int, runResponse) {
 	response := runResponse{Outcome: result.Outcome.String()}
 	switch result.Outcome {
-	case run.OutcomeSuccess, run.OutcomePartialSuccess, run.OutcomeRuntimeError:
+	case run.OutcomeSuccess:
+		response.Run = runBodyOf(result)
+		response.Share = &shareBody{CID: result.CID, IPFSURL: gatewayURL + "/ipfs/" + result.CID}
+		return http.StatusOK, response
+	case run.OutcomePartialSuccess:
+		response.Run = runBodyOf(result)
+		response.Warning = optional(result.Warning.String())
+		return http.StatusOK, response
+	case run.OutcomeRuntimeError:
 		response.Run = runBodyOf(result)
 		return http.StatusOK, response
 	case run.OutcomeCompileError:

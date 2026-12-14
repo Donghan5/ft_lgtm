@@ -58,6 +58,22 @@ func (l Limit) String() string {
 	return ""
 }
 
+// Warning qualifies a partial success (application.md §3.3).
+type Warning int
+
+const (
+	WarningNone Warning = iota
+	WarningIPFSUploadFailed
+)
+
+// String returns the warning name used on the wire, or "" for WarningNone.
+func (w Warning) String() string {
+	if w == WarningIPFSUploadFailed {
+		return "ipfs_upload_failed"
+	}
+	return ""
+}
+
 // Language is the guest language selected by the request.
 type Language string
 
@@ -76,11 +92,13 @@ type Execution struct {
 }
 
 // Result is the classified outcome of one request. Execution, Limit and Trap apply to success and runtime errors;
-// Diagnostics to compilation errors.
+// Diagnostics to compilation errors; CID to success; Warning to partial success.
 type Result struct {
 	Outcome     Outcome
 	Execution   Execution
 	Limit       Limit
 	Trap        string
 	Diagnostics string
+	CID         string
+	Warning     Warning
 }

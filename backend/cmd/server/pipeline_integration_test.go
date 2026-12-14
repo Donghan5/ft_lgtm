@@ -4,6 +4,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"io"
 	"log/slog"
 	"os"
@@ -75,12 +76,23 @@ func (i integration) pipelineWith(t *testing.T, runtime wasm.Config) *run.Pipeli
 		t.Fatal(err)
 	}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	pipeline, err := run.New(pipelineConfig(i.env), map[run.Language]run.Compiler{"c": cCompiler},
-		wasm.NewRuntime(runtime), logger)
+	ports := run.Ports{
+		Compilers: map[run.Language]run.Compiler{"c": cCompiler},
+		Runtime:   wasm.NewRuntime(runtime),
+		Uploader:  noKubo{},
+	}
+	pipeline, err := run.New(pipelineConfig(i.env), ports, logger)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return pipeline
+}
+
+// noKubo stands in for the IPFS node, which the image build stage cannot reach; the real node is checked in the cluster.
+type noKubo struct{}
+
+func (noKubo) Upload(context.Context, []run.File) (string, error) {
+	return "bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi", nil
 }
 
 func runC(t *testing.T, pipeline *run.Pipeline, source string) run.Result {

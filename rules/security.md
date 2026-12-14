@@ -163,4 +163,5 @@ Until a mechanism is configured, the rule is enforced only by review; "Partly" n
 | N1–N3 | Network policy deny tests in the cluster | **V** |
 | SC1–SC4, dependencies | `govulncheck`, `npm audit`, Trivy image scan; review | Configured (`make scan`): `govulncheck`; `npm audit` with a git-tracked lockfile and no `npm-shrinkwrap.json`; every manifest image pinned by digest; third-party image CVEs reported (§7). scan of the backend image built from this repository (2026-12-13). Not configured: the frontend image (no Dockerfile yet) |
 | G4 | `.claude/settings.json` | Implemented (2026-12-12) |
-| S5, S7, X1, X2, X7, X8, G1–G3 | Review (Codex diff, Gemini consistency) | Review only |
+| S5 | `TestRunUploadsTheDirectoryOfASuccessfulRun` (exactly `main.c`, `stdout.txt`, `stderr.txt`), `TestUploadSendsOneDirectoryAndReturnsItsCID` | Configured |
+| S7, X1, X2, X7, X8, G1–G3 | Review (Codex diff, Gemini consistency) | Review only |

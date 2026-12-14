@@ -3,5 +3,6 @@ kind: Kustomization
 resources:
   - app/namespace.yaml
   - app/network-policy.yaml
+  - app/servers-transport.yaml
   - observability/namespace.yaml
   - observability/network-policy.yaml

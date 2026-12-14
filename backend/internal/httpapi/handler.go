@@ -18,10 +18,11 @@ const (
 	jsonMediaType = "application/json"
 )
 
-// Config holds the HTTP limits (application.md §3.3, §6.1).
+// Config holds the HTTP limits (application.md §3.3, §6.1) and the public IPFS gateway base for share links (§8.1).
 type Config struct {
 	BodyLimit      int64
 	RequestTimeout time.Duration
+	GatewayURL     string
 }
 
 type handler struct {
@@ -89,7 +90,7 @@ func (h *handler) handleRun(w http.ResponseWriter, r *http.Request) {
 		h.write(w, http.StatusInternalServerError, internalErrorResponse())
 		return
 	}
-	status, response := responseFor(result)
+	status, response := responseFor(result, h.config.GatewayURL)
 	h.write(w, status, response)
 }
 

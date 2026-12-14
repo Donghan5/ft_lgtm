@@ -38,12 +38,29 @@ func (e *RuntimeError) Error() string {
 	return fmt.Sprintf("execution exited with status %d", e.Execution.ExitCode)
 }
 
+// UploadError is a failed or late IPFS upload of a successful run; the run itself stands (partial success).
+type UploadError struct {
+	Execution Execution
+	Err       error
+}
+
+func (e *UploadError) Error() string {
+	return "ipfs upload failed: " + e.Err.Error()
+}
+
+func (e *UploadError) Unwrap() error {
+	return e.Err
+}
+
 // classify maps an error kind to an outcome (rules/clean-architecture.md §3 ②). An error it cannot classify is
 // returned unchanged and means an internal error.
 func classify(err error) (Result, error) {
 	var compileErr *CompileError
 	var runtimeErr *RuntimeError
+	var uploadErr *UploadError
 	switch {
+	case errors.As(err, &uploadErr):
+		return Result{Outcome: OutcomePartialSuccess, Execution: uploadErr.Execution, Warning: WarningIPFSUploadFailed}, nil
 	case errors.Is(err, ErrUnsupportedLanguage), errors.Is(err, ErrSourceTooLarge):
 		return Result{Outcome: OutcomeInvalidRequest}, nil
 	case errors.Is(err, ErrBusy):

@@ -14,6 +14,7 @@ import (
 
 	"ft_lgtm/backend/internal/compiler"
 	"ft_lgtm/backend/internal/httpapi"
+	"ft_lgtm/backend/internal/ipfs"
 	"ft_lgtm/backend/internal/run"
 	"ft_lgtm/backend/internal/wasm"
 )
@@ -87,8 +88,16 @@ func newServer(logger *slog.Logger) (*http.Server, error) {
 	if err != nil {
 		return nil, fmt.Errorf("configure C compiler: %w", err)
 	}
-	compilers := map[run.Language]run.Compiler{"c": cCompiler}
-	pipeline, err := run.New(pipelineConfig(env), compilers, wasm.NewRuntime(runtimeConfig()), logger)
+	uploader, err := ipfs.NewKubo(env.ipfsRPCURL, logger)
+	if err != nil {
+		return nil, err
+	}
+	ports := run.Ports{
+		Compilers: map[run.Language]run.Compiler{"c": cCompiler},
+		Runtime:   wasm.NewRuntime(runtimeConfig()),
+		Uploader:  uploader,
+	}
+	pipeline, err := run.New(pipelineConfig(env), ports, logger)
 	if err != nil {
 		return nil, err
 	}

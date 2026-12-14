@@ -74,6 +74,11 @@ func NewC(config Config) (*C, error) {
 	}, nil
 }
 
+// SourceName implements run.Compiler.
+func (c *C) SourceName() string {
+	return sourceFile
+}
+
 // Compile writes the source into the workspace, compiles and links it, and returns the module.
 func (c *C) Compile(ctx context.Context, workspace string, source string) (module []byte, err error) {
 	root, err := os.OpenRoot(workspace)

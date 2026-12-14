@@ -11,8 +11,8 @@ Completion criteria are owned by [`rules/testing.md`](../rules/testing.md) §4; 
 | MS0 | Design and rules | Architecture, specifications and rules approved | Done |
 | MS1 | Blocking PoCs (TS24) | A2, A8, A9, A10, R4 and B5 pass | Done (2026-12-11) |
 | MS2 | Foundation | Gate targets and the agent permission file exist; `make` deploys a skeleton | In progress (2026-12-12) |
-| MS3 | Backend execution | `POST /api/run` compiles and runs C under every limit | In progress (uncommitted) |
-| MS4 | IPFS | A successful run returns a CID for a directory with source and output | Not started |
+| MS3 | Backend execution | `POST /api/run` compiles and runs C under every limit | Done (2026-12-14) |
+| MS4 | IPFS | A successful run returns a CID for a directory with source and output | Done (2026-12-14; L1, adapter checked against the PoC Kubo; end-to-end in the cluster at MS7) |
 | MS5 | Frontend | The seven items of the subject, V.1.1, work (M7) | Not started |
 | MS6 | Observability | Both dashboards, logs for a span and exemplars work (M3–M6) | Not started |
 | MS7 | Deployment | `make` installs and deploys everything; `make check` passes | Not started |
@@ -49,12 +49,15 @@ Runtime dependencies and base images also need approval before use (`AGENTS.md` 
 
 | Item | Milestone |
 |---|---|
-| The 45 s ingress timeout is recorded but not applied; Traefik is configured with the product routes | MS3 |
+| The 45 s ingress timeout is deployed as the `app/backend` ServersTransport (checked 2026-12-14); the backend Service must carry its annotation (`infrastructure.md` §4.1) | MS7 |
 | Backend runtime image: the 7 fixable HIGH in `debian:trixie-20261123-slim` are fixed by upgrading only the affected packages in the runtime stage (2026-12-13, `infrastructure.md` §3.1); drop the upgrade when a newer base build is pinned. Manifest images name their registry (`docker.io/…`) for KSV-0125 | MS5 / MS7 |
 | Wasmtime must be pinned to 51.0.1: the bindings v51.0.0 ship two critical vulnerabilities (`poc/wasmtime-go/RESULTS.md` §6). Pinned by `backend/wasmtime-binding.sh`; `TestPatchedRuntimeIsLinked` checks the linked version | MS3 |
 | The wasm child and the toolchain pass in the image's `test` stage (2026-12-13); A9 under the K1 pod security context is still untested ([`reminders.md`](reminders.md)) | MS7 |
 | `LGTM_WORKSPACE_ROOT` must name a subdirectory of the workspace emptyDir, not its mount point: the backend refuses an existing root whose mode is not `0700`, and kubelet creates emptyDir mounts `0777` (`infrastructure.md` §5) | MS7 |
-| VM disk is 31 GB: one backend test and scan build leaves about 10 GB of Docker build cache (82 % used on 2026-12-13; a full disk failed `make test-integration` once). Bound the build cache or the disk before the MS7 images are added | MS7 |
+| Trace context injection into the Kubo RPC request and the CID span attribute (`application.md` §8.1) need the OTel setup | MS6 |
+| Cleanup failures (workspace removal, Kubo response close) are logged but not counted (`rules/clean-code.md` R6) | MS6 |
+| End-to-end check: a run through the deployed backend returns a CID that resolves on `ipfs.lgtm.local` and a public gateway | MS7 |
+| VM disk is 31 GB: `make test-integration` and `make scan` now remove Docker build storage when they finish (2026-12-14). Check the peak during the MS7 image builds | MS7 |
 | `RLIMIT_NPROC` stays 64 with single-threaded `wasm-ld` until the backend pod's peak task count under 4 concurrent requests is measured (`application.md` §4) | MS7 |
 | Frontend runtime image `nginx:1.30.9-alpine`: 3 fixable HIGH (busybox) on 2026-12-13; check again when the frontend Dockerfile is written | MS5 |
 | Exemplars were tested on one p95 panel; the subject requires them on the duration graphs | MS6 |

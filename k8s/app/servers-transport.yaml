@@ -1,0 +1,11 @@
+# Ingress response timeout for the backend route (infrastructure.md §4.1, application.md §6.1): 45 s, longer than the
+# backend's 40 s write timeout. The backend Service selects it with the annotation
+# traefik.ingress.kubernetes.io/service.serverstransport: app-backend@kubernetescrd
+apiVersion: traefik.io/v1alpha1
+kind: ServersTransport
+metadata:
+  name: backend
+  namespace: app
+spec:
+  forwardingTimeouts:
+    responseHeaderTimeout: 45s

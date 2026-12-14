@@ -67,7 +67,7 @@ upgrade needs approval and a new known-vulnerability lookup (SC4).
 | Tempo | `grafana/tempo:3.1.2` | `sha256:9864b014568ad47fb5e8aab0a7b177c93fd4c0de73d80b2d7375a17cf0b0a731` | AGPL-3.0 |
 | OpenTelemetry Collector | `otel/opentelemetry-collector-contrib:0.167.0`: the `otelcol-k8s` distribution has no Prometheus remote write exporter (§3, [observability.md §4](observability.md#4-collector-pipelines-and-transport)) | `sha256:f563e1c93442c64c14b6922c9ec92ef611b74af509987e17014e685d64f2b8d0` | Apache-2.0 |
 | IPFS node, verification peer | `ipfs/kubo:v0.43.2` | `sha256:31b965f24ee47e3cb3832a5e3973f5102dd643932a9621a8c2fd7dbe5a0a799b` | MIT / Apache-2.0 |
-| Image builder on the VM (`make install`): builds the backend and frontend images and runs the backend test stage ([`rules/testing.md`](../../rules/testing.md) §2) | Docker Engine 29.10.2 from Docker's apt repository (`docker-ce`, `docker-ce-cli`, `containerd.io` 2.4.3, `docker-buildx-plugin` 0.39.1), versions pinned and held; repository key checked by SHA-256. Used through `sudo` only: no user joins the `docker` group (2026-12-13) | — | Apache-2.0 |
+| Image builder on the VM (`make install`): builds the backend and frontend images and runs the backend test stage ([`rules/testing.md`](../../rules/testing.md) §2) | Docker Engine 29.10.2 from Docker's apt repository (`docker-ce`, `docker-ce-cli`, `containerd.io` 2.4.3, `docker-buildx-plugin` 0.39.1), versions pinned and held; repository key checked by SHA-256. Used through `sudo` only: no user joins the `docker` group (2026-12-13). `make test-integration` and `make scan` remove the build cache and images when they finish, so every build starts cold (2026-12-14: a kept cache filled the 31 GB disk and triggered kubelet disk-pressure eviction) | — | Apache-2.0 |
 | Probe pod, smoke query Job ([`rules/testing.md`](../../rules/testing.md) TS16, TS18) | `curlimages/curl:8.24.0` | `sha256:7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c` | curl |
 
 Known-vulnerability lookup (Trivy 0.77.0, 2026-12-12, HIGH / CRITICAL with a fix available): Mimir, Loki, the
@@ -94,7 +94,11 @@ the image contents then depend on the build date. Remove the upgrade when the ba
 | `grafana.lgtm.local` | Grafana Service | C |
 
 Ingress controller: Traefik bundled with k3s (C, 2026-12-12; used by the IPFS and O4 PoCs). Its response timeout must
-exceed the HTTP request timeout in [application.md §6.1](application.md#61-timeouts): 45 s (C, 2026-12-12).
+exceed the HTTP request timeout in [application.md §6.1](application.md#61-timeouts): 45 s (C, 2026-12-12). Applied as the
+Traefik `ServersTransport` `app/backend` (`forwardingTimeouts.responseHeaderTimeout: 45s`,
+`k8s/app/servers-transport.yaml`); the backend Service selects it with the annotation
+`traefik.ingress.kubernetes.io/service.serverstransport: app-backend@kubernetescrd`. Checked 2026-12-14 with a delaying
+server in a scratch namespace: 44 s → 200, 50 s → 504 after 45 s; without the transport, 50 s → 200.
 
 ### 4.2 Services
 

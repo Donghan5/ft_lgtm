@@ -89,6 +89,7 @@ main() {
   fi
   scan_images
   step "Trivy scan of the backend image (fails on fixable HIGH / CRITICAL)" scan_built_image backend
+  step "free Docker build storage" free_docker_storage
   not_configured "Trivy scan of the frontend image (fails the gate): no frontend Dockerfile yet (MS5)"
   finish
 }

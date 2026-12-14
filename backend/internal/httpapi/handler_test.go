@@ -30,6 +30,18 @@ func (f fakeCompiler) Compile(ctx context.Context, workspace string, source stri
 	return f(ctx, workspace, source)
 }
 
+func (f fakeCompiler) SourceName() string { return "main.c" }
+
+type fakeUploader func(ctx context.Context, files []run.File) (string, error)
+
+func (f fakeUploader) Upload(ctx context.Context, files []run.File) (string, error) {
+	return f(ctx, files)
+}
+
+const testCID = "bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi"
+
+func uploads(context.Context, []run.File) (string, error) { return testCID, nil }
+
 type fakeRuntime func(ctx context.Context, module []byte) (run.Execution, error)
 
 func (f fakeRuntime) Execute(ctx context.Context, module []byte) (run.Execution, error) {
@@ -56,13 +68,19 @@ func newHandlerInRoot(t *testing.T, compiler fakeCompiler, runtime fakeRuntime, 
 	workspaceRoot string,
 ) http.Handler {
 	t.Helper()
+	ports := run.Ports{Compilers: map[run.Language]run.Compiler{"c": compiler}, Runtime: runtime, Uploader: fakeUploader(uploads)}
+	return newHandlerWithPorts(t, ports, timeout, workspaceRoot)
+}
+
+func newHandlerWithPorts(t *testing.T, ports run.Ports, timeout time.Duration, workspaceRoot string) http.Handler {
+	t.Helper()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	config := run.Config{SourceLimit: 64, Slots: 1, WorkspaceRoot: workspaceRoot}
-	pipeline, err := run.New(config, map[run.Language]run.Compiler{"c": compiler}, runtime, logger)
+	config := run.Config{SourceLimit: 64, Slots: 1, UploadTimeout: time.Minute, WorkspaceRoot: workspaceRoot}
+	pipeline, err := run.New(config, ports, logger)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return NewHandler(Config{BodyLimit: 512, RequestTimeout: timeout}, pipeline, logger)
+	return NewHandler(Config{BodyLimit: 512, RequestTimeout: timeout, GatewayURL: "http://ipfs.lgtm.local"}, pipeline, logger)
 }
 
 func post(t *testing.T, handler http.Handler, contentType, body string) *httptest.ResponseRecorder {
@@ -154,11 +172,28 @@ func TestAcceptsJSONWithCharset(t *testing.T) {
 func TestSuccessBody(t *testing.T) {
 	handler := newTestHandler(t, compiles, executes(run.Execution{Stdout: []byte("hello, world\n")}, nil))
 	recorder := post(t, handler, jsonMediaType, `{"language":"c","source":"int main;"}`)
-	want := `{"outcome":"success","run":{"exit_code":0,"limit":null,"trap":null,"stdout":"hello, world\n","stderr":"","truncated":false}}`
+	want := `{"outcome":"success","run":{"exit_code":0,"limit":null,"trap":null,"stdout":"hello, world\n","stderr":"","truncated":false},` +
+		`"share":{"cid":"` + testCID + `","ipfs_url":"http://ipfs.lgtm.local/ipfs/` + testCID + `"}}`
 	if recorder.Code != http.StatusOK || strings.TrimSpace(recorder.Body.String()) != want {
 		t.Fatalf("got %d %s\nwant 200 %s", recorder.Code, recorder.Body, want)
 	}
 	requireSecurityHeaders(t, recorder)
+}
+
+func TestUploadFailureBody(t *testing.T) {
+	failing := fakeUploader(func(context.Context, []run.File) (string, error) { return "", errors.New("kubo down") })
+	ports := run.Ports{
+		Compilers: map[run.Language]run.Compiler{"c": fakeCompiler(compiles)},
+		Runtime:   executes(run.Execution{Stdout: []byte("hi")}, nil),
+		Uploader:  failing,
+	}
+	handler := newHandlerWithPorts(t, ports, time.Minute, filepath.Join(t.TempDir(), "workspaces"))
+	recorder := post(t, handler, jsonMediaType, `{"language":"c","source":"int main;"}`)
+	want := `{"outcome":"partial_success","run":{"exit_code":0,"limit":null,"trap":null,"stdout":"hi","stderr":"",` +
+		`"truncated":false},"warning":"ipfs_upload_failed"}`
+	if recorder.Code != http.StatusOK || strings.TrimSpace(recorder.Body.String()) != want {
+		t.Fatalf("got %d %s\nwant 200 %s", recorder.Code, recorder.Body, want)
+	}
 }
 
 func TestProgramFailuresAreResults(t *testing.T) {

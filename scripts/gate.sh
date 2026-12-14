@@ -32,6 +32,12 @@ finish() {
   ((missing == 0)) || exit 2
 }
 
+# Removes Docker build cache and images after an image build: the 31 GB VM disk otherwise reaches the kubelet
+# disk-pressure threshold and pods are evicted (infrastructure.md §3.1, 2026-12-14).
+free_docker_storage() {
+  sudo docker builder prune --all --force >/dev/null && sudo docker image prune --all --force >/dev/null
+}
+
 # Returns 0 when backend has Go packages. Otherwise records the gate as not configured (no packages) or as failed
 # (package discovery failed) and returns 1.
 has_go_packages() {

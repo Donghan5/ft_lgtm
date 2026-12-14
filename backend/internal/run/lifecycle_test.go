@@ -111,9 +111,9 @@ func TestNewRefusesAWorkspaceRootWithAnotherMode(t *testing.T) {
 		if err := os.Chmod(root, mode); err != nil {
 			t.Fatal(err)
 		}
-		config := Config{Slots: 1, SourceLimit: 64, WorkspaceRoot: root}
+		config := Config{Slots: 1, SourceLimit: 64, UploadTimeout: time.Second, WorkspaceRoot: root}
 		logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-		if _, err := New(config, nil, nil, logger); err == nil {
+		if _, err := New(config, Ports{}, logger); err == nil {
 			t.Fatalf("New accepted a workspace root with mode %v", mode)
 		}
 	}

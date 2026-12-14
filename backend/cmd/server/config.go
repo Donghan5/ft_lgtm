@@ -25,7 +25,9 @@ const (
 	compileTimeout   = 15 * time.Second
 	initTimeout      = 5 * time.Second
 	executionTimeout = 5 * time.Second
+	uploadTimeout    = 5 * time.Second
 	requestTimeout   = 35 * time.Second
+	ipfsGatewayURL   = "http://ipfs.lgtm.local"
 
 	readHeaderTimeout = 5 * time.Second
 	readTimeout       = 10 * time.Second
@@ -54,6 +56,7 @@ type environment struct {
 	workspaceRoot     string
 	toolchainDir      string
 	linkCommandFile   string
+	ipfsRPCURL        string
 	systemLibraryDirs []string
 }
 
@@ -63,11 +66,13 @@ func readEnvironment() (environment, error) {
 		workspaceRoot:     os.Getenv("LGTM_WORKSPACE_ROOT"),
 		toolchainDir:      os.Getenv("LGTM_TOOLCHAIN_DIR"),
 		linkCommandFile:   os.Getenv("LGTM_LINK_COMMAND_FILE"),
+		ipfsRPCURL:        os.Getenv("LGTM_IPFS_RPC_URL"),
 		systemLibraryDirs: []string{"/usr/lib", "/usr/lib64"},
 	}
-	if env.listenAddress == "" || env.workspaceRoot == "" || env.toolchainDir == "" || env.linkCommandFile == "" {
-		return environment{}, errors.New("LGTM_LISTEN_ADDRESS, LGTM_WORKSPACE_ROOT, LGTM_TOOLCHAIN_DIR and " +
-			"LGTM_LINK_COMMAND_FILE must be set")
+	if env.listenAddress == "" || env.workspaceRoot == "" || env.toolchainDir == "" || env.linkCommandFile == "" ||
+		env.ipfsRPCURL == "" {
+		return environment{}, errors.New("LGTM_LISTEN_ADDRESS, LGTM_WORKSPACE_ROOT, LGTM_TOOLCHAIN_DIR, " +
+			"LGTM_LINK_COMMAND_FILE and LGTM_IPFS_RPC_URL must be set")
 	}
 	return env, nil
 }
@@ -77,6 +82,7 @@ func pipelineConfig(env environment) run.Config {
 		SourceLimit:   sourceLimit,
 		Slots:         executionSlots,
 		AdmissionWait: admissionWait,
+		UploadTimeout: uploadTimeout,
 		WorkspaceRoot: env.workspaceRoot,
 	}
 }
@@ -118,5 +124,5 @@ func runtimeConfig() wasm.Config {
 }
 
 func httpConfig() httpapi.Config {
-	return httpapi.Config{BodyLimit: bodyLimit, RequestTimeout: requestTimeout}
+	return httpapi.Config{BodyLimit: bodyLimit, RequestTimeout: requestTimeout, GatewayURL: ipfsGatewayURL}
 }
