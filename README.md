@@ -42,12 +42,26 @@ make          # install packages, Docker Engine and k3s, add the hostnames to th
 make check    # smoke runs, telemetry and network policy checks against the cluster
 ```
 
-To open the sites from the host machine, add this line to its hosts file
-(`/etc/hosts`, or `C:\Windows\System32\drivers\etc\hosts`):
+To open the sites from the host machine, the three hostnames must resolve to `192.168.56.10`.
 
-```
-192.168.56.10 lgtm.local grafana.lgtm.local ipfs.lgtm.local
-```
+- **With root on the host:** add this line to its hosts file (`/etc/hosts`, or
+  `C:\Windows\System32\drivers\etc\hosts`):
+
+  ```
+  192.168.56.10 lgtm.local grafana.lgtm.local ipfs.lgtm.local
+  ```
+
+- **Without root (e.g. 42 school computers):** start Chromium or Chrome with its own host mapping. A separate
+  `--user-data-dir` makes the flag apply even when the browser is already open:
+
+  ```sh
+  chromium-browser --user-data-dir=/tmp/lgtm-browser \
+    --host-resolver-rules="MAP lgtm.local 192.168.56.10, MAP *.lgtm.local 192.168.56.10" \
+    http://lgtm.local
+  ```
+
+  For the Chrome flatpak, replace `chromium-browser` with `flatpak run com.google.Chrome`. Firefox has no equivalent
+  without the hosts file.
 
 Then open `http://lgtm.local`, run the example program, and follow the IPFS link in the result.
 Grafana is at `http://grafana.lgtm.local`, user `admin`. `make` generates the password; read it inside the VM with:
