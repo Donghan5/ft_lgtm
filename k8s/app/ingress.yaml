@@ -1,0 +1,21 @@
+# Routes (infrastructure.md §4.1). ipfs.lgtm.local reaches the gateway port only, never the RPC API (rules/security.md K5).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata: {name: lgtm, namespace: app}
+spec:
+  rules:
+    - host: lgtm.local
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend: {service: {name: backend, port: {number: 8080}}}
+          - path: /
+            pathType: Prefix
+            backend: {service: {name: frontend, port: {number: 8080}}}
+    - host: ipfs.lgtm.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend: {service: {name: ipfs-gateway, port: {number: 8080}}}

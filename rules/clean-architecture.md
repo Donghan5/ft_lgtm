@@ -94,7 +94,7 @@ runs, the rule is enforced only by review.
 | Rule | Mechanism | Status |
 |---|---|---|
 | §1 import cycles | Go compiler | Built in |
-| §1 direct imports, T3 | `depguard` (golangci-lint): core deny list, adapter-to-adapter deny, OTel SDK only in `cmd/server` | Configured (`.golangci.yml`) |
+| §1 direct imports, T3 | `depguard` (golangci-lint): core deny list, adapter-to-adapter deny, OTel SDK only in `cmd/server` (and in tests, for in-memory recorders; `rules/clean-code.md` §5), OTel exporters only in `cmd/server` | Configured (`.golangci.yml`) |
 | §1 no cgo in core (transitive) | `make lint`: `CGO_ENABLED=0 go build ./internal/run/...` | Configured (`scripts/lint.sh`) |
 | §1 transitive pure-Go imports into core | Gemini consistency review; `go list -deps` check if the finding recurs (`agent-workflow.md` §5) | Review only |
 | §7 | ESLint core `no-restricted-globals` (`fetch`), disabled only in `src/api/`; `make lint` fails when the resolved config outside `src/api/` lacks it | Configured (`scripts/lint.sh`) |

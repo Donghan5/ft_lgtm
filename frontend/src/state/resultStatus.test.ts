@@ -43,14 +43,13 @@ test.each<[RunCall, string, string]>([
     "Runtime error (exit code 3)",
   ],
   [{ kind: "response", response: { outcome: "compile_error", diagnostics: "" } }, "error", "Compilation error"],
-  [{ kind: "response", response: { outcome: "busy", message: "", traceId: null } }, "error", "Service busy"],
+  [{ kind: "response", response: { outcome: "busy", message: "" } }, "error", "Service busy"],
+  [{ kind: "response", response: { outcome: "invalid_request", message: "" } }, "error", "Invalid request"],
   [
-    { kind: "response", response: { outcome: "invalid_request", message: "", traceId: null } },
-    "error",
-    "Invalid request",
-  ],
-  [
-    { kind: "response", response: { outcome: "internal_error", message: "", traceId: null } },
+    {
+      kind: "response",
+      response: { outcome: "internal_error", message: "", traceId: "4bf92f3577b34da6a3ce929d0e0e4736" },
+    },
     "error",
     "Internal error",
   ],

@@ -45,6 +45,7 @@ type compileBody struct {
 
 type errorMessage struct {
 	Message string `json:"message"`
+	TraceID string `json:"trace_id,omitempty"`
 }
 
 // responseFor maps a classified result to its HTTP status and body (rules/clean-architecture.md §3 ③). The IPFS link

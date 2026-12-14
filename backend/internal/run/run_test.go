@@ -74,7 +74,7 @@ func newSharingPipeline(t *testing.T, config Config, ports Ports) *Pipeline {
 		config.UploadTimeout = time.Minute
 	}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	pipeline, err := New(config, ports, logger)
+	pipeline, err := New(config, ports, Telemetry{}, logger)
 	if err != nil {
 		t.Fatal(err)
 	}

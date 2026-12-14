@@ -4,5 +4,23 @@ resources:
   - app/namespace.yaml
   - app/network-policy.yaml
   - app/servers-transport.yaml
+  - app/ipfs.yaml
+  - app/backend.yaml
+  - app/frontend.yaml
+  - app/ingress.yaml
   - observability/namespace.yaml
   - observability/network-policy.yaml
+  - observability/backends.yaml
+  - observability/collector.yaml
+  - observability/grafana.yaml
+configMapGenerator:
+  - {name: mimir, namespace: observability, files: [observability/config/mimir.yaml]}
+  - {name: loki, namespace: observability, files: [observability/config/loki.yaml]}
+  - {name: tempo, namespace: observability, files: [observability/config/tempo.yaml]}
+  - {name: collector, namespace: observability, files: [observability/config/collector.yaml]}
+  - name: grafana-provisioning
+    namespace: observability
+    files: [observability/config/datasources.yaml, observability/config/dashboards.yaml]
+  - name: grafana-dashboards
+    namespace: observability
+    files: [../dashboards/executions.json, ../dashboards/traces.json]

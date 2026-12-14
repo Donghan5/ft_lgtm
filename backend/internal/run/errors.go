@@ -1,6 +1,7 @@
 package run
 
 import (
+	"context"
 	"errors"
 	"fmt"
 )
@@ -76,4 +77,25 @@ func classify(err error) (Result, error) {
 		}, nil
 	}
 	return Result{}, err
+}
+
+// ErrorKind names an error for telemetry without its message, which can quote host paths or Kubo responses
+// (rules/security.md X5).
+func ErrorKind(err error) string {
+	var compileErr *CompileError
+	var runtimeErr *RuntimeError
+	var uploadErr *UploadError
+	switch {
+	case errors.As(err, &compileErr):
+		return "compile_error"
+	case errors.As(err, &runtimeErr):
+		return "runtime_error"
+	case errors.As(err, &uploadErr):
+		return "upload_error"
+	case errors.Is(err, context.DeadlineExceeded):
+		return "deadline_exceeded"
+	case errors.Is(err, context.Canceled):
+		return "canceled"
+	}
+	return "internal"
 }

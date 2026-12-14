@@ -122,4 +122,5 @@ Settings whose defaults would not enforce the rule (read from upstream source on
 | F1–F3 (TS) | ESLint: `max-lines-per-function: 50`, `complexity: 10`, `max-depth: 3`, on `.ts` files | Off unless enabled; functions without JSX in `.tsx` files: review |
 | F13 | `golangci-lint`: `run.build-tags: [integration]` | Files behind the approved `integration` tag (`rules/testing.md` TS12) are otherwise not linted |
 | F13 | `golangci-lint`: gosec G103 excluded for `backend/internal/compiler/landlock.go` only (approved 2026-12-13) | `x/sys/unix` has no Landlock wrappers; the two Landlock syscalls take `unsafe.Pointer` to kernel ABI structs, as validated by the B5 PoC. Every other file is still checked |
+| F13 | `depguard` `otel-sdk`: `_test.go` files excluded (approved 2026-12-14) | Telemetry tests in `internal/run` and `internal/httpapi` read spans and metrics through the SDK's in-memory recorders. Exporters stay denied outside `cmd/server`, tests included (`otel-exporters`) |
 | F3–F6, F8 | `revive`: list every rule explicitly | Any explicit rule turns the default rule set off |

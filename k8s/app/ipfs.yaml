@@ -1,0 +1,83 @@
+# IPFS node (infrastructure.md §3, §4.2, §6, §7.1): Kubo under K1, swarm 4001 through hostPort (rules/security.md K6),
+# RPC 5001 inside the cluster only (K5), gateway 8080 through the ingress. Recreate: the PVC and the hostPort can
+# never be held by two pods.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: ipfs, namespace: app}
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources: {requests: {storage: 4Gi}}
+---
+# Pre-connects to the ipfs.orbitor.dev gateway node so a fresh node's content opens there without waiting for a relay
+# address (poc/ipfs-k8s/RESULTS.md §3.2, approved 2026-12-10).
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: ipfs-init, namespace: app}
+data:
+  peering.sh: |
+    ipfs config --json Peering.Peers '[{
+      "ID": "12D3KooWJ4n4UXup2uKPptckUN8twsHxh1NAu2ahqSjzZkGmkHRb",
+      "Addrs": ["/ip4/185.191.117.102/udp/4001/quic-v1", "/ip4/185.191.117.102/tcp/4001"]
+    }]'
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: ipfs, namespace: app}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: ipfs}}
+  template:
+    metadata: {labels: {app: ipfs}}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10100
+        runAsGroup: 10100
+        fsGroup: 10100
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: kubo
+          image: docker.io/ipfs/kubo:v0.43.2@sha256:31b965f24ee47e3cb3832a5e3973f5102dd643932a9621a8c2fd7dbe5a0a799b
+          ports:
+            - {name: swarm-tcp, containerPort: 4001, hostPort: 4001, protocol: TCP}
+            - {name: swarm-udp, containerPort: 4001, hostPort: 4001, protocol: UDP}
+            - {name: rpc, containerPort: 5001}
+            - {name: gateway, containerPort: 8080}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 200m, memory: 256Mi}
+            limits: {cpu: "1", memory: 1Gi}
+          readinessProbe: {httpGet: {path: /ipfs/bafkqaaa, port: 8080}, periodSeconds: 5}
+          livenessProbe: {tcpSocket: {port: 5001}, periodSeconds: 10, failureThreshold: 6}
+          volumeMounts:
+            - {name: repo, mountPath: /data/ipfs}
+            - {name: tmp, mountPath: /tmp}
+            - {name: init, mountPath: /container-init.d, readOnly: true}
+      volumes:
+        - name: repo
+          persistentVolumeClaim: {claimName: ipfs}
+        - name: tmp
+          emptyDir: {sizeLimit: 64Mi}
+        - name: init
+          configMap: {name: ipfs-init}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: ipfs-rpc, namespace: app}
+spec:
+  selector: {app: ipfs}
+  ports: [{name: rpc, port: 5001}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: ipfs-gateway, namespace: app}
+spec:
+  selector: {app: ipfs}
+  ports: [{name: gateway, port: 8080}]

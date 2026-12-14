@@ -102,7 +102,7 @@ Prose does not guarantee compliance. Current state of the main rules:
 | Code quality gates | `rules/clean-code.md` §5 | Go and TypeScript configured (`make lint`); runs on the backend and the frontend (2026-12-14) |
 | Architecture gates | `rules/clean-architecture.md` §8 | Go and the TypeScript `fetch` boundary configured (`make lint`); runs on the backend and the frontend (2026-12-14) |
 | Security gates | `rules/security.md` §10 | Partly configured (`make lint`, `make test`, `make test-integration`, `make scan`); see §10 |
-| Testing gates | `rules/testing.md` | `go test -race` and Vitest (`make test`), the J1 wire-name contract test, and the L2 integration tests in the backend image (`make test-integration`) run (2026-12-14); cluster deny tests not configured |
+| Testing gates | `rules/testing.md` | `go test -race` and Vitest (`make test`), the J1 wire-name contract test, and the L2 integration tests in the backend image (`make test-integration`) run (2026-12-14); the cluster smoke, TS16 and N1–N3 / TS19 deny tests run in `make check` (2026-12-14) |
 
 ## 9. Reporting
 

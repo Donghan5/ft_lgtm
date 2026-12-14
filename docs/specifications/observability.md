@@ -43,6 +43,7 @@ are **P** (labels must come from the allowed set in §2.3). Instrument names and
 | Independent in-cluster peer retrieval latency (content availability) | Histogram with exemplars | `result` | p50 / p95 latency, verification failures (Deep IPFS bonus) | C |
 | Execution slots in use | Up-down counter | — | Concurrency visibility | C |
 | IPFS uploads | Counter | `result` (`success`, `failure`, `timeout`) | Upload failures, which never change the execution outcome (§2.2) | C (2026-12-14) |
+| Cleanup failures | Counter `cleanup_failures` (`{failure}`) | `reason` (`workspace`, `kubo_response`) | [`rules/clean-code.md`](../../rules/clean-code.md) R6: logged and counted; no panel | Implementation detail (2026-12-14) |
 
 #### 2.1.1 Instrument names and units
 
@@ -123,7 +124,7 @@ The four mandatory spans (root, compilation, execution, IPFS upload) are **C**. 
 | Span | Attributes | Status |
 |---|---|---|
 | Root (`POST /api/run`) | `language` (bounded) | C |
-| Code identification (§3.4) | `source.hash`, `language`; `ipfs.cid` after a successful upload | C; carrying span **P** (root span) |
+| Code identification (§3.4) | `source.hash`, `language`; `ipfs.cid` after a successful upload | C; carried by the stage spans (compilation, execution, `ipfs.upload` for `ipfs.cid`), not the root span (C, 2026-12-14) |
 | Compilation | `language` | C |
 | Short URL generation | result, collision count | C |
 | `GET /s/<short_id>` | result: found / not_found / invalid / error | C |
@@ -173,7 +174,9 @@ Validation gate (PoC required): [`rules/testing.md` §6.1](../../rules/testing.m
 
 OTLP transport (C, 2026-12-14): gRPC from the backend to the Collector Service on port 4317 (ClusterIP). Processors:
 `memory_limiter`, then batching. **V**: whether exporter-side batching replaces the `batch` processor, which logs a
-deprecation warning in 0.167.0 (§6.1.1).
+deprecation warning in 0.167.0 (§6.1.1). PoC 2026-12-14 (`poc/collector-batching/RESULTS.md`): `sending_queue.batch`
+on the exporter is accepted and starts without the warning; delivery through it is not yet measured. Proposal (**P**):
+switch the three exporters to it after delivery is checked in the cluster.
 Scrape endpoints and RBAC: [infrastructure.md §7–8](infrastructure.md#8-infrastructure-metric-sources-bonus).
 
 ## 5. Dashboards

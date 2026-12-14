@@ -50,13 +50,22 @@ func runSubcommand(args []string) int {
 	return failedStatus
 }
 
-func serve(logger *slog.Logger) error {
-	server, err := newServer(logger)
+func serve(logger *slog.Logger) (err error) {
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
+	defer stop()
+	telemetry, err := startTelemetry(ctx)
 	if err != nil {
 		return err
 	}
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
-	defer stop()
+	defer func() {
+		if flushErr := flush(ctx, telemetry.shutdown); flushErr != nil {
+			logger.Warn("telemetry not flushed", slog.String("error", flushErr.Error()))
+		}
+	}()
+	server, err := newServer(telemetry)
+	if err != nil {
+		return err
+	}
 	served := make(chan error, 1)
 	go func() { served <- server.ListenAndServe() }()
 	select {
@@ -75,7 +84,8 @@ func serve(logger *slog.Logger) error {
 	return nil
 }
 
-func newServer(logger *slog.Logger) (*http.Server, error) {
+func newServer(telemetry *telemetry) (*http.Server, error) {
+	logger := telemetry.logger
 	env, err := readEnvironment()
 	if err != nil {
 		return nil, err
@@ -88,7 +98,9 @@ func newServer(logger *slog.Logger) (*http.Server, error) {
 	if err != nil {
 		return nil, fmt.Errorf("configure C compiler: %w", err)
 	}
-	uploader, err := ipfs.NewKubo(env.ipfsRPCURL, logger)
+	cleanup := telemetry.run.CleanupFailures
+	uploader, err := ipfs.NewKubo(env.ipfsRPCURL,
+		func(ctx context.Context) { cleanup.Count(ctx, run.CleanupKuboResponse) }, logger)
 	if err != nil {
 		return nil, err
 	}
@@ -97,13 +109,17 @@ func newServer(logger *slog.Logger) (*http.Server, error) {
 		Runtime:   wasm.NewRuntime(runtimeConfig()),
 		Uploader:  uploader,
 	}
-	pipeline, err := run.New(pipelineConfig(env), ports, logger)
+	pipeline, err := run.New(pipelineConfig(env), ports, telemetry.run, logger)
+	if err != nil {
+		return nil, err
+	}
+	handler, err := httpapi.NewHandler(httpConfig(), pipeline, telemetry.http, logger)
 	if err != nil {
 		return nil, err
 	}
 	return &http.Server{
 		Addr:              env.listenAddress,
-		Handler:           httpapi.NewHandler(httpConfig(), pipeline, logger),
+		Handler:           handler,
 		ReadHeaderTimeout: readHeaderTimeout,
 		ReadTimeout:       readTimeout,
 		WriteTimeout:      writeTimeout,

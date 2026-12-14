@@ -1,0 +1,170 @@
+# Mimir, Loki and Tempo: single-replica monolithic workloads on local-path PVCs (infrastructure.md §3, §5, §7.1).
+# Recreate: a ReadWriteOnce volume must never be held by two pods during a rollout.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: mimir, namespace: observability}
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources: {requests: {storage: 4Gi}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: mimir, namespace: observability}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: mimir}}
+  template:
+    metadata: {labels: {app: mimir}}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: mimir
+          image: docker.io/grafana/mimir:3.2.7@sha256:f040b3af6573f8f84403888ff121b45f0d981369622a5f93740d157367346fa6
+          args: [-config.file=/etc/mimir/mimir.yaml, -target=all]
+          workingDir: /data
+          ports: [{name: http, containerPort: 8080}]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 200m, memory: 512Mi}
+            limits: {cpu: "1", memory: 1Gi}
+          readinessProbe: {httpGet: {path: /ready, port: 8080}, periodSeconds: 5}
+          livenessProbe: {tcpSocket: {port: 8080}, periodSeconds: 10, failureThreshold: 6}
+          volumeMounts:
+            - {name: config, mountPath: /etc/mimir, readOnly: true}
+            - {name: data, mountPath: /data}
+      volumes:
+        - name: config
+          configMap: {name: mimir}
+        - name: data
+          persistentVolumeClaim: {claimName: mimir}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: mimir, namespace: observability}
+spec:
+  selector: {app: mimir}
+  ports: [{name: http, port: 8080}]
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: loki, namespace: observability}
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources: {requests: {storage: 4Gi}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: loki, namespace: observability}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: loki}}
+  template:
+    metadata: {labels: {app: loki}}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: loki
+          image: docker.io/grafana/loki:3.7.11@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e
+          args: [-config.file=/etc/loki/loki.yaml, -target=all]
+          workingDir: /data
+          ports: [{name: http, containerPort: 3100}]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {cpu: 500m, memory: 512Mi}
+          readinessProbe: {httpGet: {path: /ready, port: 3100}, periodSeconds: 5}
+          livenessProbe: {tcpSocket: {port: 3100}, periodSeconds: 10, failureThreshold: 6}
+          volumeMounts:
+            - {name: config, mountPath: /etc/loki, readOnly: true}
+            - {name: data, mountPath: /data}
+      volumes:
+        - name: config
+          configMap: {name: loki}
+        - name: data
+          persistentVolumeClaim: {claimName: loki}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: loki, namespace: observability}
+spec:
+  selector: {app: loki}
+  ports: [{name: http, port: 3100}]
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: tempo, namespace: observability}
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources: {requests: {storage: 4Gi}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: tempo, namespace: observability}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: tempo}}
+  template:
+    metadata: {labels: {app: tempo}}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: tempo
+          image: docker.io/grafana/tempo:3.1.2@sha256:9864b014568ad47fb5e8aab0a7b177c93fd4c0de73d80b2d7375a17cf0b0a731
+          args: [-config.file=/etc/tempo/tempo.yaml]
+          workingDir: /data
+          ports: [{name: http, containerPort: 3200}, {name: otlp, containerPort: 4317}]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {cpu: 500m, memory: 1Gi}
+          readinessProbe: {httpGet: {path: /ready, port: 3200}, periodSeconds: 5}
+          livenessProbe: {tcpSocket: {port: 3200}, periodSeconds: 10, failureThreshold: 6}
+          volumeMounts:
+            - {name: config, mountPath: /etc/tempo, readOnly: true}
+            # Tempo 3 keeps live-store and scheduler state under /var/tempo by default.
+            - {name: data, mountPath: /var/tempo}
+      volumes:
+        - name: config
+          configMap: {name: tempo}
+        - name: data
+          persistentVolumeClaim: {claimName: tempo}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: tempo, namespace: observability}
+spec:
+  selector: {app: tempo}
+  ports: [{name: http, port: 3200}, {name: otlp, port: 4317}]

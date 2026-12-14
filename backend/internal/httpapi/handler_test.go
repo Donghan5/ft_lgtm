@@ -76,11 +76,16 @@ func newHandlerWithPorts(t *testing.T, ports run.Ports, timeout time.Duration, w
 	t.Helper()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	config := run.Config{SourceLimit: 64, Slots: 1, UploadTimeout: time.Minute, WorkspaceRoot: workspaceRoot}
-	pipeline, err := run.New(config, ports, logger)
+	pipeline, err := run.New(config, ports, run.Telemetry{}, logger)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return NewHandler(Config{BodyLimit: 512, RequestTimeout: timeout, GatewayURL: "http://ipfs.lgtm.local"}, pipeline, logger)
+	handler, err := NewHandler(Config{BodyLimit: 512, RequestTimeout: timeout, GatewayURL: "http://ipfs.lgtm.local"},
+		pipeline, Telemetry{}, logger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return handler
 }
 
 func post(t *testing.T, handler http.Handler, contentType, body string) *httptest.ResponseRecorder {

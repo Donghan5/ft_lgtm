@@ -1,0 +1,58 @@
+# Backend (infrastructure.md §3, §5, §7.1): single replica, Recreate so two pods never overlap (process-local execution
+# slots). Image built on the VM and imported into k3s; make deploy sets the tag (infrastructure.md §3.1).
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: backend, namespace: app}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: backend, role: server}}
+  template:
+    # role: the Service selects one label beyond the NetworkPolicy's, so a probe carrying only app: backend never
+    # becomes an endpoint (rules/testing.md TS19).
+    metadata: {labels: {app: backend, role: server}}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 45
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10050
+        runAsGroup: 10050
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: backend
+          image: ft-lgtm.local/backend:unset
+          imagePullPolicy: Never
+          ports: [{name: http, containerPort: 8080}]
+          env:
+            - {name: LGTM_LISTEN_ADDRESS, value: ":8080"}
+            - {name: LGTM_WORKSPACE_ROOT, value: /tmp/workspaces}
+            - {name: LGTM_IPFS_RPC_URL, value: "http://ipfs-rpc:5001"}
+            - {name: OTEL_SERVICE_NAME, value: backend}
+            - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://collector.observability.svc.cluster.local:4317"}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 500m, memory: 512Mi}
+            limits: {cpu: "4", memory: 6Gi}
+          readinessProbe: {tcpSocket: {port: 8080}, periodSeconds: 5}
+          livenessProbe: {tcpSocket: {port: 8080}, periodSeconds: 10, failureThreshold: 3}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: tmp
+          emptyDir: {sizeLimit: 512Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  namespace: app
+  annotations:
+    traefik.ingress.kubernetes.io/service.serverstransport: app-backend@kubernetescrd
+spec:
+  selector: {app: backend, role: server}
+  ports: [{name: http, port: 8080}]

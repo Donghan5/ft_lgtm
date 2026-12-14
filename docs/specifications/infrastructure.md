@@ -38,14 +38,18 @@ Status tags (**C** confirmed · **P** proposed · **V** requires technical valid
 |---|---|---|---|---|
 | Frontend | Deployment | Static web server | — | C |
 | Backend | Deployment, **single replica** | API server with execution semaphore; temporary workspace; isolated compiler process; WASI runtime; SQLite short URL store (bonus); availability verifier (bounded background worker, Deep IPFS bonus) | Single replica. Dependents: SQLite file on one PVC; process-local execution semaphore | C |
-| IPFS node | Kubo workload | IPFS repository on PVC; OTLP span export (**V**, [observability.md §3.3](observability.md#33-deep-ipfs-integration)) | — | C; workload kind **D** |
+| IPFS node | Kubo workload | IPFS repository on PVC; OTLP span export (**V**, [observability.md §3.3](observability.md#33-deep-ipfs-integration)) | — | C; Deployment, 1 replica, `Recreate` (2026-12-14) |
 | Verification peer | Kubo workload | Independent Kubo peer, ephemeral repository; OTLP span export (**V**) | See §6. Exists only for the Deep IPFS bonus (2026-12-09) | C; workload kind **D** |
-| OpenTelemetry Collector | Workload | OTLP receiver, Prometheus receiver | See [observability.md §4](observability.md#4-collector-pipelines-and-transport) | C; workload kind **D** |
-| Mimir, Loki, Tempo | Workloads | Metrics, logs, traces backends | Storage **D** (§5) | C; workload kind **D** |
-| Grafana | Workload | Dashboards and data sources | — | C; workload kind **D** |
+| OpenTelemetry Collector | Workload | OTLP receiver, Prometheus receiver | See [observability.md §4](observability.md#4-collector-pipelines-and-transport) | C; Deployment, 1 replica (2026-12-14) |
+| Mimir, Loki, Tempo | Workloads | Metrics, logs, traces backends | Monolithic single binary each (Mimir and Loki `-target=all`), filesystem storage, replication factor 1; retention 7 days (§5) | C; Deployment, 1 replica, `Recreate` (2026-12-14) |
+| Grafana | Workload | Dashboards and data sources | — | C; Deployment, 1 replica (2026-12-14) |
 | Pyroscope | Workload | Profile backend, PVC | Exists only for the profiling bonus | **P**; workload kind **D** |
 | Node Exporter (bonus) | DaemonSet | Host metrics, read-only host mounts | — | C |
 | kube-state-metrics (bonus) | Deployment | Object state metrics | List / watch via Kubernetes API server | C |
+
+Manifest form (C, 2026-12-14): plain manifests under `k8s/`, applied with `kubectl apply -k`; no Helm. A single-replica
+workload with a `ReadWriteOnce` PVC or a `hostPort` uses the `Recreate` strategy so two pods never overlap; the backend
+uses it for the single-replica constraint. StatefulSets are not used.
 
 Upstream equivalents (Prometheus for Mimir, Jaeger for Tempo, Alloy for the collector) are allowed by the subject;
 the architecture selects Mimir, Loki, Tempo and the OpenTelemetry Collector.
@@ -58,7 +62,7 @@ upgrade needs approval and a new known-vulnerability lookup (SC4).
 | Use | Image or runtime | Digest | License |
 |---|---|---|---|
 | Frontend build stage; frontend lint and tests (`make tools`) | Node.js 26.15.0 (LTS until 2029-04-30); `node:26.15.0-trixie-slim` | `sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818` | MIT |
-| Frontend runtime | `nginx:1.30.9-alpine` (2026-12-13; replaces `nginxinc/nginx-unprivileged`, which had no build after 2026-10-19). The image runs as root on port 80 by default; for K1 our `nginx.conf` listens on 8080 with `pid` and temp paths under an emptyDir, and the pod runs as UID 101 (the image's `nginx` user) | `sha256:f4d899d80aace5e118306956588eb256be0a1bcac97058d98e4788cd1c9082d5` | BSD-2-Clause |
+| Frontend runtime | `nginx:1.30.9-alpine` (2026-12-13; replaces `nginxinc/nginx-unprivileged`, which had no build after 2026-10-19). The image runs as root on port 80 by default; for K1 our `nginx.conf` listens on 8080 with `pid` and temp paths under an emptyDir. The image's `nginx` user is UID 101; the pod runs as UID 10101 so Trivy KSV-0020 / KSV-0021 (UID / GID ≤ 10000) pass (2026-12-14; Kubo runs as 10100 and Grafana as 10472 for the same reason, to be confirmed by the first deployment) | `sha256:f4d899d80aace5e118306956588eb256be0a1bcac97058d98e4788cd1c9082d5` | BSD-2-Clause |
 | Backend build stage | `golang:1.27.5-trixie` | `sha256:0927a69e8e51ee2a7c8a9eebd81faf0dc9b363f3192a7e84f8c9b41635565f3c` | BSD-3-Clause |
 | Backend runtime | `debian:trixie-20261123-slim`: provides the glibc, `libstdc++`, `libgcc_s` and `libtinfo` that wasi-sdk's clang and lld need (checked 2026-12-12; `distroless/cc-debian13` lacks `libtinfo`) | `sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0` | Debian (DFSG) |
 | Grafana | `grafana/grafana:13.4.0` | `sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2` | AGPL-3.0 |
@@ -67,6 +71,7 @@ upgrade needs approval and a new known-vulnerability lookup (SC4).
 | Tempo | `grafana/tempo:3.1.2` | `sha256:9864b014568ad47fb5e8aab0a7b177c93fd4c0de73d80b2d7375a17cf0b0a731` | AGPL-3.0 |
 | OpenTelemetry Collector | `otel/opentelemetry-collector-contrib:0.167.0`: the `otelcol-k8s` distribution has no Prometheus remote write exporter (§3, [observability.md §4](observability.md#4-collector-pipelines-and-transport)) | `sha256:f563e1c93442c64c14b6922c9ec92ef611b74af509987e17014e685d64f2b8d0` | Apache-2.0 |
 | IPFS node, verification peer | `ipfs/kubo:v0.43.2` | `sha256:31b965f24ee47e3cb3832a5e3973f5102dd643932a9621a8c2fd7dbe5a0a799b` | MIT / Apache-2.0 |
+| Backend and frontend images built on the VM (C, 2026-12-14) | Named `ft-lgtm.local/backend` and `ft-lgtm.local/frontend`, tagged with the first 12 hex digits of the Docker image ID, which is content-addressed and pins the image like a digest. `make deploy` builds them, moves them into k3s with `docker save` → `k3s ctr images import` and sets the tag through a temporary kustomize overlay (`images:`); pods use `imagePullPolicy: Never`. `k8s/` is rendered with `--load-restrictor LoadRestrictionsNone` because the dashboards ConfigMap reads `../dashboards/`. A fixed digest in Git cannot work: the backend image depends on its build date (targeted package upgrade above) | — | — |
 | Image builder on the VM (`make install`): builds the backend and frontend images and runs the backend test stage ([`rules/testing.md`](../../rules/testing.md) §2) | Docker Engine 29.10.2 from Docker's apt repository (`docker-ce`, `docker-ce-cli`, `containerd.io` 2.4.3, `docker-buildx-plugin` 0.39.1), versions pinned and held; repository key checked by SHA-256. Used through `sudo` only: no user joins the `docker` group (2026-12-13). `make test-integration` and `make scan` remove the build cache and images when they finish, so every build starts cold (2026-12-14: a kept cache filled the 31 GB disk and triggered kubelet disk-pressure eviction). The removal covers every unused Docker image and the whole build cache on the host: the VM is dedicated to this project, and k3s keeps its images in containerd, which the removal does not touch (human decision 2026-12-14, after Codex review) | — | Apache-2.0 |
 | Probe pod, smoke query Job ([`rules/testing.md`](../../rules/testing.md) TS16, TS18) | `curlimages/curl:8.24.0` | `sha256:7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c` | curl |
 
@@ -113,6 +118,9 @@ pinned in `backend/go.mod` and `go.sum`. No `otelhttp`: the server span is creat
 | `go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc`, `…/otlpmetric/otlpmetricgrpc` | v1.48.0 | Apache-2.0 |
 | `go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc` | v0.24.0 | Apache-2.0 |
 | `go.opentelemetry.io/contrib/bridges/otelslog` | v0.21.1 | Apache-2.0 |
+| `golang.org/x/net` (indirect, through gRPC) | v0.64.0 | BSD-3-Clause |
+
+`golang.org/x/net` was raised from v0.63.0 to fix GO-2026-7051 reported by govulncheck (approved 2026-12-14).
 
 ## 4. Services, ports and routing
 
@@ -145,9 +153,12 @@ server in a scratch namespace: 44 s → 200, 50 s → 504 after 45 s; without th
 | kube-state-metrics (bonus) | 8080 | Scrape target | Collector | C |
 | Node Exporter (bonus) | 9100 | Scrape target | Collector | C |
 | Kubelet / cAdvisor (bonus) | 10250 HTTPS | Scrape target (node agent) | Collector | C |
-| Frontend, Backend, Grafana | — | Via ingress (§4.1) | Ingress | C; ports and Service type **D** |
+| Frontend, Backend | 8080 | Via ingress (§4.1) | Ingress | C; ClusterIP (2026-12-14) |
+| Grafana | 3000 | Via ingress (§4.1) | Ingress, smoke Job | C; ClusterIP (2026-12-14) |
 | Collector | 4317 (OTLP gRPC) | In-cluster, ClusterIP | Backend (OTLP); Kubo peers (OTLP, **V**) | C; port and Service type C (2026-12-14) |
-| Mimir, Loki, Tempo | — | In-cluster | Collector (write), Grafana (query) | C; ports and Service type **D** |
+| Mimir | 8080 HTTP (remote write `/api/v1/push`, query `/prometheus`) | In-cluster, ClusterIP | Collector (write), Grafana (query) | C (2026-12-14) |
+| Loki | 3100 HTTP (OTLP `/otlp`, query) | In-cluster, ClusterIP | Collector (write), Grafana (query) | C (2026-12-14) |
+| Tempo | 3200 HTTP (query), 4317 OTLP gRPC (ingest) | In-cluster, ClusterIP | Grafana (3200), Collector (4317) | C (2026-12-14) |
 
 ## 5. Persistent storage
 
@@ -157,11 +168,13 @@ server in a scratch namespace: 44 s → 200, 50 s → 504 after 45 s; without th
 | SQLite short URL mapping (bonus) | Short URL PVC → PV | VM local persistent storage | C |
 | Pyroscope profiles | Pyroscope PVC | VM local persistent storage | **P** |
 | Verification peer repository (Deep IPFS bonus) | Ephemeral (not persisted) | — | C |
-| Temporary compile workspace | emptyDir with `sizeLimit`, per-request directory ([`rules/security.md`](../../rules/security.md) K1) | — | C (2026-12-10); `sizeLimit` value **D**. `LGTM_WORKSPACE_ROOT` names a subdirectory of the mount, which the backend creates with mode `0700`; the mount point itself (`0777`) is refused (B3, 2026-12-13) |
-| Mimir, Loki, Tempo data | Not specified | — | **D** |
+| Temporary compile workspace | emptyDir with `sizeLimit`, per-request directory ([`rules/security.md`](../../rules/security.md) K1) | — | C (2026-12-10); `sizeLimit` 512Mi, disk-backed (2026-12-14): above the 4-slot worst case, since exceeding it evicts the whole pod. `LGTM_WORKSPACE_ROOT` names a subdirectory of the mount, which the backend creates with mode `0700`; the mount point itself (`0777`) is refused (B3, 2026-12-13) |
+| Mimir, Loki, Tempo data | PVC → PV, 4Gi requested each | VM local persistent storage | C (2026-12-14); retention 7 days (Mimir compactor, Loki compactor, Tempo `block_retention`) |
+| Grafana data | emptyDir | — | C (2026-12-14); data sources and dashboards are provisioned, so only UI-made changes are lost on restart |
 
 Replica constraint: a volume holding SQLite is mounted by the single backend replica only.
-Access modes and storage class are **D**.
+Storage class and access mode (C, 2026-12-14): the k3s default StorageClass `local-path`, `ReadWriteOnce`. `local-path`
+does not enforce the requested size; disk use is bounded by retention. Requested sizes: IPFS 4Gi, Mimir, Loki, Tempo 4Gi each.
 
 ## 6. IPFS network exposure and verification peer isolation
 
@@ -180,8 +193,8 @@ Access modes and storage class are **D**.
 
 | Control | Applies to | Specification | Status |
 |---|---|---|---|
-| Resource requests and limits | Backend deployment | Defined | C; values **D** |
-| Health probes | Backend deployment | Defined | C; probe types and endpoints **D** |
+| Resource requests and limits | Every workload | §7.1 | C (initial values 2026-12-14) |
+| Health probes | Every workload | §7.1 | C (2026-12-14) |
 | Security context | Frontend, backend, IPFS node, verification peer | Non-root, no privilege escalation, all capabilities dropped, `RuntimeDefault` seccomp, read-only root filesystem ([`rules/security.md`](../../rules/security.md) K1); Kubo compatibility C (2026-12-11) | C (2026-12-09) |
 | Service account tokens | All workloads | Not mounted, except Collector and kube-state-metrics | C (2026-12-09) |
 | Compiler limits | Isolated compiler process | CPU, memory, wall time, processes | See [application.md §4](application.md#4-compilation) |
@@ -191,7 +204,31 @@ Access modes and storage class are **D**.
 | ServiceAccount + ClusterRole | Collector (infrastructure scraping, bonus) | Read nodes, pods, endpoints and kubelet metrics | C |
 | ServiceAccount + ClusterRole | kube-state-metrics (bonus) | List and watch cluster objects | C |
 
-Limits and probes for workloads other than the backend are **D**. Third-party workloads keep upstream security defaults; deviations from K1 are listed in [`rules/security.md`](../../rules/security.md) §4.
+### 7.1 Resource values and probes
+
+Initial values (C, 2026-12-14), revisited from the MS7 measurement that also sets `RLIMIT_NPROC`. Every container has
+CPU and memory limits. The backend memory limit covers the 4-slot worst case (4 × (1 GiB compiler + 256 MB Wasm
+child), [application.md §6](application.md#6-concurrency-and-resource-lifecycle)), so the per-process limits fire
+before the cgroup limit.
+
+| Workload | CPU request / limit | Memory request / limit | Readiness | Liveness |
+|---|---|---|---|---|
+| Backend | 500m / 4 | 512Mi / 6Gi | `tcpSocket` 8080 | `tcpSocket` 8080 |
+| Frontend | 50m / 200m | 32Mi / 64Mi | `httpGet /` 8080 | same |
+| IPFS node | 200m / 1 | 256Mi / 1Gi | `httpGet /ipfs/bafkqaaa` 8080 (identity CID, no network) | `tcpSocket` 5001 |
+| Collector | 100m / 500m | 128Mi / 512Mi | `health_check` extension, `httpGet /` 13133 | same |
+| Mimir | 200m / 1 | 512Mi / 1Gi | `httpGet /ready` 8080 | `tcpSocket` 8080 |
+| Loki | 100m / 500m | 256Mi / 512Mi | `httpGet /ready` 3100 | `tcpSocket` 3100 |
+| Tempo | 100m / 500m | 256Mi / 1Gi | `httpGet /ready` 3200 | `tcpSocket` 3200 |
+| Grafana | 100m / 500m | 128Mi / 512Mi | `httpGet /api/health` 3000 | same |
+
+The backend has no health endpoint; a `GET /healthz` is added only if a hang is observed.
+
+Grafana admin password ([`rules/security.md`](../../rules/security.md) X3, X8; C, 2026-12-14): `make deploy` generates
+it with `openssl rand` into the Secret `grafana-admin` only when the Secret does not exist; it is never written to Git
+or logs. The README gives the `kubectl` command that reads it.
+
+Third workloads keep upstream security defaults; deviations from K1 are listed in [`rules/security.md`](../../rules/security.md) §4.
 
 ## 8. Infrastructure metric sources (bonus)
 

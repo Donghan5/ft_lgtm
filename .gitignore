@@ -24,3 +24,6 @@ node_modules/
 
 # Pending decision proposals (AGENTS.md §9: kept out of Git)
 /docs/proposals/
+
+# Overnight task list (local only)
+/docs/overnight-tasks.md

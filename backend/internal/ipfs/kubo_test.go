@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"go.opentelemetry.io/otel/trace"
 	"go.uber.org/goleak"
 
 	"ft_lgtm/backend/internal/run"
@@ -41,7 +42,7 @@ func newTestKubo(t *testing.T, handler http.HandlerFunc) *Kubo {
 	t.Helper()
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
-	kubo, err := NewKubo(server.URL, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	kubo, err := NewKubo(server.URL, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -187,8 +188,34 @@ func TestUploadStopsAtTheDeadline(t *testing.T) {
 
 func TestNewKuboRejectsInvalidURLs(t *testing.T) {
 	for _, rpcURL := range []string{"", "ipfs-rpc:5001", "ftp://ipfs-rpc:5001", "http://", "http://ipfs-rpc:5001?x=1"} {
-		if _, err := NewKubo(rpcURL, slog.New(slog.NewTextHandler(io.Discard, nil))); err == nil {
+		if _, err := NewKubo(rpcURL, nil, slog.New(slog.NewTextHandler(io.Discard, nil))); err == nil {
 			t.Errorf("NewKubo(%q) accepted", rpcURL)
 		}
+	}
+}
+
+// TestUploadPropagatesTraceContext covers observability.md §3.3: the add request carries the caller's W3C trace context.
+func TestUploadPropagatesTraceContext(t *testing.T) {
+	traceID, err := trace.TraceIDFromHex("4bf92f3577b34da6a3ce929d0e0e4736")
+	if err != nil {
+		t.Fatal(err)
+	}
+	spanID, err := trace.SpanIDFromHex("00f067aa0ba902b7")
+	if err != nil {
+		t.Fatal(err)
+	}
+	parent := trace.NewSpanContext(trace.SpanContextConfig{TraceID: traceID, SpanID: spanID,
+		TraceFlags: trace.FlagsSampled})
+	var header string
+	kubo := newTestKubo(t, func(w http.ResponseWriter, r *http.Request) {
+		header = r.Header.Get("traceparent")
+		writeBody(t, w, `{"Name":"run","Hash":"`+directoryCIDValue+`"}`+"\n")
+	})
+	ctx := trace.ContextWithSpanContext(t.Context(), parent)
+	if _, err := kubo.Upload(ctx, testFiles()); err != nil {
+		t.Fatal(err)
+	}
+	if want := "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"; header != want {
+		t.Fatalf("traceparent = %q, want %q", header, want)
 	}
 }

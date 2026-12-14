@@ -1,3 +1,5 @@
+# rules/security.md N3: Mimir, Loki and Tempo accept only the Collector (write) and Grafana (query); the Collector
+# accepts OTLP only from in-cluster producers; Grafana only from the ingress controller and the TS16 smoke Job.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -6,3 +8,66 @@ metadata:
 spec:
   podSelector: {}
   policyTypes: [Ingress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: collector, namespace: observability}
+spec:
+  podSelector: {matchLabels: {app: collector}}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: app}}
+          podSelector: {matchLabels: {app: backend}}
+      ports: [{port: 4317}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: mimir, namespace: observability}
+spec:
+  podSelector: {matchLabels: {app: mimir}}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {matchLabels: {app: collector}}
+        - podSelector: {matchLabels: {app: grafana}}
+      ports: [{port: 8080}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: loki, namespace: observability}
+spec:
+  podSelector: {matchLabels: {app: loki}}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {matchLabels: {app: collector}}
+        - podSelector: {matchLabels: {app: grafana}}
+      ports: [{port: 3100}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: tempo, namespace: observability}
+spec:
+  podSelector: {matchLabels: {app: tempo}}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {matchLabels: {app: collector}}
+      ports: [{port: 4317}]
+    - from:
+        - podSelector: {matchLabels: {app: grafana}}
+      ports: [{port: 3200}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: grafana, namespace: observability}
+spec:
+  podSelector: {matchLabels: {app: grafana}}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}
+          podSelector: {matchLabels: {app.kubernetes.io/name: traefik}}
+        - podSelector: {matchLabels: {app: smoke-query}}
+      ports: [{port: 3000}]

@@ -70,6 +70,11 @@ K2 exceptions (filled in when manifests are written):
 | Workload | Setting weaker than K1 | Reason |
 |---|---|---|
 | Node Exporter | Host PID namespace, read-only host mounts | Host metrics (`infrastructure.md` §3) |
+| IPFS node | `hostPort` 4001 TCP and UDP (Trivy KSV-0024) | K6: public swarm reachability without a NodePort (2026-12-13) |
+
+Every row with a Trivy ID is mirrored in `scripts/trivy-data/k2-exceptions.yaml`, the ignore file of `make scan`
+(2026-12-14). Mimir, Loki, Tempo, the Collector and Grafana run under the K1 settings, with UIDs above 10000, so they
+have no row.
 
 ## 5. Network policies
 
@@ -112,7 +117,7 @@ Pre-approved security scanners (`AGENTS.md` §3), each pinned per SC3:
 | `govulncheck` | Go dependencies, reachable vulnerabilities | Any finding |
 | `gosec` (golangci-lint linter) | Go security patterns (X4, file modes, `exec`) | Any finding |
 | `npm audit --omit=dev` | Frontend production dependencies | High or above |
-| Trivy | Image CVEs; Kubernetes manifest misconfiguration (K1–K6); repository secrets (X3) | CVE: HIGH / CRITICAL with a fix available, in images built from this repository (backend, frontend); in third-party images the same findings are reported, not failed, and are resolved by upgrading the pinned version (SC4) (2026-12-12). Misconfiguration not listed in the K2 table; any secret. KSV-0125 (untrusted registry) reads the trusted list from `scripts/trivy-data/trusted-registries.json` (`docker.io`, 2026-12-13), so manifest images name their registry (`docker.io/grafana/grafana:…`, `docker.io/library/nginx:…`). The rule matches registries by suffix and skips names without `/`, so `make scan` also compares each manifest image's registry host exactly with that list |
+| Trivy | Image CVEs; Kubernetes manifest misconfiguration (K1–K6); repository secrets (X3) | CVE: HIGH / CRITICAL with a fix available, in images built from this repository (backend, frontend); in third-party images the same findings are reported, not failed, and are resolved by upgrading the pinned version (SC4) (2026-12-12). Misconfiguration not listed in the K2 table; any secret. KSV-0125 (untrusted registry) reads the trusted list from `scripts/trivy-data/trusted-registries.json` (`docker.io`, 2026-12-13; `ft-lgtm.local`, the name of the backend and frontend images built on the VM, 2026-12-14), so manifest images name their registry (`docker.io/grafana/grafana:…`, `docker.io/library/nginx:…`). The rule matches registries by suffix and skips names without `/`, so `make scan` also compares each manifest image's registry host exactly with that list. SC1 for `ft-lgtm.local` images: the tag is the Docker image ID set by `make deploy`, and the images are scanned from their Dockerfiles instead of the registry (2026-12-14) |
 
 ## 8. Agent execution
 

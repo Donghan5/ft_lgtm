@@ -34,7 +34,7 @@ describe("parseRunResponse accepts every outcome of application.md 3.3", () => {
     },
     {
       body: { outcome: "busy", error: { message: "busy" } },
-      parsed: { outcome: "busy", message: "busy", traceId: null },
+      parsed: { outcome: "busy", message: "busy" },
     },
     {
       body: { outcome: "internal_error", error: { message: "failed", trace_id: "4bf92f3577b34da6" } },
@@ -42,7 +42,7 @@ describe("parseRunResponse accepts every outcome of application.md 3.3", () => {
     },
     {
       body: { outcome: "invalid_request", error: { message: "invalid" } },
-      parsed: { outcome: "invalid_request", message: "invalid", traceId: null },
+      parsed: { outcome: "invalid_request", message: "invalid" },
     },
   ])("$body.outcome", ({ body, parsed }) => {
     expect(parseRunResponse(body)).toEqual(parsed);
@@ -109,6 +109,8 @@ const OUTSIDE_THE_CONTRACT: readonly (readonly [string, unknown])[] = [
   ["compile error without diagnostics", { outcome: "compile_error", compile: {} }],
   ["error without message", { outcome: "busy", error: {} }],
   ["trace ID not a string", { outcome: "internal_error", error: { message: "x", trace_id: 1 } }],
+  ["internal error without a trace ID", { outcome: "internal_error", error: { message: "x" } }],
+  ["internal error with an empty trace ID", { outcome: "internal_error", error: { message: "x", trace_id: "" } }],
 ];
 
 describe("parseRunResponse rejects bodies outside the contract", () => {

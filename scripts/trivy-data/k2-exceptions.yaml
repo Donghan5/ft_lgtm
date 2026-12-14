@@ -1,0 +1,6 @@
+# Trivy findings accepted by the K2 exceptions table of rules/security.md §4. Every entry names that table's row; an
+# entry without one is a gate bypass.
+misconfigurations:
+  - id: KSV-0024
+    paths: ["app/ipfs.yaml"]
+    statement: "rules/security.md K6: swarm 4001 is exposed with hostPort on the Kubo pod (K2 table, IPFS node)"

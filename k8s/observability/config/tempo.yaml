@@ -1,0 +1,18 @@
+# Tempo single binary, local storage, 7-day retention (infrastructure.md §3, §5).
+stream_over_http_enabled: true
+server: {http_listen_port: 3200, grpc_listen_port: 9097, log_level: warn}
+distributor:
+  receivers:
+    otlp:
+      protocols:
+        grpc: {endpoint: 0.0.0.0:4317}
+# Tempo 3 replaced the compactor with the backend worker, which applies retention.
+backend_worker:
+  compaction:
+    block_retention: 168h
+storage:
+  trace:
+    backend: local
+    wal: {path: /var/tempo/wal}
+    local: {path: /var/tempo/blocks}
+usage_report: {reporting_enabled: false}

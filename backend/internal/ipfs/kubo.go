@@ -16,6 +16,8 @@ import (
 	"net/url"
 	"strings"
 
+	"go.opentelemetry.io/otel/propagation"
+
 	"ft_lgtm/backend/internal/run"
 )
 
@@ -48,9 +50,10 @@ var (
 
 // Kubo is the IPFS upload adapter.
 type Kubo struct {
-	addURL string
-	client *http.Client
-	logger *slog.Logger
+	addURL           string
+	client           *http.Client
+	onCleanupFailure func(context.Context)
+	logger           *slog.Logger
 }
 
 type addEntry struct {
@@ -59,7 +62,8 @@ type addEntry struct {
 }
 
 // NewKubo returns an uploader for the Kubo RPC base URL, such as http://ipfs-rpc:5001. Redirects are not followed.
-func NewKubo(rpcURL string, logger *slog.Logger) (*Kubo, error) {
+// onCleanupFailure counts a response body that fails to close (rules/clean-code.md R6); nil counts nothing.
+func NewKubo(rpcURL string, onCleanupFailure func(context.Context), logger *slog.Logger) (*Kubo, error) {
 	base, err := url.Parse(rpcURL)
 	if err != nil || (base.Scheme != "http" && base.Scheme != "https") || base.Host == "" || base.RawQuery != "" {
 		return nil, fmt.Errorf("invalid Kubo RPC URL %q", rpcURL)
@@ -67,7 +71,7 @@ func NewKubo(rpcURL string, logger *slog.Logger) (*Kubo, error) {
 	add := base.JoinPath(addPath)
 	add.RawQuery = url.Values{"pin": {"true"}, "cid-version": {"1"}}.Encode()
 	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	return &Kubo{addURL: add.String(), client: client, logger: logger}, nil
+	return &Kubo{addURL: add.String(), client: client, onCleanupFailure: onCleanupFailure, logger: logger}, nil
 }
 
 // Upload implements run.Uploader. The deadline comes from ctx.
@@ -81,6 +85,8 @@ func (k *Kubo) Upload(ctx context.Context, files []run.File) (string, error) {
 		return "", fmt.Errorf("build add request: %w", err)
 	}
 	request.Header.Set("Content-Type", contentType)
+	// W3C trace context for the upload RPC (observability.md §3.3); whether Kubo uses it is V.
+	propagation.TraceContext{}.Inject(ctx, propagation.HeaderCarrier(request.Header))
 	response, err := k.client.Do(request)
 	if err != nil {
 		return "", fmt.Errorf("add: %w", err)
@@ -109,6 +115,9 @@ func (k *Kubo) Upload(ctx context.Context, files []run.File) (string, error) {
 func (k *Kubo) closeBody(ctx context.Context, body io.Closer) {
 	if err := body.Close(); err != nil {
 		k.logger.WarnContext(ctx, "kubo response not closed", slog.String("error", err.Error()))
+		if k.onCleanupFailure != nil {
+			k.onCleanupFailure(ctx)
+		}
 	}
 }
 

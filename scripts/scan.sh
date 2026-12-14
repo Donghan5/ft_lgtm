@@ -3,6 +3,8 @@ set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 source scripts/gate.sh
 
+readonly BUILT_REGISTRY=ft-lgtm.local
+
 # Called as an if condition, where set -e does not apply: every failure is checked explicitly.
 scan_committable_files_for_secrets() (
   copy=$(mktemp -d) || exit 1
@@ -13,18 +15,21 @@ scan_committable_files_for_secrets() (
   trivy fs --quiet --scanners secret --exit-code 1 "$copy"
 )
 
-# Images of every container, init container and ephemeral container in the rendered k8s/ manifests.
+# Images of every container, init container and ephemeral container in the rendered k8s/ manifests. The dashboards
+# ConfigMap reads ../dashboards, outside the kustomization root.
 manifest_images() {
-  sudo k3s kubectl kustomize k8s |
+  sudo k3s kubectl kustomize --load-restrictor LoadRestrictionsNone k8s |
     sudo k3s kubectl create --dry-run=client -o json -f - |
     jq -r '.. | objects | (.containers?, .initContainers?, .ephemeralContainers?) | arrays | .[] | objects
       | .image | strings' |
     sort -u
 }
 
+# The backend and frontend images built on the VM (ft-lgtm.local/…:unset in k8s/) get their content-addressed tag from
+# make deploy and are scanned from their Dockerfiles below (infrastructure.md §3.1, rules/security.md §7).
 every_image_pinned_by_digest() {
   local unpinned status=0
-  unpinned=$(grep -v '@sha256:[0-9a-f]\{64\}$' <<<"$1") || status=$?
+  unpinned=$(grep -v -e '@sha256:[0-9a-f]\{64\}$' -e "^$BUILT_REGISTRY/\(backend\|frontend\):unset\$" <<<"$1") || status=$?
   ((status <= 1)) || return 1
   [[ -z $unpinned ]] || { echo "not pinned by digest (SC1): $unpinned"; return 1; }
 }
@@ -73,13 +78,15 @@ scan_images() {
   step "images in k8s/ pinned by digest (SC1)" every_image_pinned_by_digest "$images"
   step "images in k8s/ from a trusted registry (KSV-0125, exact host)" every_image_from_trusted_registry "$images"
   while IFS= read -r image; do
+    [[ $image =~ ^$BUILT_REGISTRY/(backend|frontend):unset$ ]] && continue
     step "Trivy report: ${image%@*}" report_image_vulnerabilities "$image"
   done <<<"$images"
 }
 
 main() {
   step "Trivy misconfiguration scan of k8s/ (K1-K6)" \
-    trivy config --quiet --config-data scripts/trivy-data --exit-code 1 k8s
+    trivy config --quiet --config-data scripts/trivy-data --ignorefile scripts/trivy-data/k2-exceptions.yaml \
+    --exit-code 1 k8s
   step "Trivy secret scan of committable files (X3)" scan_committable_files_for_secrets
   if has_go_packages "govulncheck"; then
     step "govulncheck" bash -c "cd backend && govulncheck ./..."

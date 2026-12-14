@@ -15,11 +15,11 @@ function SharingWarning({ text }: { readonly text: string }) {
   );
 }
 
-function ServiceError({ message, traceId }: { readonly message: string; readonly traceId: string | null }) {
+function ServiceError({ message, traceId }: { readonly message: string; readonly traceId?: string }) {
   return (
     <>
       <p className={styles.message}>{message}</p>
-      {traceId === null ? null : (
+      {traceId === undefined ? null : (
         <p className={styles.note}>
           Trace ID: <code className={styles.mono}>{traceId}</code>
         </p>
@@ -50,6 +50,7 @@ function OutcomeBody({ response }: { readonly response: RunResponse }) {
       return <pre className={styles.text}>{response.diagnostics}</pre>;
     case "invalid_request":
     case "busy":
+      return <ServiceError message={response.message} />;
     case "internal_error":
       return <ServiceError message={response.message} traceId={response.traceId} />;
   }

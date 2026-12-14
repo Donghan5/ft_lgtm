@@ -44,9 +44,12 @@ linters:
           deny:
             - {pkg: github.com/bytecodealliance/wasmtime-go, desc: "Wasmtime belongs to internal/wasm only (rules/clean-architecture.md 1)"}
         otel-sdk:
-          files: ["$all", "!**/cmd/server/**"]
+          files: ["$all", "!$test", "!**/cmd/server/**"]
           deny:
             - {pkg: go.opentelemetry.io/otel/sdk, desc: "OTel SDK only in cmd/server (T3); use the OTel API"}
+        otel-exporters:
+          files: ["$all", "!**/cmd/server/**"]
+          deny:
             - {pkg: go.opentelemetry.io/otel/exporters, desc: "OTel exporters only in cmd/server (T3)"}
         core:
           files: ["**/internal/run/**"]

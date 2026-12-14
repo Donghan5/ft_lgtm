@@ -81,7 +81,7 @@ func (i integration) pipelineWith(t *testing.T, runtime wasm.Config) *run.Pipeli
 		Runtime:   wasm.NewRuntime(runtime),
 		Uploader:  noKubo{},
 	}
-	pipeline, err := run.New(pipelineConfig(i.env), ports, logger)
+	pipeline, err := run.New(pipelineConfig(i.env), ports, run.Telemetry{}, logger)
 	if err != nil {
 		t.Fatal(err)
 	}

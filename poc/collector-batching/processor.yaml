@@ -1,0 +1,14 @@
+# Baseline: the batch processor, as in k8s/observability/config/collector.yaml.
+receivers:
+  otlp:
+    protocols:
+      grpc: {endpoint: 0.0.0.0:4317}
+processors:
+  memory_limiter: {check_interval: 1s, limit_percentage: 80, spike_limit_percentage: 20}
+  batch: {timeout: 1s}
+exporters:
+  debug: {verbosity: basic}
+service:
+  telemetry: {logs: {level: info}}
+  pipelines:
+    traces: {receivers: [otlp], processors: [memory_limiter, batch], exporters: [debug]}

@@ -1,0 +1,236 @@
+{
+  "uid": "ft-lgtm-traces",
+  "title": "Execution traces",
+  "tags": [
+    "ft_lgtm"
+  ],
+  "schemaVersion": 41,
+  "editable": false,
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "refresh": "10s",
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Execution duration over time",
+      "description": "Root span (POST /api/run) duration, p50 and p95 from code_execution_request_duration. Points are exemplars: click one to open its trace.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mimir"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 16,
+        "h": 14
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "axisSoftMin": 0,
+            "axisSoftMax": 5
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "tooltip": {
+          "mode": "single"
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mimir"
+          },
+          "expr": "(histogram_quantile(0.5, sum by (le) (rate(code_execution_request_duration_seconds_bucket{status!=\"rejected\"}[$__rate_interval]))) >= 0) or histogram_quantile(0.5, sum by (le) (code_execution_request_duration_seconds_bucket{status!=\"rejected\"}))",
+          "legendFormat": "p50",
+          "range": true,
+          "exemplar": true
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mimir"
+          },
+          "expr": "(histogram_quantile(0.95, sum by (le) (rate(code_execution_request_duration_seconds_bucket{status!=\"rejected\"}[$__rate_interval]))) >= 0) or histogram_quantile(0.95, sum by (le) (code_execution_request_duration_seconds_bucket{status!=\"rejected\"}))",
+          "legendFormat": "p95",
+          "range": true,
+          "exemplar": true
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Mean execution duration",
+      "description": "Mean root span duration of admitted executions since the backend started (sum / count of code_execution_request_duration, status != rejected).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mimir"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 0,
+        "w": 8,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "decimals": 3,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mimir"
+          },
+          "instant": true,
+          "range": false,
+          "expr": "sum(code_execution_request_duration_seconds_sum{status!=\"rejected\"}) / sum(code_execution_request_duration_seconds_count{status!=\"rejected\"})"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "table",
+      "title": "Longest execution duration",
+      "description": "Longest root span in the time range, from Tempo: a histogram cannot give an exact maximum. Click the trace ID to open it.",
+      "datasource": {
+        "type": "tempo",
+        "uid": "tempo"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 7,
+        "w": 8,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "tempo",
+            "uid": "tempo"
+          },
+          "queryType": "traceql",
+          "query": "{ span:name = \"POST /api/run\" && span.run.outcome != \"invalid_request\" && span.run.outcome != \"busy\" }",
+          "limit": 500,
+          "tableType": "traces"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Duration",
+                "desc": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "limit",
+          "options": {
+            "limitField": 1
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true
+      }
+    },
+    {
+      "id": 4,
+      "type": "table",
+      "title": "Slowest executions",
+      "description": "The ten slowest root spans in the time range, from Tempo, one trace link per row.",
+      "datasource": {
+        "type": "tempo",
+        "uid": "tempo"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 24,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "tempo",
+            "uid": "tempo"
+          },
+          "queryType": "traceql",
+          "query": "{ span:name = \"POST /api/run\" && span.run.outcome != \"invalid_request\" && span.run.outcome != \"busy\" }",
+          "limit": 500,
+          "tableType": "traces"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Duration",
+                "desc": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "limit",
+          "options": {
+            "limitField": 10
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true
+      }
+    }
+  ]
+}

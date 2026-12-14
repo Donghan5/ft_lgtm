@@ -1,0 +1,43 @@
+# Frontend static server (infrastructure.md §3, §7.1). nginx keeps its pid and temporary files under /tmp.
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: frontend, namespace: app}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: frontend}}
+  template:
+    metadata: {labels: {app: frontend}}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10101
+        runAsGroup: 10101
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: frontend
+          image: ft-lgtm.local/frontend:unset
+          imagePullPolicy: Never
+          ports: [{name: http, containerPort: 8080}]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 50m, memory: 32Mi}
+            limits: {cpu: 200m, memory: 64Mi}
+          readinessProbe: {httpGet: {path: /, port: 8080}, periodSeconds: 5}
+          livenessProbe: {httpGet: {path: /, port: 8080}, periodSeconds: 10, failureThreshold: 3}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: tmp
+          emptyDir: {sizeLimit: 16Mi}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: frontend, namespace: app}
+spec:
+  selector: {app: frontend}
+  ports: [{name: http, port: 8080}]

@@ -33,14 +33,11 @@ export type RunResponse =
   | { readonly outcome: "partial_success"; readonly run: RunOutput; readonly warning: Warning }
   | { readonly outcome: "runtime_error"; readonly run: RunOutput }
   | { readonly outcome: "compile_error"; readonly diagnostics: string }
-  | {
-      readonly outcome: "invalid_request" | "busy" | "internal_error";
-      readonly message: string;
-      readonly traceId: string | null;
-    };
+  | { readonly outcome: "invalid_request" | "busy"; readonly message: string }
+  | { readonly outcome: "internal_error"; readonly message: string; readonly traceId: string };
 
 type Fields = Readonly<Record<string, unknown>>;
-type ErrorOutcome = "invalid_request" | "busy" | "internal_error";
+type RejectionOutcome = "invalid_request" | "busy";
 
 const CID_PATTERN = /^b[a-z2-7]{20,}$/;
 
@@ -124,14 +121,24 @@ function parseShare(value: unknown): Share | null {
   return { cid, ipfsUrl };
 }
 
-function parseErrorResponse(outcome: ErrorOutcome, fields: Fields): RunResponse | null {
-  const error = asFields(fields["error"]);
-  const message = error?.["message"];
-  const traceId = stringOrNull(error?.["trace_id"]);
-  if (typeof message !== "string" || traceId === undefined) {
+function errorMessage(fields: Fields): string | null {
+  const message = asFields(fields["error"])?.["message"];
+  return typeof message === "string" ? message : null;
+}
+
+function parseRejection(outcome: RejectionOutcome, fields: Fields): RunResponse | null {
+  const message = errorMessage(fields);
+  return message === null ? null : { outcome, message };
+}
+
+// The backend returns the trace ID with every internal error (rules/security.md S2).
+function parseInternalError(fields: Fields): RunResponse | null {
+  const message = errorMessage(fields);
+  const traceId = asFields(fields["error"])?.["trace_id"];
+  if (message === null || typeof traceId !== "string" || traceId === "") {
     return null;
   }
-  return { outcome, message, traceId };
+  return { outcome: "internal_error", message, traceId };
 }
 
 const BODY_PARSERS: Readonly<Record<Outcome, (fields: Fields) => RunResponse | null>> = {
@@ -153,9 +160,9 @@ const BODY_PARSERS: Readonly<Record<Outcome, (fields: Fields) => RunResponse | n
     const diagnostics = asFields(fields["compile"])?.["diagnostics"];
     return typeof diagnostics === "string" ? { outcome: "compile_error", diagnostics } : null;
   },
-  invalid_request: (fields) => parseErrorResponse("invalid_request", fields),
-  busy: (fields) => parseErrorResponse("busy", fields),
-  internal_error: (fields) => parseErrorResponse("internal_error", fields),
+  invalid_request: (fields) => parseRejection("invalid_request", fields),
+  busy: (fields) => parseRejection("busy", fields),
+  internal_error: parseInternalError,
 };
 
 export function parseRunResponse(body: unknown): RunResponse | null {

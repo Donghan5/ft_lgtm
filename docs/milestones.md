@@ -14,8 +14,8 @@ Completion criteria are owned by [`rules/testing.md`](../rules/testing.md) §4; 
 | MS3 | Backend execution | `POST /api/run` compiles and runs C under every limit | Done (2026-12-14) |
 | MS4 | IPFS | A successful run returns a CID for a directory with source and output | Done (2026-12-14; L1, adapter checked against the PoC Kubo; end-to-end in the cluster at MS7) |
 | MS5 | Frontend | The seven items of the subject, V.1.1, work (M7) | In progress (2026-12-14, uncommitted) |
-| MS6 | Observability | Both dashboards, logs for a span and exemplars work (M3–M6) | Not started |
-| MS7 | Deployment | `make` installs and deploys everything; `make check` passes | Not started |
+| MS6 | Observability | Both dashboards, logs for a span and exemplars work (M3–M6) | In progress (2026-12-14, uncommitted; TS16 passes in the cluster, M3–M6 not yet checked by hand) |
+| MS7 | Deployment | `make` installs and deploys everything; `make check` passes | In progress (2026-12-14, uncommitted; `make deploy` and `make check` pass on the existing VM, fresh-VM `make` not yet run) |
 | MS8 | Mandatory validated (TS8) | Fresh VM: `make`, `make check`, M1–M10 all pass | Not started |
 | MS9 | Bonus | Starts only after MS8 | Blocked by MS8 |
 
@@ -50,7 +50,7 @@ Every item is **D** (human decision). Details are in the linked specifications.
 | MS3 | Decided 2026-12-13: A3 schema, status codes and size caps, A4 slot count, server and frontend timeouts ([`application.md`](specifications/application.md) §3, §6); KSV-0125 trusted registries and the frontend runtime image ([`rules/security.md`](../rules/security.md) §7, [`infrastructure.md`](specifications/infrastructure.md) §3.1) |
 | MS4 | Decided 2026-12-13: A12 pins left in place, directory files `main.c` / `stdout.txt` / `stderr.txt`, swarm 4001 through `hostPort` ([`application.md`](specifications/application.md) §6.1, §8.1, §11; [`rules/security.md`](../rules/security.md) K6, §9) |
 | MS6 | Decided 2026-12-14: span names, error status on the root span, instrument names and units, rejection reasons, IPFS upload counter, duration panel sources and interval, O6 export failure policy, Loki labels and log fields, OTLP gRPC on 4317, dashboard provisioning, OTel Go modules ([`observability.md`](specifications/observability.md) §2–§8, [`infrastructure.md`](specifications/infrastructure.md) §3.3) |
-| MS7 | Workload kinds, ports, storage for Mimir / Loki / Tempo, resource limits, probes |
+| MS7 | Decided 2026-12-14: workload kinds and manifest form, ports and Service types, storage, resource values and probes, run mode and retention, Grafana admin password, workspace `sizeLimit`, names and import of the images built on the VM ([`infrastructure.md`](specifications/infrastructure.md) §3, §3.1, §4.2, §5, §7.1; [`rules/security.md`](../rules/security.md) §4, §7) |
 
 Runtime dependencies and base images also need approval before use (`AGENTS.md` §3).
 
