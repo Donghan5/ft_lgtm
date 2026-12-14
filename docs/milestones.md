@@ -37,8 +37,8 @@ frontend image (`frontend/Dockerfile`, `nginx.conf`) serves the build as UID 101
 headers. Checked through a temporary proxy with the backend image and the PoC Kubo: success (CID), compilation error,
 time limit, exit code and invalid request responses. Decided 2026-12-14: the editor is mounted in a shadow root so
 CodeMirror's styles pass `default-src 'self'` (S6 unchanged), busybox upgraded in the frontend runtime stage, public
-gateway `ipfs.orbitor.dev` (`DESIGN.md` §7), `@lezer/highlight` for the grayscale highlight style. Open: no browser
-check yet: the shadow-root styling under the CSP (**V**) and the M7 checklist.
+gateway `ipfs.orbitor.dev` (`DESIGN.md` §7), `@lezer/highlight` for the grayscale highlight style. The shadow-root
+styling under the CSP passed a browser check (human, 2026-12-14). Open: the M7 result in `docs/validation.md`.
 
 ## 2. Decisions needed first
 

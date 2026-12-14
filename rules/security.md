@@ -156,7 +156,7 @@ Until a mechanism is configured, the rule is enforced only by review; "Partly" n
 | S1 | `TestRejectsInvalidRequests` (body and source caps), `TestRunRejectsBeforeTakingASlot` | Configured |
 | S2 | `TestSuccessBody`, `TestInternalErrorsHideDetails`, `TestProgramFailuresAreResults`; the J1 wire-name test keeps outcome, limit and warning names equal in Go and TypeScript (2026-12-14) | Partly: the full field list and the `trace_id` of an internal error (MS6) by review |
 | S4 | Redirect target test | Not configured (bonus) |
-| S6 | `TestUnmatchedRoutesCarryTheSecurityHeaders`, `TestCrossOriginRequestsGetNoCORSHeaders`; `frontend/nginx.conf` sets both headers on frontend responses (checked on the built image, 2026-12-14). CodeMirror is mounted in a shadow root so its styles are constructed stylesheets, not `<style>` elements that `default-src 'self'` blocks (human decision 2026-12-14; browser check **V**) | Partly: ingress routing not configured yet |
+| S6 | `TestUnmatchedRoutesCarryTheSecurityHeaders`, `TestCrossOriginRequestsGetNoCORSHeaders`; `frontend/nginx.conf` sets both headers on frontend responses (checked on the built image, 2026-12-14). CodeMirror is mounted in a shadow root so its styles are constructed stylesheets, not `<style>` elements that `default-src 'self'` blocks (human decision 2026-12-14; browser check passed, recorded by the human 2026-12-14: C) | Partly: ingress routing not configured yet |
 | X4 | `gosec` | Configured (`make lint`) |
 | X5, X6 | Telemetry tests asserting absent attributes and log fields | Not configured |
 | K1–K6, X3 | Trivy misconfiguration and secret scan | Configured (`make scan`) |
