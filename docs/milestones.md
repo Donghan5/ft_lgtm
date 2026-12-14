@@ -1,5 +1,16 @@
 # Milestones
 
+> **To do (human, on the VM):** delete the PoC namespaces `ipfs-poc` and `o4-poc`. Since 2026-12-14 their
+> Deployments run 0 replicas and their Ingresses are gone, so they no longer conflict with `make deploy` (hostPort 4001,
+> `grafana.lgtm.local`, `ipfs.lgtm.local`). Check what is left, then delete:
+>
+> ```sh
+> vagrant ssh -c 'sudo k3s kubectl get all,pvc,ingress -n ipfs-poc; sudo k3s kubectl get all,pvc,ingress -n o4-poc'
+> vagrant ssh -c 'sudo k3s kubectl delete namespace ipfs-poc o4-poc'
+> ```
+>
+> Their PVC data is lost. Remove this note afterwards.
+
 Status as of 2026-12-13. Milestones and their order approved on 2026-12-11.
 Completion criteria are owned by [`rules/testing.md`](../rules/testing.md) §4; manual results by
 [`validation.md`](validation.md). The prefix is MS because M1–M10 are manual checklist items.
