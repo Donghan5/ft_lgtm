@@ -63,23 +63,16 @@ To open the sites from the host machine, the three hostnames must resolve to `19
   For the Chrome flatpak, replace `chromium-browser` with `flatpak run com.google.Chrome`.
 
 - **Without root, with Firefox:** send Firefox through an SSH SOCKS proxy into the VM, whose `/etc/hosts` already
-  holds the three hostnames (`make` adds them). Run from the repository on the host; a separate profile keeps your
-  usual browsing direct:
+  holds the three hostnames (`make` adds them). Run on the host, from the repository, once `make` has deployed:
 
   ```sh
-  vagrant ssh -- -N -D 127.0.0.1:1080 &
-  mkdir -p /tmp/lgtm-firefox
-  cat > /tmp/lgtm-firefox/user.js <<'EOF'
-  user_pref("network.proxy.type", 1);
-  user_pref("network.proxy.socks", "127.0.0.1");
-  user_pref("network.proxy.socks_port", 1080);
-  user_pref("network.proxy.socks_version", 5);
-  user_pref("network.proxy.socks_remote_dns", true);
-  EOF
-  firefox --no-remote --profile /tmp/lgtm-firefox http://lgtm.local
+  scripts/browser.sh                                # opens http://lgtm.local
+  scripts/browser.sh http://grafana.lgtm.local      # or any other URL
   ```
 
-  Stop the proxy with `kill %1` (or close its terminal) when you are done.
+  It starts the proxy (`vagrant ssh -- -N -D 127.0.0.1:1080`), writes a separate Firefox profile under `/tmp` so
+  your usual browsing stays direct, and stops the proxy when Firefox closes. `LGTM_PROXY_PORT` and
+  `LGTM_FIREFOX_PROFILE` change the port and the profile directory.
 
 Then open `http://lgtm.local`, run the example program, and follow the IPFS link in the result.
 Grafana is at `http://grafana.lgtm.local`, user `admin`. `make` generates the password; read it inside the VM with:
