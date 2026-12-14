@@ -7,6 +7,7 @@ source scripts/gate.sh
 
 readonly BUILT_REGISTRY=ft-lgtm.local
 readonly ROLLOUT_TIMEOUT=300s
+readonly ESTABLISHED_TIMEOUT=60
 readonly GRAFANA_SECRET=grafana-admin
 # Deployment order (infrastructure.md §9): the observability stack first, so the application records telemetry from
 # its first start.
@@ -77,11 +78,23 @@ roll_out() {
   done
 }
 
+# kubectl wait (--for=condition and --for=jsonpath) fails at once while a new CRD's status.conditions is still null.
+wait_established() {
+  local deadline=$((SECONDS + ESTABLISHED_TIMEOUT))
+  until [[ $(kube get "$1" -o jsonpath='{.status.conditions[?(@.type=="Established")].status}' 2>/dev/null) == True ]]; do
+    if ((SECONDS >= deadline)); then
+      echo "$1 not Established after ${ESTABLISHED_TIMEOUT}s" >&2
+      return 1
+    fi
+    sleep 1
+  done
+}
+
 main() {
   local backend_tag frontend_tag rendered
   # k3s installs Traefik and its CRDs after the node is ready; k8s/ holds a Traefik ServersTransport.
   kube wait --for=create --timeout=240s crd/serverstransports.traefik.io
-  kube wait --for=condition=Established --timeout=60s crd/serverstransports.traefik.io
+  wait_established crd/serverstransports.traefik.io
   backend_tag=$(build_and_import backend)
   frontend_tag=$(build_and_import frontend)
   free_docker_storage
