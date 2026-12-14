@@ -66,8 +66,8 @@ To open the sites from the host machine, the three hostnames must resolve to `19
   holds the three hostnames (`make` adds them). Run on the host, from the repository, once `make` has deployed:
 
   ```sh
-  scripts/browser.sh                                # opens http://lgtm.local
-  scripts/browser.sh http://grafana.lgtm.local      # or any other URL
+  make browser                                      # opens http://lgtm.local
+  make browser URL=http://grafana.lgtm.local        # or any other URL (same as scripts/browser.sh <url>)
   ```
 
   It starts the proxy (`vagrant ssh -- -N -D 127.0.0.1:1080`), writes a separate Firefox profile under `/tmp` so
