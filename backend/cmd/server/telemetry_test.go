@@ -39,7 +39,7 @@ func TestTelemetryWithoutACollector(t *testing.T) {
 		t.Fatalf("start and record took %v", elapsed)
 	}
 	flushStarted := time.Now()
-	if err := flush(t.Context(), telemetry.shutdown); err != nil {
+	if err := flush(t.Context(), telemetry.shutdown, telemetry.abortExports); err != nil {
 		t.Logf("flush without a Collector: %v", err)
 	}
 	if elapsed := time.Since(flushStarted); elapsed > shutdownFlush+time.Second {

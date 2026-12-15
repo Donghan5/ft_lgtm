@@ -58,7 +58,7 @@ func serve(logger *slog.Logger) (err error) {
 		return err
 	}
 	defer func() {
-		if flushErr := flush(ctx, telemetry.shutdown); flushErr != nil {
+		if flushErr := flush(ctx, telemetry.shutdown, telemetry.abortExports); flushErr != nil {
 			logger.Warn("telemetry not flushed", slog.String("error", flushErr.Error()))
 		}
 	}()
