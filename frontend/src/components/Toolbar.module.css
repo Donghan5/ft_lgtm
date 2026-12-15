@@ -13,14 +13,14 @@
   font-weight: var(--weight-medium);
 }
 
-.language {
+.field {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   color: var(--color-text-secondary);
 }
 
-.languageLabel {
+.fieldLabel {
   font-size: var(--text-sm);
 }
 

@@ -100,6 +100,7 @@ A requirement is complete (L3) only when every evidence item in its row is satis
 | TS17 | Every deny check is paired with a positive control on the same target through an allowed path; a deny check without its control does not count | MUST |
 | TS18 | Deny checks run from a one-shot probe pod (`curlimages/curl` pinned by digest, K1 security context) deleted after the test | MUST |
 | TS19 | The backend Service selector requires one label beyond the backend NetworkPolicy selector, so a probe carrying only the policy labels never becomes a Service endpoint | MUST |
+| TS26 | `make check` runs every example of `frontend/src/examples/examples.json` through the ingress and compares the response with the expected result there. It runs after the TS16 counter check, whose exact delta it would change | MUST |
 | TS20 | A failing deny test stops the work and is reported; network policies are never relaxed to make it pass (`rules/security.md` G2) | MUST |
 
 | Rule | Deny | Positive control |

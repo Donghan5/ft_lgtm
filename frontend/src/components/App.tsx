@@ -1,20 +1,12 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 
 import { requestRun } from "../api/runApi";
+import { findExample, INITIAL_SOURCE } from "../examples/examples";
 import { initialRunState, isRunning, reduceRunState } from "../state/runState";
 import styles from "./App.module.css";
 import { CodeEditor } from "./CodeEditor";
 import { ResultPanel } from "./ResultPanel";
 import { Toolbar } from "./Toolbar";
-
-const EXAMPLE_SOURCE = `#include <stdio.h>
-
-int main(void)
-{
-    printf("hello, world\\n");
-    return 0;
-}
-`;
 
 function isRunShortcut(event: KeyboardEvent): boolean {
   return event.key === "Enter" && (event.ctrlKey || event.metaKey) && !event.defaultPrevented;
@@ -22,7 +14,7 @@ function isRunShortcut(event: KeyboardEvent): boolean {
 
 export function App() {
   const [state, dispatch] = useReducer(reduceRunState, initialRunState);
-  const [source, setSource] = useState(EXAMPLE_SOURCE);
+  const [source, setSource] = useState(INITIAL_SOURCE);
   const running = isRunning(state);
 
   const requestInFlight = useRef(false);
@@ -42,6 +34,13 @@ export function App() {
     void run();
   }, [run]);
 
+  const loadExample = useCallback((id: string) => {
+    const example = findExample(id);
+    if (example !== undefined) {
+      setSource(example.source);
+    }
+  }, []);
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (isRunShortcut(event)) {
@@ -57,9 +56,9 @@ export function App() {
 
   return (
     <div className={styles.app}>
-      <Toolbar running={running} onRun={startRun} />
+      <Toolbar running={running} source={source} onSelectExample={loadExample} onRun={startRun} />
       <main className={styles.panels}>
-        <CodeEditor initialSource={EXAMPLE_SOURCE} onChange={setSource} onRun={startRun} />
+        <CodeEditor source={source} onChange={setSource} onRun={startRun} />
         <ResultPanel state={state} currentSource={source} />
       </main>
     </div>

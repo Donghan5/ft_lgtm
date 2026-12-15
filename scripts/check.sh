@@ -12,6 +12,7 @@ readonly NAMESPACES=(app observability)
 readonly APP_WORKLOADS=(ipfs backend frontend)
 readonly OBSERVABILITY_WORKLOADS=(mimir loki tempo collector grafana)
 readonly FIXTURES=scripts/check/fixtures
+readonly EXAMPLES=frontend/src/examples
 readonly RUN_URL=http://lgtm.local/api/run
 readonly INGRESS_WAIT=30
 readonly GATEWAY_URL=http://ipfs.lgtm.local
@@ -73,18 +74,44 @@ workload_is_ready() {
 
 # --- Backend smoke runs through the ingress (rules/testing.md §4, Backend and Security rows) ---
 
-# Posts a fixture and keeps the response as $work/<name>.json.
-post_fixture() {
-  local name=$1
-  jq -n --rawfile source "$FIXTURES/$name.c" '{language: "c", source: $source}' |
+# Posts a C source file and keeps the response as $work/<name>.json.
+post_source() {
+  local file=$1 name=$2
+  jq -n --rawfile source "$file" '{language: "c", source: $source}' |
     curl -sS --max-time 60 -H 'Content-Type: application/json' --data-binary @- "$RUN_URL" >"$work/$name.json"
 }
 
 # Runs a fixture and checks the response body with a jq expression.
 run_returns() {
   local name=$1 expected=$2
-  post_fixture "$name" || return 1
+  post_source "$FIXTURES/$name.c" "$name" || return 1
   jq -e "$expected" "$work/$name.json" >/dev/null || { jq -c . "$work/$name.json"; return 1; }
+}
+
+# Runs a catalog example of the frontend and compares the response with every field of its expected result (TS26).
+readonly EXAMPLE_MATCHES='
+  . as $response
+  | {outcome, exit_code: .run.exit_code, limit: .run.limit, trap: .run.trap} as $actual
+  | $expected | to_entries | length > 0 and all(
+      if .key == "stdout_contains" then .value as $text | ($response.run.stdout // "") | contains($text)
+      elif .key == "stdout_bytes" then .value == (($response.run.stdout // "") | utf8bytelength)
+      elif .key == "diagnostics_contain" then .value as $text | ($response.compile.diagnostics // "") | contains($text)
+      else (.key | in($actual)) and .value == $actual[.key] end)'
+
+example_returns_expected() {
+  local id=$1 expected=$2 response="$work/example-$1.json"
+  post_source "$EXAMPLES/$id.c" "example-$id" || return 1
+  jq -e --argjson expected "$expected" "$EXAMPLE_MATCHES" "$response" >/dev/null ||
+    { echo "      want $expected"; jq -c . "$response" | cut -c1-600; return 1; }
+}
+
+check_examples() {
+  local listing id expected
+  listing=$(jq -er '.groups[].examples[] | [.id, (.expected | tojson)] | join("\t")' "$EXAMPLES/examples.json") ||
+    { step "read the example catalog" false; return; }
+  while IFS=$'\t' read -r id expected; do
+    step "example: $id" example_returns_expected "$id" "$expected" </dev/null
+  done <<<"$listing"
 }
 
 source_hash() {
@@ -324,6 +351,7 @@ main() {
   step "TS16 trace: runtime trap marks the execution span" trace_matches trap "compilation execution" execution
   step "dashboards provisioned: 3 and 4 panels" dashboards_are_provisioned
   deny_tests
+  check_examples
   finish
 }
 

@@ -26,7 +26,8 @@ Rule levels: **MUST** / **SHOULD** / **MAY**. Enforcement: §11.
 - MUST: top toolbar (fixed height) + two panels: editor (left) and result (right).
 - MUST: below 900 px viewport width, stack the result panel under the editor. Minimum supported width: 360 px.
 - MUST: panels separated by a uniform gap (`--space-2`) with one radius (`--radius`); no other containers.
-- Toolbar, left to right: product name (text, no logo graphic), language selector, Run button.
+- Toolbar, left to right: product name (text, no logo graphic), language selector, example selector,
+  publication notice (§7), Run button.
 - MUST: the result panel is one area without tabs; it shows only the state that applies (§6).
 - Information density over whitespace: compact controls (`--size-control`), no decorative padding.
 
@@ -35,6 +36,7 @@ Rule levels: **MUST** / **SHOULD** / **MAY**. Enforcement: §11.
 All colors, spacing, radii, sizes and font values MUST come from these CSS custom properties, defined once in a global
 `tokens.css`. Component styles live in CSS Modules and reference tokens with `var()`. Single dark theme; a light theme
 is out of scope, but nothing may hard-code values that prevent adding one.
+`color-scheme: dark` makes the browser draw scrollbars and native controls dark too.
 
 The visual tone is inspired by LeetCode's dark editor (layered dark grays, compact toolbar, orange accent); its logo,
 exact colors and brand assets MUST NOT be reproduced.
@@ -97,7 +99,14 @@ Contrast ratios are WCAG 2.x, computed against each background.
 ## 4. Editor (CodeMirror 6)
 
 - MUST: editor theme built from the tokens above (no bundled third-party theme).
-- MUST: pre-loaded example is a C program printing `hello, world`.
+- MUST: the pre-loaded example demonstrates the language (subject V.1.1): structs, function pointers, sorting, strings and
+  heap memory, printing `hello, world` first (human decision 2026-12-15).
+- MUST: an example selector offers programs that succeed, fail and are stopped by the sandbox, including runs near and
+  beyond the time and memory limits, and exactly at and one byte over the output limit (human decision 2026-12-15).
+  Choosing one replaces the editor content as one undoable edit, so a single undo restores the previous code; it never
+  starts a run. The selector shows "Choose an example" once the code is edited.
+- MUST: each example opens with one comment line saying what it shows, and has an expected result in
+  `frontend/src/examples/examples.json`, which `make check` verifies.
 - MUST: keyboard users can leave the editor: `Esc` then `Tab` moves focus out; state this in the editor's accessible
   description.
 - Mandatory phase: compiler diagnostics shown in the result panel (§6). SHOULD (after mandatory validation): per-line

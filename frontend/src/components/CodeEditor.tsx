@@ -3,17 +3,18 @@ import { cpp } from "@codemirror/lang-cpp";
 import { bracketMatching, indentOnInput, syntaxHighlighting } from "@codemirror/language";
 import { EditorState, Prec, type Extension } from "@codemirror/state";
 import { EditorView, highlightActiveLineGutter, keymap, lineNumbers } from "@codemirror/view";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { editorHighlightStyle, editorTheme } from "./editorTheme";
 import styles from "./CodeEditor.module.css";
+import { replaceDocument } from "./replaceDocument";
 
 const DESCRIPTION_ID = "editor-description";
 const DESCRIPTION =
   "Tab indents. Press Escape, then Tab, to move focus out of the editor. Ctrl or Cmd + Enter runs the program.";
 
 interface CodeEditorProps {
-  readonly initialSource: string;
+  readonly source: string;
   readonly onChange: (source: string) => void;
   readonly onRun: () => void;
 }
@@ -62,8 +63,10 @@ function attachEditorRoot(host: HTMLDivElement): ShadowRoot {
   return root;
 }
 
-export function CodeEditor({ initialSource, onChange, onRun }: CodeEditorProps) {
+export function CodeEditor({ source, onChange, onRun }: CodeEditorProps) {
+  const [initialSource] = useState(source);
   const host = useRef<HTMLDivElement>(null);
+  const viewRef = useRef<EditorView | null>(null);
   const onChangeRef = useRef(onChange);
   const onRunRef = useRef(onRun);
 
@@ -81,16 +84,25 @@ export function CodeEditor({ initialSource, onChange, onRun }: CodeEditorProps) 
       () => {
         onRunRef.current();
       },
-      (source) => {
-        onChangeRef.current(source);
+      (edited) => {
+        onChangeRef.current(edited);
       },
     );
     const view = new EditorView({ root, parent: root, state: EditorState.create({ doc: initialSource, extensions }) });
+    viewRef.current = view;
     return () => {
+      viewRef.current = null;
       view.destroy();
       root.replaceChildren();
     };
   }, [initialSource]);
+
+  useEffect(() => {
+    const view = viewRef.current;
+    if (view !== null && view.state.doc.toString() !== source) {
+      view.dispatch(replaceDocument(view.state, source));
+    }
+  }, [source]);
 
   return (
     <section className={styles.editor} aria-label="Editor">

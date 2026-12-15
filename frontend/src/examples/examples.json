@@ -1,0 +1,113 @@
+{
+  "groups": [
+    {
+      "label": "Succeeds",
+      "examples": [
+        {
+          "id": "language_tour",
+          "title": "Language tour",
+          "expected": { "outcome": "success", "stdout_contains": "hello, world\n" }
+        },
+        {
+          "id": "queens",
+          "title": "N queens (recursion)",
+          "expected": { "outcome": "success", "stdout_contains": "11 queens: 2680 solutions\n" }
+        },
+        {
+          "id": "memory_near_limit",
+          "title": "8 MB prime sieve",
+          "expected": { "outcome": "success", "stdout_contains": "539777 primes below 8000000\n" }
+        },
+        {
+          "id": "memory_exhausted_handled",
+          "title": "Out of memory, handled",
+          "expected": { "outcome": "success", "stdout_contains": "every block was intact\n" }
+        },
+        {
+          "id": "time_near_limit",
+          "title": "4 s of computation",
+          "expected": { "outcome": "success", "stdout_contains": "finished in time" }
+        },
+        {
+          "id": "output_at_limit",
+          "title": "Exactly 10 kB of output",
+          "expected": { "outcome": "success", "stdout_bytes": 10240 }
+        }
+      ]
+    },
+    {
+      "label": "Fails",
+      "examples": [
+        {
+          "id": "compile_error",
+          "title": "Compilation error",
+          "expected": { "outcome": "compile_error", "diagnostics_contain": "missing" }
+        },
+        {
+          "id": "exit_code",
+          "title": "Exit code 3",
+          "expected": { "outcome": "runtime_error", "exit_code": 3, "stdout_contains": "reading settings\n" }
+        },
+        {
+          "id": "division_by_zero",
+          "title": "Division by zero",
+          "expected": {
+            "outcome": "runtime_error",
+            "trap": "integer_division_by_zero",
+            "stdout_contains": "10 / 1 = 10\n"
+          }
+        },
+        {
+          "id": "out_of_bounds",
+          "title": "Out-of-bounds read",
+          "expected": { "outcome": "runtime_error", "trap": "memory_out_of_bounds" }
+        },
+        {
+          "id": "abort",
+          "title": "Abort",
+          "expected": { "outcome": "runtime_error", "trap": "unreachable" }
+        }
+      ]
+    },
+    {
+      "label": "Stopped by the sandbox",
+      "examples": [
+        {
+          "id": "infinite_loop",
+          "title": "Infinite loop",
+          "expected": { "outcome": "runtime_error", "limit": "time", "stdout_contains": "counting forever\n" }
+        },
+        {
+          "id": "output_over_limit",
+          "title": "One byte over 10 kB of output",
+          "expected": { "outcome": "runtime_error", "limit": "output", "stdout_bytes": 10240 }
+        },
+        {
+          "id": "endless_output",
+          "title": "Endless output",
+          "expected": { "outcome": "runtime_error", "limit": "output", "stdout_bytes": 10240 }
+        },
+        {
+          "id": "memory_over_limit",
+          "title": "12 MB of memory",
+          "expected": { "outcome": "runtime_error", "limit": "memory" }
+        },
+        {
+          "id": "endless_recursion",
+          "title": "Endless recursion",
+          "expected": { "outcome": "runtime_error", "trap": "stack_overflow", "stdout_contains": "diving\n" }
+        },
+        {
+          "id": "read_file",
+          "title": "Read a file",
+          "expected": { "outcome": "compile_error", "diagnostics_contain": "path_open" }
+        },
+        {
+          "id": "use_network",
+          "title": "Use the network",
+          "expected": { "outcome": "compile_error", "diagnostics_contain": "sock_recv" }
+        }
+      ]
+    }
+  ]
+}
