@@ -108,8 +108,8 @@ A requirement is complete (L3) only when every evidence item in its row is satis
 | N2 | Probe with backend policy labels → external IP, Grafana | External IP: unlabeled probe; Grafana: through the ingress; same probe → Kubo RPC, Collector, DNS |
 | N3 | Unlabeled probe → Mimir, Loki, Tempo | Grafana data source health for all three; the TS16 Job's Tempo / Mimir queries |
 
-The first passing run is the evidence for changing N1–N3 enforcement from **V** to **C**, which requires human
-approval (`AGENTS.md` §3).
+N1–N3 enforcement is **C** (human decision 2026-12-15): every deny test and positive control passed in both
+`make check` runs on a fresh VM that day.
 
 ## 6. Bonus validation gates
 
@@ -160,7 +160,7 @@ Pre-approved under `AGENTS.md` §3, in addition to `rules/clean-code.md` §4 and
 
 ## 8. Enforcement map
 
-Status (2026-12-12): the Makefile targets exist. Each target reports any part it cannot run yet as NOT CONFIGURED and
+Status (2026-12-15): the Makefile targets exist. Each target reports any part it cannot run yet as NOT CONFIGURED and
 then exits with status 2, so an incomplete gate never passes. Until a mechanism runs, the rule is enforced only by review.
 
 | Rule | Mechanism | Status |
@@ -172,5 +172,5 @@ then exits with status 2, so an incomplete gate never passes. Until a mechanism 
 | TS9 | Makefile review | Review only |
 | TS10, TS13 | `depguard` deny for assertion libraries; ESLint `no-restricted-imports` for `@testing-library/*` and `jsdom`; Vitest `environment: "node"` | TS13 configured (2026-12-14, `frontend/eslint.config.js`, `frontend/vitest.config.ts`); `depguard` deny for assertion libraries: check candidate |
 | TS11, TS14, TS15 | `make test` | `go test -race` runs on the backend (2026-12-13); Vitest runs on the frontend (2026-12-14); J1: `TestWireNamesMatchTheFixture` fails when `backend/internal/run/testdata/wire-names.json` (outcome, limit and warning names) is stale, and `src/api/wireNames.test.ts` checks the TypeScript union against it (2026-12-14) |
-| TS16–TS20 | `make check` | Cluster, namespace, hosts and ingress checks configured; deny tests need workloads; N1–N3 enforcement **V** |
+| TS16–TS20 | `make check` | Cluster, namespace, hosts and ingress checks configured; the smoke runs, the TS16 Job and the N1–N3 / TS19 deny tests with positive controls run (2026-12-14); N1–N3 enforcement **C** (human decision 2026-12-15) |
 | TS21–TS25 | PoC records in specifications and `docs/validation.md`; review | Review only |

@@ -200,7 +200,7 @@ does not enforce the requested size; disk use is bounded by retention. Requested
 | Service account tokens | All workloads | Not mounted, except Collector and kube-state-metrics | C (2026-12-09) |
 | Compiler limits | Isolated compiler process | CPU, memory, wall time, processes | See [application.md §4](application.md#4-compilation) |
 | WASI limits | WASI sandbox | See [application.md §5](application.md#5-sandbox-restrictions-wasi-runtime) | — |
-| Network policy | Application namespace; backend egress; observability backends | Default-deny ingress with explicit allows; backend egress only to IPFS RPC, verification peer RPC (Deep IPFS bonus), Collector, DNS; Mimir / Loki / Tempo ingress only from Collector and Grafana ([`rules/security.md`](../../rules/security.md) §5) | C (2026-12-09); enforcement by the k3s network policy controller **V** |
+| Network policy | Application namespace; backend egress; observability backends | Default-deny ingress with explicit allows; backend egress only to IPFS RPC, verification peer RPC (Deep IPFS bonus), Collector, DNS; Mimir / Loki / Tempo ingress only from Collector and Grafana ([`rules/security.md`](../../rules/security.md) §5) | C (2026-12-09); enforcement by the k3s network policy controller C (human decision 2026-12-15, `make check` deny tests) |
 | Grafana access | Grafana | Login required, anonymous access disabled, generated admin password | C (2026-12-09) |
 | ServiceAccount + ClusterRole | Collector (infrastructure scraping, bonus) | Read nodes, pods, endpoints and kubelet metrics | C |
 | ServiceAccount + ClusterRole | kube-state-metrics (bonus) | List and watch cluster objects | C |

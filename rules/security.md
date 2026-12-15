@@ -78,7 +78,7 @@ have no row.
 
 ## 5. Network policies
 
-Enforcement by the k3s network policy controller is **V**; verified by deny tests (`rules/testing.md` §5).
+Enforcement by the k3s network policy controller is **C** (human decision 2026-12-15); verified by deny tests (`rules/testing.md` §5).
 
 | ID | Rule | Level |
 |---|---|---|
@@ -142,7 +142,7 @@ Reviewer isolation: `agent-workflow.md` §7.
 
 ## 10. Enforcement map
 
-Status (2026-12-14): `make lint`, `make test`, `make test-integration` and `make scan` run on the backend and the frontend code.
+Status (2026-12-15): `make lint`, `make test`, `make test-integration` and `make scan` run on the backend and the frontend code.
 Until a mechanism is configured, the rule is enforced only by review; "Partly" names what review still covers.
 
 | Rule | Mechanism | Status |
@@ -159,13 +159,13 @@ Until a mechanism is configured, the rule is enforced only by review; "Partly" n
 | I4 | `TestExampleOutcomes` (L2: empty stdin, `argv[0]` only, no environment), `TestSandboxRejectsThreads` (L2) | Partly: no on-disk module cache and the component model setting by review |
 | I5 | Configuration comparison test | Not configured (profiling is **P**) |
 | S1 | `TestRejectsInvalidRequests` (body and source caps), `TestRunRejectsBeforeTakingASlot` | Configured |
-| S2 | `TestSuccessBody`, `TestInternalErrorsHideDetails`, `TestProgramFailuresAreResults`; the J1 wire-name test keeps outcome, limit and warning names equal in Go and TypeScript (2026-12-14) | Partly: the full field list and the `trace_id` of an internal error (MS6) by review |
+| S2 | `TestSuccessBody`, `TestInternalErrorsHideDetails`, `TestProgramFailuresAreResults`; the J1 wire-name test keeps outcome, limit and warning names equal in Go and TypeScript (2026-12-14); `TestInternalErrorCarriesTheTraceID`, and `runResponse.test.ts` requires the `trace_id` in the frontend parser | Partly: the full field list by review |
 | S4 | Redirect target test | Not configured (bonus) |
-| S6 | `TestUnmatchedRoutesCarryTheSecurityHeaders`, `TestCrossOriginRequestsGetNoCORSHeaders`; `frontend/nginx.conf` sets both headers on frontend responses (checked on the built image, 2026-12-14). CodeMirror is mounted in a shadow root so its styles are constructed stylesheets, not `<style>` elements that `default-src 'self'` blocks (human decision 2026-12-14; browser check passed, recorded by the human 2026-12-14: C) | Partly: ingress routing not configured yet |
+| S6 | `TestUnmatchedRoutesCarryTheSecurityHeaders`, `TestCrossOriginRequestsGetNoCORSHeaders`; `frontend/nginx.conf` sets both headers on frontend responses (checked on the built image, 2026-12-14). CodeMirror is mounted in a shadow root so its styles are constructed stylesheets, not `<style>` elements that `default-src 'self'` blocks (human decision 2026-12-14; browser check passed, recorded by the human 2026-12-14: C) | Partly: the ingress routes are deployed; the headers on responses through the ingress by review |
 | X4 | `gosec` | Configured (`make lint`) |
-| X5, X6 | Telemetry tests asserting absent attributes and log fields | Not configured |
+| X5, X6 | `TestTelemetryOmitsCodeAndOutput`, `TestPanicValueIsNotLogged` (X5), `TestRootSpanOmitsClientDetails` (X6): absent from spans and logs | Partly: metric attributes by review |
 | K1–K6, X3 | Trivy misconfiguration and secret scan | Configured (`make scan`) |
-| N1–N3 | Network policy deny tests in the cluster | **V** |
+| N1–N3 | Network policy deny tests with positive controls in the cluster (`make check`, `rules/testing.md` §5) | Configured; enforcement **C** (human decision 2026-12-15, after passing on a fresh VM) |
 | SC1–SC4, dependencies | `govulncheck`, `npm audit`, Trivy image scan; review | Configured (`make scan`): `govulncheck`; `npm audit` with a git-tracked lockfile and no `npm-shrinkwrap.json`; every manifest image pinned by digest; third-party image CVEs reported (§7). scan of the backend image built from this repository (2026-12-13) and of the frontend image (2026-12-14) |
 | G4 | `.claude/settings.json` | Implemented (2026-12-12) |
 | S5 | `TestRunUploadsTheDirectoryOfASuccessfulRun` (exactly `main.c`, `stdout.txt`, `stderr.txt`), `TestUploadSendsOneDirectoryAndReturnsItsCID` | Configured |
