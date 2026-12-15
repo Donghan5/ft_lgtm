@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/metric/metricdata"
@@ -78,6 +79,42 @@ func (o observed) counts(t *testing.T) map[string]int64 {
 		}
 	}
 	return counts
+}
+
+// metricLabels returns every attribute of every recorded data point as "metric key=value".
+func (o observed) metricLabels(t *testing.T) []string {
+	t.Helper()
+	var data metricdata.ResourceMetrics
+	if err := o.metrics.Collect(t.Context(), &data); err != nil {
+		t.Fatal(err)
+	}
+	var labels []string
+	for _, scope := range data.ScopeMetrics {
+		for _, m := range scope.Metrics {
+			for _, kv := range pointAttributes(t, m) {
+				labels = append(labels, m.Name+" "+string(kv.Key)+"="+kv.Value.String())
+			}
+		}
+	}
+	return labels
+}
+
+func pointAttributes(t *testing.T, m metricdata.Metrics) []attribute.KeyValue {
+	t.Helper()
+	var attributes []attribute.KeyValue
+	switch data := m.Data.(type) {
+	case metricdata.Sum[int64]:
+		for _, point := range data.DataPoints {
+			attributes = append(attributes, point.Attributes.ToSlice()...)
+		}
+	case metricdata.Histogram[float64]:
+		for _, point := range data.DataPoints {
+			attributes = append(attributes, point.Attributes.ToSlice()...)
+		}
+	default:
+		t.Fatalf("metric %s has the unchecked data type %T", m.Name, m.Data)
+	}
+	return attributes
 }
 
 func spanByName(spans tracetest.SpanStubs, name string) (tracetest.SpanStub, bool) {
@@ -157,7 +194,7 @@ func requireStageSpan(t *testing.T, spans tracetest.SpanStubs, name string, fail
 	}
 }
 
-// TestTelemetryOmitsCodeAndOutput covers rules/security.md X5 for spans and stage logs.
+// TestTelemetryOmitsCodeAndOutput covers rules/security.md X5 for spans, stage logs and metric attributes.
 func TestTelemetryOmitsCodeAndOutput(t *testing.T) {
 	compileFails := fakeCompiler(func(context.Context, string, string) ([]byte, error) {
 		return nil, &CompileError{Diagnostics: "SECRET_DIAGNOSTIC"}
@@ -181,6 +218,11 @@ func TestTelemetryOmitsCodeAndOutput(t *testing.T) {
 			}
 			recorded.WriteString(span.Status.Description)
 		}
+		labels := o.metricLabels(t)
+		if len(labels) == 0 {
+			t.Fatal("no metric attributes recorded")
+		}
+		recorded.WriteString(strings.Join(labels, " "))
 		if strings.Contains(recorded.String(), "SECRET") {
 			t.Fatalf("telemetry records code or output: %s", recorded.String())
 		}

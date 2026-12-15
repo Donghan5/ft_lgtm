@@ -96,6 +96,24 @@ gateway_holds_the_run() {
     [[ $(curl -sS --max-time 30 "$GATEWAY_URL/ipfs/$cid/stdout.txt") == "$(jq -r '.run.stdout' "$work/success.json")" ]]
 }
 
+# Sends a cross-origin request through the ingress. The response has the expected status and media type, each
+# header of rules/security.md S6 exactly once with its exact value, and no CORS header. The media type shows which
+# workload answered: the frontend's 404 page is HTML, the API's is plain text.
+has_security_headers() {
+  local method=$1 path=$2 expected=$3 answer headers
+  answer=$(curl -sS -X "$method" -H 'Origin: http://evil.example' -H 'Access-Control-Request-Method: POST' \
+    -o /dev/null -D "$work/headers.txt" -w '%{http_code} %{content_type}' --max-time 10 "http://lgtm.local$path") || return 1
+  headers=$(tr -d '\r' <"$work/headers.txt" | tr '[:upper:]' '[:lower:]')
+  if [[ ${answer%%;*} != "$expected" ||
+    $(grep '^content-security-policy:' <<<"$headers") != "content-security-policy: default-src 'self'" ||
+    $(grep '^x-content-type-options:' <<<"$headers") != 'x-content-type-options: nosniff' ]] ||
+    grep -q '^access-control-' <<<"$headers"; then
+    echo "      $method $path -> HTTP $answer, want $expected"
+    sed 's/^/      /' <<<"$headers"
+    return 1
+  fi
+}
+
 # --- TS16: Tempo and Mimir through the Grafana HTTP API, from a one-shot Job ---
 
 # Runs the smoke Job once and keeps its output lines as $work/telemetry.jsonl. Traces are searched from the start of
@@ -271,6 +289,11 @@ main() {
   step "limit: network (sock_recv denied)" run_returns network \
     '.outcome == "compile_error" and (.compile.diagnostics | contains("sock_recv"))'
   step "IPFS: the gateway serves the run's source and output" gateway_holds_the_run
+  step "S6: headers on the frontend page" has_security_headers GET / "200 text/html"
+  step "S6: headers on a frontend error" has_security_headers GET /missing "404 text/html"
+  step "S6: headers on an API response, preflight gets no CORS headers" has_security_headers OPTIONS /api/run \
+    "405 application/json"
+  step "S6: headers on an unmatched API route" has_security_headers GET /api/missing "404 text/plain"
   step "TS16: executions counted and traces searchable in Grafana" telemetry_arrived "$before" "$hashes"
   step "TS16 trace: success has every stage, source.hash and ipfs.cid" trace_matches success \
     "compilation execution ipfs.upload" ""

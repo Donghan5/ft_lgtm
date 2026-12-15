@@ -8,10 +8,12 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/metric/metricdata"
@@ -97,6 +99,42 @@ func (o observedHandler) durations(t *testing.T) map[string]uint64 {
 	return counts
 }
 
+// metricLabels returns every attribute of every recorded data point as "metric key=value".
+func (o observedHandler) metricLabels(t *testing.T) []string {
+	t.Helper()
+	var data metricdata.ResourceMetrics
+	if err := o.metrics.Collect(t.Context(), &data); err != nil {
+		t.Fatal(err)
+	}
+	var labels []string
+	for _, scope := range data.ScopeMetrics {
+		for _, m := range scope.Metrics {
+			for _, kv := range pointAttributes(t, m) {
+				labels = append(labels, m.Name+" "+string(kv.Key)+"="+kv.Value.String())
+			}
+		}
+	}
+	return labels
+}
+
+func pointAttributes(t *testing.T, m metricdata.Metrics) []attribute.KeyValue {
+	t.Helper()
+	var attributes []attribute.KeyValue
+	switch data := m.Data.(type) {
+	case metricdata.Sum[int64]:
+		for _, point := range data.DataPoints {
+			attributes = append(attributes, point.Attributes.ToSlice()...)
+		}
+	case metricdata.Histogram[float64]:
+		for _, point := range data.DataPoints {
+			attributes = append(attributes, point.Attributes.ToSlice()...)
+		}
+	default:
+		t.Fatalf("metric %s has the unchecked data type %T", m.Name, m.Data)
+	}
+	return attributes
+}
+
 func TestRootSpanPerOutcome(t *testing.T) {
 	failsInternally := fakeCompiler(func(context.Context, string, string) ([]byte, error) {
 		return nil, errors.New("injected")
@@ -140,7 +178,7 @@ func TestRootSpanPerOutcome(t *testing.T) {
 	}
 }
 
-// TestRootSpanOmitsClientDetails covers rules/security.md X6.
+// TestRootSpanOmitsClientDetails covers rules/security.md X6 for spans, logs and metric attributes.
 func TestRootSpanOmitsClientDetails(t *testing.T) {
 	o := newObservedHandler(t, compiles, executes(run.Execution{}, nil))
 	request, err := http.NewRequestWithContext(t.Context(), http.MethodPost, runPath,
@@ -158,10 +196,59 @@ func TestRootSpanOmitsClientDetails(t *testing.T) {
 			recorded += string(kv.Key) + "=" + kv.Value.String() + " "
 		}
 	}
+	recorded += strings.Join(o.metricLabels(t), " ")
 	for _, forbidden := range []string{"SECRET_AGENT", "203.0.113.7", "client.address", "user_agent.original"} {
 		if strings.Contains(recorded, forbidden) {
 			t.Fatalf("telemetry records %q: %s", forbidden, recorded)
 		}
+	}
+}
+
+// TestMetricAttributesAreBounded covers rules/security.md X5, X6 and observability.md §2.3: whatever a request or a
+// program holds, every metric attribute is one of the listed ones.
+func TestMetricAttributesAreBounded(t *testing.T) {
+	const taggedRequest = `{"language":"c","source":"SECRET_SOURCE"}`
+	output := run.Execution{Stdout: []byte("SECRET_STDOUT"), Stderr: []byte("SECRET_STDERR")}
+	quotes := fakeCompiler(func(_ context.Context, _ string, source string) ([]byte, error) {
+		return nil, &run.CompileError{Diagnostics: "main.c:1: " + source}
+	})
+	panics := fakeCompiler(func(_ context.Context, _ string, source string) ([]byte, error) { panic(source) })
+	tests := []struct {
+		name     string
+		compiler fakeCompiler
+		runtime  fakeRuntime
+		body     string
+		want     []string
+	}{
+		{"success", compiles, executes(output, nil), taggedRequest, []string{
+			"code_execution_request_duration language=c", "code_execution_request_duration status=success",
+			"code_executions status=success", "ipfs_uploads result=success"}},
+		{"compile error", quotes, executes(output, nil), taggedRequest, []string{
+			"code_execution_request_duration language=c", "code_execution_request_duration status=failure",
+			"code_executions status=failure"}},
+		{"output limit", compiles, executes(run.Execution{}, &run.RuntimeError{Limit: run.LimitOutput, Execution: output}),
+			taggedRequest, []string{"code_execution_request_duration language=c",
+				"code_execution_request_duration status=failure", "code_executions status=failure"}},
+		{"panic", panics, executes(output, nil), taggedRequest, []string{
+			"code_execution_request_duration language=other", "code_execution_request_duration status=failure",
+			"code_executions status=failure"}},
+		{"unsupported language", compiles, executes(output, nil), `{"language":"SECRET_LANGUAGE","source":""}`, []string{
+			"code_execution_rejections reason=unsupported_language", "code_execution_request_duration language=other",
+			"code_execution_request_duration status=rejected"}},
+		{"malformed", compiles, executes(output, nil), `SECRET_BODY`, []string{
+			"code_execution_rejections reason=invalid_request", "code_execution_request_duration language=other",
+			"code_execution_request_duration status=rejected"}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			o := newObservedHandler(t, test.compiler, test.runtime)
+			post(t, o.handler, jsonMediaType, test.body)
+			got := o.metricLabels(t)
+			slices.Sort(got)
+			if !slices.Equal(got, test.want) {
+				t.Fatalf("metric attributes = %q, want %q", got, test.want)
+			}
+		})
 	}
 }
 
