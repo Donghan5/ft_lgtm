@@ -17,6 +17,9 @@ readonly INGRESS_WAIT=30
 readonly GATEWAY_URL=http://ipfs.lgtm.local
 # Metrics reach Mimir after the SDK export interval (10 s) and remote write; traces after the batch timeouts.
 readonly TELEMETRY_ATTEMPTS=12
+# Seconds after the backend container start from which its samples are counted: after the final export of the previous
+# pod, which can fall in the same second as the start, and before its own first export at 10 s.
+readonly COUNTER_WINDOW_OFFSET=5
 readonly TELEMETRY_PAUSE=10
 readonly EXTERNAL_URL=https://1.1.1.1/
 
@@ -129,6 +132,22 @@ query_telemetry() {
   kube -n observability logs job/smoke-query >"$work/smoke-query.log" || return 1
   grep '^{' "$work/smoke-query.log" >"$work/telemetry.jsonl"
   grep -v '^{' "$work/smoke-query.log" | sed 's/^/      /' || true
+}
+
+# An empty start time is rejected here: date would read it as today's midnight.
+counter_window_start() {
+  local started
+  started=$(kube -n app get pod -l app=backend,role=server \
+    -o jsonpath='{.items[0].status.containerStatuses[0].state.running.startedAt}') || return 1
+  [[ -n $started ]] || return 1
+  started=$(date -d "$started" +%s) || return 1
+  echo $((started + COUNTER_WINDOW_OFFSET))
+}
+
+wait_until_after() {
+  while (($(date +%s) <= $1)); do
+    sleep 1
+  done
 }
 
 executions_by_status() {
@@ -274,7 +293,11 @@ main() {
   done
   SEARCH_START=$(date +%s)
   # The backend uses Recreate, so every pod before this one stopped before it started (TS16 counter window).
-  BACKEND_START=$(date -d "$(kube -n app get pod -l app=backend,role=server -o jsonpath='{.items[0].status.startTime}')" +%s)
+  if ! BACKEND_START=$(counter_window_start); then
+    step "read the backend container start time" false
+    finish
+  fi
+  wait_until_after "$BACKEND_START"
   hashes="$(source_hash success) $(source_hash compile_error) $(source_hash trap)"
   step "TS16 Job: counters before the smoke runs" query_telemetry "$hashes"
   before=$(executions_by_status 2>/dev/null || echo '{}')
