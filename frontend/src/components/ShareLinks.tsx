@@ -2,19 +2,13 @@ import { useEffect, useRef, useState } from "react";
 
 import type { Share } from "../api/runResponse";
 import { copyText, type CopyResult } from "./copyText";
+import { gatewayText, middleTruncate } from "./shareText";
 import styles from "./ShareLinks.module.css";
 
-const PUBLIC_GATEWAY = "https://ipfs.orbitor.dev/ipfs/";
+const PUBLIC_GATEWAY_URL = "https://ipfs.orbitor.dev/ipfs/";
 const COPIED_FEEDBACK_MS = 2000;
-const CID_EDGE_LENGTH = 10;
 
 type CopyFeedback = "none" | CopyResult;
-
-function middleTruncate(cid: string): string {
-  return cid.length <= 2 * CID_EDGE_LENGTH + 1
-    ? cid
-    : `${cid.slice(0, CID_EDGE_LENGTH)}…${cid.slice(-CID_EDGE_LENGTH)}`;
-}
 
 function feedbackText(feedback: CopyFeedback): string {
   switch (feedback) {
@@ -39,6 +33,7 @@ export function ShareLinks({ share }: { readonly share: Share }) {
 
   const manualCopy = useRef<HTMLInputElement>(null);
   const manualCopyShown = feedback === "failed" || feedback === "unavailable";
+  const publicUrl = `${PUBLIC_GATEWAY_URL}${share.cid}`;
 
   useEffect(() => {
     if (manualCopyShown) {
@@ -70,9 +65,9 @@ export function ShareLinks({ share }: { readonly share: Share }) {
     <div className={styles.share}>
       <div className={styles.row}>
         <span className={styles.label}>CID</span>
-        <a className={styles.cid} href={share.ipfsUrl} target="_blank" rel="noopener noreferrer" title={share.cid}>
+        <span className={styles.cid} title={share.cid}>
           {middleTruncate(share.cid)}
-        </a>
+        </span>
         <button type="button" className={styles.copy} onClick={() => void copyCid()} aria-label="Copy CID">
           Copy
         </button>
@@ -84,9 +79,15 @@ export function ShareLinks({ share }: { readonly share: Share }) {
         <input ref={manualCopy} className={styles.manualCopy} value={share.cid} readOnly aria-label="CID" />
       ) : null}
       <div className={styles.row}>
+        <span className={styles.label}>Local gateway</span>
+        <a className={styles.cid} href={share.ipfsUrl} target="_blank" rel="noopener noreferrer" title={share.ipfsUrl}>
+          {gatewayText(share.ipfsUrl, share.cid)}
+        </a>
+      </div>
+      <div className={styles.row}>
         <span className={styles.label}>Public gateway</span>
-        <a href={`${PUBLIC_GATEWAY}${share.cid}`} target="_blank" rel="noopener noreferrer">
-          Open on ipfs.orbitor.dev
+        <a className={styles.cid} href={publicUrl} target="_blank" rel="noopener noreferrer" title={publicUrl}>
+          {gatewayText(publicUrl, share.cid)}
         </a>
         <span className={styles.hint}>Public propagation may take a few minutes.</span>
       </div>

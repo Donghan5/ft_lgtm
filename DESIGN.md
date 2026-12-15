@@ -135,15 +135,17 @@ Contrast ratios are WCAG 2.x, computed against each background.
 
 ## 7. Sharing
 
-- MUST: primary link `ipfs.lgtm.local/ipfs/<CID>`, opened in a new tab.
+- MUST: primary link `ipfs.lgtm.local/ipfs/<CID>`, opened in a new tab, on its own "Local gateway" row that shows the
+  address (CID middle-truncated) (human decision 2026-12-15).
 - MUST: the CID is shown middle-truncated with the full value in a tooltip, plus a copy button with transient
   "Copied" feedback.
-- MUST: secondary public gateway link `ipfs.orbitor.dev/ipfs/<CID>` (the public gateway of `infrastructure.md` §6; `ipfs.io`
+- MUST: secondary public gateway link `ipfs.orbitor.dev/ipfs/<CID>`, shown as its address on a "Public gateway" row (the public gateway of `infrastructure.md` §6; `ipfs.io`
   cannot reach the node from the school network, 2026-12-10) with a note that public propagation may take time
   (human decision 2026-12-14).
 - MUST: near the Run button, one line states that running publishes the code and its output publicly and permanently on
   IPFS (`rules/security.md` S7).
-- Short URL (bonus): same row pattern (value + copy) once implemented.
+- Short URL (bonus): same row pattern (value + copy) once implemented, added below the CID rows; it never replaces the CID
+  or the gateway links ([`application.md`](docs/specifications/application.md) §9.1, human decision 2026-12-15).
 
 ## 8. Accessibility
 

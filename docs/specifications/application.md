@@ -300,6 +300,7 @@ its own spans. Both are version-specific and **V**. Telemetry details: [observab
 | Failure | Retries exhausted or storage error → short URL unavailable (partial success, §3.2) | C |
 | Format | `lgtm.local/s/<short_id>` | C |
 | Repeated requests | No idempotency key or deduplication: each Run creates a new short ID, even for the same source | C (2026-12-13) |
+| Alongside the CID | The short URL is added next to the CID, never in its place: the response keeps `cid` and `ipfs_url`, and the page keeps the CID and both gateway links, so the redirect target (§9.3) can be checked against the CID shown | C (human decision 2026-12-15) |
 
 ### 9.2 Persistence
 
