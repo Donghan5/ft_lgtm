@@ -16,7 +16,7 @@ Completion criteria are owned by [`rules/testing.md`](../rules/testing.md) §4; 
 | MS5 | Frontend | The seven items of the subject, V.1.1, work (M7) | In progress (2026-12-14; served by the cluster at `lgtm.local`, M7 not yet recorded) |
 | MS6 | Observability | Both dashboards, logs for a span and exemplars work (M3–M6) | In progress (2026-12-14; TS16 passes in the cluster, M3–M6 not yet checked by hand) |
 | MS7 | Deployment | `make` installs and deploys everything; `make check` passes | In progress (2026-12-15; on a fresh VM, `make` run from the host starts the VM and deploys; `make check` and every gate pass, 0 failures, agent run; open: M1 recorded by the human) |
-| MS8 | Mandatory validated (TS8) | Fresh VM: `make`, `make check`, M1–M10 all pass | Not started |
+| MS8 | Mandatory validated (TS8) | Fresh VM: `make`, `make check`, M1–M10 all pass | In progress (2026-12-15; plan in §4) |
 | MS9 | Bonus | Starts only after MS8 | Blocked by MS8 |
 
 MS2 so far: Makefile, install and deploy scripts, namespaces with default-deny ingress,
@@ -79,4 +79,42 @@ gateway addresses on their own rows (`DESIGN.md` §7).
 
 The Landlock PoC must not be run again (G2). PoC Ingresses use the product hostnames (`grafana.lgtm.local`,
 `ipfs.lgtm.local`); remove the PoC namespaces before product routes are deployed.
-Each PoC is deleted once its implementation lands (TS22).
+Each PoC is deleted once its implementation lands (TS22); done 2026-12-15 except `poc/wasmtime-go/`.
+
+## 4. MS8 plan
+
+Written by Codex (`agent-workflow.md` §11), approved by the human on 2026-12-15. No new features: MS8 validates the
+mandatory part on a fresh VM and collects the evidence.
+
+| # | Owner | Task | Done when |
+|---|---|---|---|
+| 1 | Human | Approve the plan and the revision to validate | Done (2026-12-15) |
+| 2 | Claude | Record the plan; separate the revision from uncommitted changes | Done (2026-12-15) |
+| 3 | Claude | Compare the subject, specifications, `DESIGN.md` and `rules/testing.md` §4 with the code, manifests and dashboards | Done (2026-12-15) |
+| 4 | Claude | Check the gate scripts and `poc/`; report TS22 cleanup candidates and the N1–N3 record difference | Done (2026-12-15) |
+| 5 | Human | Decide the mismatches, the PoC files to keep and the changes needed | Done (2026-12-15) |
+| 6 | Claude | Update the AI usage in `README.md`; fix approved mandatory defects only, with review (`agent-workflow.md` §3) | Done (2026-12-15) |
+| 7 | Claude | Development VM: `make lint`, `test`, `test-integration`, `scan`; also `deploy` and `check` after a deployment change | Done (2026-12-15); every target exits 0 |
+| 8 | Human | Fresh VM: `make` from the host, then `kubectl get pods -A` | Deployed without manual steps; every pod Ready (M1) |
+| 9 | Claude | Same VM: `make check` | 0 failures |
+| 10 | Human | Perform M1–M10 and record them in `validation.md` §1 | Every item has a result and a date |
+| 11 | Claude | Compare the automated and recorded results with `rules/testing.md` §4 | No missing, failed or mixed-revision evidence |
+| 12 | Human | Record the "Mandatory validated" gate in `validation.md` §2; approve closing MS2 and MS5–MS8 | TS8 recorded as passed |
+| 13 | Claude | Synchronise this file and the related documents | Status and records agree |
+
+Decided with the plan (2026-12-15):
+
+- Revision: `31f011c` plus the approved document changes. A later product change moves the revision, and tasks 7–11 are
+  repeated on the new one.
+- MS2, MS5, MS6 and MS7 close together with MS8, on the evidence of the same fresh-VM run.
+- The human records N1–N3 in `validation.md` §3 from the fresh-VM run of task 9.
+- PoC code is removed under TS22; the evidence and references still needed are kept.
+
+Decided in task 5 (2026-12-15):
+
+- The pre-loaded example demonstrates the language, and an example selector adds programs that succeed, fail and reach
+  the limits (`DESIGN.md` §4). This product change moves the revision to validate past `31f011c`.
+- `poc/wasmtime-go/` stays for the A9 re-tests; the other six PoCs are removed, with their results in `docs/poc/`.
+- A new development VM replaces the previous one, whose files are not on this computer.
+
+No run request is sent from a browser while `make check` runs: TS16 compares exact counter changes.

@@ -111,6 +111,7 @@ dates in `docs/specifications/`.
   scans.
 - **Codex and Gemini**: read-only reviewers. Codex reviewed diffs, and Gemini checked consistency across the
   repository (`agent-workflow.md`). Claude applied or rejected each finding with a recorded reason.
+- **Codex**: also wrote the plan of the final validation milestone (MS8), which the humans approved before work started.
 - **Humans**: approved each runtime dependency and every commit, and performed and recorded the manual validation
   (`docs/validation.md`).
 
