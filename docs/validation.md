@@ -9,16 +9,19 @@ Result values: `pass`, `fail`, `not run`.
 
 | # | Item | Procedure | Expected result | Result | Date |
 |---|---|---|---|---|---|
-| M1 | Fresh-VM deployment | New VM → `make` → `kubectl get pods -A` | Completes without manual steps; all pods Ready | not run | — |
+| M1 | Fresh-VM deployment | New VM → `make` → `kubectl get pods -A` | Completes without manual steps; all pods Ready | pass | 2026-12-15 |
 | M2 | Public gateway | Run a program; open `https://ipfs.orbitor.dev/ipfs/<CID>` from a different device and network | Directory with source and output, same content as `ipfs.lgtm.local` | not run | — |
 | M3 | Dashboard 1 data | Open the metrics dashboard after `make check` | Successful, failed and total execution panels show data | not run | — |
 | M4 | Dashboard 2 data | Open the traces dashboard after `make check` | Trace duration over time, slowest executions, mean and longest duration panels show data | not run | — |
 | M5 | Logs for this span | Open a trace from M4 → a span → "Logs for this span" | Correlated logs of that span are shown | not run | — |
 | M6 | Exemplar → trace | Click an exemplar on a duration graph | The corresponding trace opens | not run | — |
 | M7 | Frontend | Load `lgtm.local` and run the pre-loaded example, a compile error and a runtime error | Editor, pre-loaded example, Run button, execution feedback, error display, output display and IPFS link all present and working | not run | — |
-| M8 | README | Compare `README.md` with subject ch. VI | Italic first line, Description, Instructions, Resources with AI usage | not run | — |
-| M9 | No cloud services | Review manifests, configuration and Makefile for external service dependencies | Everything runs inside the VM; only the public IPFS swarm is external | not run | — |
-| M10 | Repository content | Compare the repository with `infrastructure.md` §10 | Every listed file and directory present | not run | — |
+| M8 | README | Compare `README.md` with subject ch. VI | Italic first line, Description, Instructions, Resources with AI usage | pass | 2026-12-15 |
+| M9 | No cloud services | Review manifests, configuration and Makefile for external service dependencies | Everything runs inside the VM; only the public IPFS swarm is external | pass | 2026-12-15 |
+| M10 | Repository content | Compare the repository with `infrastructure.md` §10 | Every listed file and directory present | pass | 2026-12-15 |
+
+M1, M8, M9 and M10 were recorded by the agent on the human's explicit delegation (2026-12-15), for revision `39bd508`.
+M1: the human ran `make` on a new VM, and the agent read the output. M8–M10: the agent compared the files.
 
 ## 2. Gate runs
 
@@ -31,6 +34,7 @@ Result values: `pass`, `fail`, `not run`.
 
 Details live in the owning specification section; this table is the summary.
 A2, A9 and R4 were recorded by the agent on the human's explicit delegation after reviewing the results (2026-12-11).
+N1–N3 were recorded the same way (2026-12-15) from `make check` on the new VM at `39bd508`: 73 checks, 0 failures.
 
 | Item | Specification | Result | Date |
 |---|---|---|---|
@@ -42,6 +46,6 @@ A2, A9 and R4 were recorded by the agent on the human's explicit delegation afte
 | B5 Landlock for the compiler | `rules/security.md` §1 | pass | 2026-12-11 |
 | O4 end-to-end exemplar path | `observability.md` §9 | pass | 2026-12-11 |
 | K1 Kubo image under the security context | `rules/security.md` §4 | pass | 2026-12-10 |
-| NetworkPolicy enforcement (N1–N3) | `infrastructure.md` §7 | not run | — |
+| NetworkPolicy enforcement (N1–N3) | `infrastructure.md` §7 | pass | 2026-12-15 |
 | Deep IPFS DI1–DI5 | `observability.md` §3.3 | not run | — |
 | Profiling PF1–PF6 | `observability.md` §7 | not run | — |
