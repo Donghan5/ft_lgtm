@@ -14,7 +14,7 @@
   "panels": [
     {
       "id": 1,
-      "type": "stat",
+      "type": "timeseries",
       "title": "Successful executions",
       "description": "Counted since the backend process started (code_executions_total, observability.md \u00a72.2).",
       "datasource": {
@@ -24,31 +24,39 @@
       "gridPos": {
         "x": 0,
         "y": 0,
-        "w": 8,
-        "h": 6
+        "w": 12,
+        "h": 9
       },
       "fieldConfig": {
         "defaults": {
           "unit": "none",
           "decimals": 0,
+          "min": 0,
           "color": {
             "mode": "fixed",
-            "fixedColor": "text"
+            "fixedColor": "green"
+          },
+          "custom": {
+            "lineWidth": 2,
+            "lineInterpolation": "stepAfter",
+            "fillOpacity": 50,
+            "gradientMode": "opacity",
+            "showPoints": "never"
           }
         },
         "overrides": []
       },
       "options": {
-        "reduceOptions": {
+        "tooltip": {
+          "mode": "single"
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
           "calcs": [
             "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "colorMode": "none",
-        "graphMode": "none",
-        "textMode": "value"
+          ]
+        }
       },
       "targets": [
         {
@@ -58,14 +66,15 @@
             "uid": "mimir"
           },
           "expr": "sum(code_executions_total{status=\"success\"}) or vector(0)",
-          "instant": true,
-          "range": false
+          "instant": false,
+          "range": true,
+          "legendFormat": "Successful executions"
         }
       ]
     },
     {
       "id": 2,
-      "type": "stat",
+      "type": "timeseries",
       "title": "Failed executions",
       "description": "Counted since the backend process started (code_executions_total, observability.md \u00a72.2).",
       "datasource": {
@@ -73,33 +82,41 @@
         "uid": "mimir"
       },
       "gridPos": {
-        "x": 8,
+        "x": 12,
         "y": 0,
-        "w": 8,
-        "h": 6
+        "w": 12,
+        "h": 9
       },
       "fieldConfig": {
         "defaults": {
           "unit": "none",
           "decimals": 0,
+          "min": 0,
           "color": {
             "mode": "fixed",
-            "fixedColor": "text"
+            "fixedColor": "red"
+          },
+          "custom": {
+            "lineWidth": 2,
+            "lineInterpolation": "stepAfter",
+            "fillOpacity": 50,
+            "gradientMode": "opacity",
+            "showPoints": "never"
           }
         },
         "overrides": []
       },
       "options": {
-        "reduceOptions": {
+        "tooltip": {
+          "mode": "single"
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
           "calcs": [
             "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "colorMode": "none",
-        "graphMode": "none",
-        "textMode": "value"
+          ]
+        }
       },
       "targets": [
         {
@@ -109,14 +126,15 @@
             "uid": "mimir"
           },
           "expr": "sum(code_executions_total{status=\"failure\"}) or vector(0)",
-          "instant": true,
-          "range": false
+          "instant": false,
+          "range": true,
+          "legendFormat": "Failed executions"
         }
       ]
     },
     {
       "id": 3,
-      "type": "stat",
+      "type": "timeseries",
       "title": "Total executions",
       "description": "Counted since the backend process started (code_executions_total, observability.md \u00a72.2). Total = successful + failed.",
       "datasource": {
@@ -124,33 +142,41 @@
         "uid": "mimir"
       },
       "gridPos": {
-        "x": 16,
-        "y": 0,
-        "w": 8,
-        "h": 6
+        "x": 0,
+        "y": 9,
+        "w": 24,
+        "h": 10
       },
       "fieldConfig": {
         "defaults": {
           "unit": "none",
           "decimals": 0,
+          "min": 0,
           "color": {
             "mode": "fixed",
-            "fixedColor": "text"
+            "fixedColor": "purple"
+          },
+          "custom": {
+            "lineWidth": 2,
+            "lineInterpolation": "stepAfter",
+            "fillOpacity": 50,
+            "gradientMode": "opacity",
+            "showPoints": "never"
           }
         },
         "overrides": []
       },
       "options": {
-        "reduceOptions": {
+        "tooltip": {
+          "mode": "single"
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
           "calcs": [
             "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "colorMode": "none",
-        "graphMode": "none",
-        "textMode": "value"
+          ]
+        }
       },
       "targets": [
         {
@@ -160,8 +186,9 @@
             "uid": "mimir"
           },
           "expr": "sum(code_executions_total) or vector(0)",
-          "instant": true,
-          "range": false
+          "instant": false,
+          "range": true,
+          "legendFormat": "Total executions"
         }
       ]
     }

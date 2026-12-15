@@ -85,7 +85,7 @@ A requirement is complete (L3) only when every evidence item in its row is satis
 | Traces | Root, compilation, execution and IPFS upload spans; errors marked; code identifier | Tempo through Grafana (TS16): span names, error status on a failing run, `source.hash` on every run including failures, `ipfs.cid` on successful uploads | A |
 | Metrics | Successful, failed and total executions | Mimir through Grafana (TS16): values change by the expected delta across the smoke runs | A |
 | Dashboards | Dashboard 1 (3 panels), Dashboard 2 (4 panels) | Dashboards provisioned (A); every panel shows data (M) | A + M |
-| Correlation | "Logs for this span"; exemplar on a duration graph opens the trace | Both clicked in Grafana | M |
+| Correlation | "Logs for this span"; exemplar on a duration graph opens the trace | Through Grafana (TS16): every span of the smoke traces has a log record with its span ID, and an exemplar of the duration histogram leads to its trace (A); both clicked in Grafana (M) | A + M |
 | Stack | Grafana, Loki, Tempo, Mimir and OpenTelemetry Collector deployed | All five workloads Ready | A |
 | Constraints | No cloud services; everything runs inside the VM | Manual checklist | M |
 | Delivery | Repository contains Makefile, README, manifests and configuration, frontend and backend source, dashboards | Manual checklist (`infrastructure.md` §10) | M |
@@ -96,7 +96,7 @@ A requirement is complete (L3) only when every evidence item in its row is satis
 
 | ID | Rule | Level |
 |---|---|---|
-| TS16 | The smoke script uses shell, `curl` and `jq` only. Tempo and Mimir are queried through the Grafana HTTP API by a one-shot in-cluster Job (`curlimages/curl`, K1) in Grafana's namespace; the Grafana password reaches the Job only as a Secret reference and is never printed, and the host parses the Job output with `jq`. `kubectl port-forward` is not used: it can bypass network policies | MUST |
+| TS16 | The smoke script uses shell, `curl` and `jq` only. Tempo, Mimir and Loki are queried through the Grafana HTTP API by a one-shot in-cluster Job (`curlimages/curl`, K1) in Grafana's namespace; the Grafana password reaches the Job only as a Secret reference and is never printed, and the host parses the Job output with `jq`. `kubectl port-forward` is not used: it can bypass network policies | MUST |
 | TS17 | Every deny check is paired with a positive control on the same target through an allowed path; a deny check without its control does not count | MUST |
 | TS18 | Deny checks run from a one-shot probe pod (`curlimages/curl` pinned by digest, K1 security context) deleted after the test | MUST |
 | TS19 | The backend Service selector requires one label beyond the backend NetworkPolicy selector, so a probe carrying only the policy labels never becomes a Service endpoint | MUST |

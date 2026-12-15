@@ -144,7 +144,7 @@ has_security_headers() {
   fi
 }
 
-# --- TS16: Tempo and Mimir through the Grafana HTTP API, from a one-shot Job ---
+# --- TS16: Tempo, Mimir and Loki through the Grafana HTTP API, from a one-shot Job ---
 
 # Runs the smoke Job once and keeps its output lines as $work/telemetry.jsonl. Traces are searched from the start of
 # this check only, so an earlier run of the same fixture cannot stand in for this one.
@@ -207,6 +207,33 @@ trace_matches() {
          else (map(select(.name == "ipfs.upload")) | first | .attributes["ipfs.cid"] == $cid) end)' >/dev/null
 }
 
+# Every span of the trace found for a source hash has the log record of its own stage with its span ID, so the log link
+# of each span finds it. Tempo returns span IDs in base64, Loki in hex.
+readonly SPAN_LOGS_MATCH='
+  def digit: if . >= 97 then . - 71 elif . >= 65 then . - 65 elif . >= 48 then . + 4 elif . == 43 then 62 else 63 end;
+  def bits($width): . as $n | [range($width - 1; -1; -1) | ($n / pow(2; .) | floor) % 2];
+  def hex: [explode[] | select(. != 61) | digit | bits(6)[]] as $bits
+    | [range(0; 16) | $bits[. * 4:. * 4 + 4] | reduce .[] as $bit (0; . * 2 + $bit) | "0123456789abcdef"[.:. + 1]] | add;
+  ([.[] | select(.kind == "trace" and .hash == $hash) | .body | .. | objects | select(has("spanId") and has("name"))
+    | {event: (if .name == "POST /api/run" then "request" else .name end), span_id: (.spanId | hex)}] | unique) as $spans
+  | ([.[] | select(.kind == "logs" and .hash == $hash) | .body.data.result[]?.stream | {event, span_id}] | unique) as $logs
+  | ($spans | length > 0) and $spans == $logs'
+
+logs_match() {
+  jq -se --arg hash "$(source_hash "$1")" "$SPAN_LOGS_MATCH" "$work/telemetry.jsonl" >/dev/null
+}
+
+exemplar_opens_a_trace() {
+  jq -se '([.[] | select(.kind == "exemplars") | .body.data[]?.exemplars[]?.labels.trace_id]) as $ids
+    | any(.[]; .kind == "exemplar" and (.hash | IN($ids[]))
+        and ([.body | .. | objects | select(has("spanId")) | .name] | index("POST /api/run") != null))' \
+    "$work/telemetry.jsonl" >/dev/null
+}
+
+correlation_arrived() {
+  logs_match success && logs_match compile_error && logs_match trap && exemplar_opens_a_trace
+}
+
 # Both dashboards are provisioned with their panels (rules/testing.md §4, Dashboards row).
 dashboards_are_provisioned() {
   jq -se 'map(select(.kind == "dashboard")) | map({key: .uid, value: (.body.dashboard.panels // [] | length)})
@@ -218,22 +245,23 @@ datasources_are_healthy() {
 }
 
 # Waits until the counters moved by the smoke runs' delta (1 success; compile error, trap, the three limits and the two
-# denied imports are 7 failures) and every smoke trace is searchable.
+# denied imports are 7 failures) and every smoke trace is searchable. Then it also waits for the logs and an exemplar, which have steps of their own.
 telemetry_arrived() {
-  local before=$1 hashes=$2 attempt after
+  local before=$1 hashes=$2 attempt after arrived
   for ((attempt = 1; attempt <= TELEMETRY_ATTEMPTS; attempt++)); do
     sleep "$TELEMETRY_PAUSE"
+    arrived=1
     query_telemetry "$hashes" || continue
     after=$(executions_by_status)
     if jq -ne --argjson b "$before" --argjson a "$after" \
       '(($a.success // 0) - ($b.success // 0)) == 1 and (($a.failure // 0) - ($b.failure // 0)) == 7' >/dev/null &&
       jq -se 'map(select(.kind == "trace")) | all(.body != null)' "$work/telemetry.jsonl" >/dev/null; then
-      echo "      executions before $before, after $after"
-      return 0
+      arrived=0
+      correlation_arrived && break
     fi
   done
   echo "      executions before $before, after ${after:-unknown}"
-  return 1
+  return "$arrived"
 }
 
 # --- TS17-TS19: deny tests from one-shot probe pods, each paired with a positive control ---
@@ -349,6 +377,10 @@ main() {
     "compilation execution ipfs.upload" ""
   step "TS16 trace: compile error marks the compilation span" trace_matches compile_error compilation compilation
   step "TS16 trace: runtime trap marks the execution span" trace_matches trap "compilation execution" execution
+  for name in success compile_error trap; do
+    step "TS16 logs: every span of the $name trace has its log record" logs_match "$name"
+  done
+  step "TS16 exemplar: a duration exemplar leads to its trace" exemplar_opens_a_trace
   step "dashboards provisioned: 3 and 4 panels" dashboards_are_provisioned
   deny_tests
   check_examples

@@ -16,7 +16,7 @@
       "id": 1,
       "type": "timeseries",
       "title": "Execution duration over time",
-      "description": "Root span (POST /api/run) duration, p50 and p95 from code_execution_request_duration. Points are exemplars: click one to open its trace.",
+      "description": "Root span (POST /api/run) duration, p50 and p95 estimated from the histogram buckets of code_execution_request_duration, so a line can lie above the longest run. Points are exemplars: click one to open its trace. While there are no requests, the lines show the percentiles since the backend started.",
       "datasource": {
         "type": "prometheus",
         "uid": "mimir"
@@ -35,7 +35,38 @@
             "axisSoftMax": 5
           }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "p50"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "light-blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "p95"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "tooltip": {
@@ -92,7 +123,7 @@
           "decimals": 3,
           "color": {
             "mode": "fixed",
-            "fixedColor": "text"
+            "fixedColor": "green"
           }
         },
         "overrides": []
@@ -105,7 +136,7 @@
           "fields": "",
           "values": false
         },
-        "colorMode": "none",
+        "colorMode": "value",
         "graphMode": "none",
         "textMode": "value"
       },
@@ -124,9 +155,9 @@
     },
     {
       "id": 3,
-      "type": "table",
+      "type": "stat",
       "title": "Longest execution duration",
-      "description": "Longest root span in the time range, from Tempo: a histogram cannot give an exact maximum. Click the trace ID to open it.",
+      "description": "Longest root span in the time range, from Tempo: a histogram cannot give an exact maximum. Exact up to 5000 executions in the range. Its trace is the first row of Slowest executions.",
       "datasource": {
         "type": "tempo",
         "uid": "tempo"
@@ -146,42 +177,39 @@
           },
           "queryType": "traceql",
           "query": "{ span:name = \"POST /api/run\" && span.run.outcome != \"invalid_request\" && span.run.outcome != \"busy\" }",
-          "limit": 500,
+          "limit": 5000,
           "tableType": "traces"
         }
       ],
-      "transformations": [
-        {
-          "id": "sortBy",
-          "options": {
-            "sort": [
-              {
-                "field": "Duration",
-                "desc": true
-              }
-            ]
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "decimals": 3,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "red"
           }
         },
-        {
-          "id": "limit",
-          "options": {
-            "limitField": 1
-          }
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {},
         "overrides": []
       },
       "options": {
-        "showHeader": true
+        "reduceOptions": {
+          "calcs": [
+            "max"
+          ],
+          "fields": "/^Duration$/",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
       }
     },
     {
       "id": 4,
       "type": "table",
       "title": "Slowest executions",
-      "description": "The ten slowest root spans in the time range, from Tempo, one trace link per row.",
+      "description": "The ten slowest root spans in the time range, from Tempo, one trace link per row. Exact up to 5000 executions in the range.",
       "datasource": {
         "type": "tempo",
         "uid": "tempo"
@@ -201,7 +229,7 @@
           },
           "queryType": "traceql",
           "query": "{ span:name = \"POST /api/run\" && span.run.outcome != \"invalid_request\" && span.run.outcome != \"busy\" }",
-          "limit": 500,
+          "limit": 5000,
           "tableType": "traces"
         }
       ],

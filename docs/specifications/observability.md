@@ -196,6 +196,9 @@ Pyroscope (**P**). Dashboard JSON lives in `dashboards/`; provisioning (C, 2026-
 | Short URL generation and resolution outcomes | Mimir | C (bonus) |
 | Independent in-cluster peer retrieval latency p50 / p95 and verification failures; exemplars → verification trace | Mimir | C (bonus) |
 
+The three mandatory panels are time series of the cumulative counters since the backend started: green, red and purple,
+as in the subject's reference image (C, 2026-12-15).
+
 Execution slots in use and execution rejections are defined metrics (§2.1) without an assigned panel.
 
 ### 5.2 Traces dashboard (mandatory)
@@ -213,7 +216,11 @@ Sources (C, 2026-12-14); every panel measures the root span (§2.2):
 |---|---|
 | Duration over time | Mimir: p50 / p95 of `code_execution_request_duration`, with exemplars |
 | Mean execution duration | Mimir: `sum / count` of the same histogram, `status!="rejected"` |
-| Longest execution duration, slowest executions | Tempo: TraceQL search of root spans sorted by duration, one trace link per row; a histogram cannot give an exact maximum |
+| Slowest executions | Tempo: TraceQL search of root spans sorted by duration, one trace link per row |
+| Longest execution duration | Tempo: the maximum duration of the same search, as one number; a histogram cannot give an exact maximum. Its trace is the first row of the slowest executions (C, 2026-12-15) |
+
+Tempo returns the first matches it finds, not the slowest, so both Tempo panels are exact up to their search limit of
+5000 executions in the time range.
 
 ### 5.3 Infrastructure dashboard (bonus)
 
