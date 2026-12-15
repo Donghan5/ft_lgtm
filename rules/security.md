@@ -58,7 +58,7 @@ Two layers: the post-compile import check (`application.md` §4) and the runtime
 
 | ID | Rule | Level |
 |---|---|---|
-| K1 | Frontend, backend, IPFS node and verification peer: `runAsNonRoot`, `allowPrivilegeEscalation: false`, `capabilities.drop: [ALL]`, `seccompProfile: RuntimeDefault`, `readOnlyRootFilesystem: true`. Writable paths only through emptyDir or PVC; the workspace emptyDir has a `sizeLimit`. The backend runs as UID 10050, which no other workload uses (B4, 2026-12-11). The Kubo image runs under these settings (**C**, 2026-12-11; `poc/ipfs-k8s/`) | MUST |
+| K1 | Frontend, backend, IPFS node and verification peer: `runAsNonRoot`, `allowPrivilegeEscalation: false`, `capabilities.drop: [ALL]`, `seccompProfile: RuntimeDefault`, `readOnlyRootFilesystem: true`. Writable paths only through emptyDir or PVC; the workspace emptyDir has a `sizeLimit`. The backend runs as UID 10050, which no other workload uses (B4, 2026-12-11). The Kubo image runs under these settings (**C**, 2026-12-11; `docs/poc/ipfs-k8s.md`) | MUST |
 | K2 | Third-party workloads (Grafana, Loki, Tempo, Mimir, Collector, kube-state-metrics, Node Exporter) keep upstream defaults; every setting weaker than K1 is listed in the table below with its reason | MUST |
 | K3 | `automountServiceAccountToken: false`, except the Collector and kube-state-metrics | MUST |
 | K4 | RBAC verbs are `get`, `list`, `watch` only; no wildcards; no access to `secrets`. Only the two bindings in `infrastructure.md` §7 exist | MUST |

@@ -174,11 +174,12 @@ VM 안에서 (`vagrant ssh`):
 
 ```sh
 cd /vagrant/poc/wasmtime-go
+./setup-wasi-sdk.sh
 ./setup.sh
 ./run.sh
 ```
 
-A2의 wasi-sdk(`~/a2`)가 필요하다. `run.sh`는 15분쯤 걸린다.
+`setup-wasi-sdk.sh`가 wasi-sdk 34.0을 `~/a2`에 설치한다(2026-12-15, A2 PoC 삭제로 옮김). `run.sh`는 15분쯤 걸린다.
 원본 로그: `logs/full.log` (51.0.1로 실행한 전체와 race 검사). 모든 테스트 통과, data race 없음.
 §2~§5의 수치는 교체 전 51.0.0에서 측정했다.
 

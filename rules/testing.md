@@ -119,7 +119,7 @@ Integrations drawn in the Mermaid diagrams are not validated by being drawn.
 | ID | Rule | Level |
 |---|---|---|
 | TS21 | Deep IPFS Integration and Performance Profiling each require an isolated PoC that passes its gates before implementation | MUST |
-| TS22 | PoC code lives in `poc/<name>/`, outside the product tree and outside the Makefile build; it runs in a separate cluster namespace without relaxing any security setting (G2); it is deleted once the implementation lands | MUST |
+| TS22 | PoC code lives in `poc/<name>/`, outside the product tree and outside the Makefile build; it runs in a separate cluster namespace without relaxing any security setting (G2); it is deleted once the implementation lands. Exception (human decision 2026-12-15): `poc/wasmtime-go/` stays, because `docs/reminders.md` requires re-running its A9 tests. Results of removed PoCs: `docs/poc/` | MUST |
 | TS23 | PoC results (pinned versions, observations, verdict per gate, date) are recorded in the owning specification section and summarised in `docs/validation.md` | MUST |
 | TS24 | Bonus PoCs start only after "mandatory validated". PoCs blocking the mandatory part come first: A2, A8, A9, A10, R4, B5 | MUST |
 | TS25 | On partial failure the agent presents results and options and stops; the human decides. No agent-chosen workaround, and a half-working bonus is not the default (subject: bonus must be production-quality) | MUST |

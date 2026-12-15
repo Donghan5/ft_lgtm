@@ -158,7 +158,7 @@ source cap fits under the body cap.
 
 ### 4.1 A2 PoC observations for C (2026-12-10)
 
-Code: `poc/a2-toolchain/`. Versions: wasi-sdk 34.0
+Code: `poc/a2-toolchain/` at commit `31f011c` (removed 2026-12-15, TS22). Versions: wasi-sdk 34.0
 (clang 23.1.0), Wasmtime CLI 51.0.1, target `wasm32-wasip1`, project VM. Not covered: the Go bindings and the backend container.
 
 | Item | Observation |
@@ -173,7 +173,7 @@ Code: `poc/a2-toolchain/`. Versions: wasi-sdk 34.0
 
 ### 4.2 B5 PoC observations (2026-12-11)
 
-Code: `poc/landlock/`. Versions: Linux 6.8.0-86 (Landlock ABI 4), k3s v1.37.3, wasi-sdk 34.0, Go 1.27.5,
+Results: [`../poc/landlock.md`](../poc/landlock.md) (code removed 2026-12-15, TS22). Versions: Linux 6.8.0-86 (Landlock ABI 4), k3s v1.37.3, wasi-sdk 34.0, Go 1.27.5,
 `golang.org/x/sys` v0.50.0, in a pod under the K1 security context. Not covered: the toolchain inside the backend image.
 
 | Item | Observation |

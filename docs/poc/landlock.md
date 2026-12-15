@@ -1,5 +1,8 @@
 # B5 컴파일러 Landlock PoC 결과
 
+> PoC code and logs were removed after the implementation landed (TS22, 2026-12-15). Paths below refer to
+> `poc/landlock/` at commit `31f011c`: `git show 31f011c:poc/landlock/<file>`.
+
 2026-12-11. VM(Linux 6.8.0-86) 안 k3s의 Pod에서 실행. wasi-sdk 34.0, Go 1.27.5, `golang.org/x/sys` v0.50.0.
 Pod는 K1 설정(비루트 uid 10050, capability 없음, `RuntimeDefault` seccomp, 읽기 전용 루트)이다.
 결정은 §6. `docs/validation.md`는 사람이 기록한다.

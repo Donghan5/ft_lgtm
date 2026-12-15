@@ -1,5 +1,8 @@
 # Exporter-side batching in Collector 0.167.0 (observability.md §4)
 
+> PoC code and logs were removed after the implementation landed (TS22, 2026-12-15). Paths below refer to
+> `poc/collector-batching/` at commit `31f011c`: `git show 31f011c:poc/collector-batching/<file>`.
+
 Question (observability.md §4, **V**): does exporter-side batching replace the deprecated `batch` processor?
 
 Run 2026-12-14 in the project VM, `otel/opentelemetry-collector-contrib:0.167.0` (pinned digest), `./run.sh`.

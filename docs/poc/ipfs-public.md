@@ -1,5 +1,8 @@
 # IPFS 공개 접근 PoC 결과
 
+> PoC code and logs were removed after the implementation landed (TS22, 2026-12-15). Paths below refer to
+> `poc/ipfs-public/` at commit `31f011c`: `git show 31f011c:poc/ipfs-public/<file>`.
+
 2026-12-10. 프로젝트 VM(VirtualBox NAT), 호스트는 휴대폰 핫스팟으로 보이는 망(IPv4 NAT), Kubo v0.43.2 기본 설정.
 VM과 네트워크 설정은 바꾸지 않았다. 판정은 에이전트의 제안이며 `docs/validation.md`는 바꾸지 않았다.
 

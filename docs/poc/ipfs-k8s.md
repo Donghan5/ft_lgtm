@@ -1,5 +1,8 @@
 # Kubernetes 위 IPFS PoC 결과
 
+> PoC code and logs were removed after the implementation landed (TS22, 2026-12-15). Paths below refer to
+> `poc/ipfs-k8s/` at commit `31f011c`: `git show 31f011c:poc/ipfs-k8s/<file>`.
+
 2026-12-10, 학교 Wi-Fi. VM 안의 k3s v1.37.3+k3s1, Kubo v0.43.2. 클라우드나 외부 서버를 쓰지 않는다.
 판정은 에이전트의 제안이며 `docs/validation.md`와 스펙 상태는 바꾸지 않았다. 코드 리뷰는 받지 않았다.
 

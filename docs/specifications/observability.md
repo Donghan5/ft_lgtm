@@ -174,7 +174,7 @@ Validation gate (PoC required): [`rules/testing.md` §6.1](../../rules/testing.m
 
 OTLP transport (C, 2026-12-14): gRPC from the backend to the Collector Service on port 4317 (ClusterIP). Processors:
 `memory_limiter`, then batching. **V**: whether exporter-side batching replaces the `batch` processor, which logs a
-deprecation warning in 0.167.0 (§6.1.1). PoC 2026-12-14 (`poc/collector-batching/RESULTS.md`): `sending_queue.batch`
+deprecation warning in 0.167.0 (§6.1.1). PoC 2026-12-14 ([`../poc/collector-batching.md`](../poc/collector-batching.md)): `sending_queue.batch`
 on the exporter is accepted and starts without the warning; delivery through it is not yet measured. Proposal (**P**):
 switch the three exporters to it after delivery is checked in the cluster.
 Scrape endpoints and RBAC: [infrastructure.md §7–8](infrastructure.md#8-infrastructure-metric-sources-bonus).
@@ -238,7 +238,7 @@ Status: C.
 
 #### 6.1.1 O4 PoC observations (2026-12-11)
 
-Code: `poc/exemplars/`. Versions: Mimir 3.2.7, Tempo 3.1.2, Loki 3.7.11, OpenTelemetry Collector contrib 0.167.0,
+Results: [`../poc/exemplars.md`](../poc/exemplars.md) (code removed 2026-12-15, TS22). Versions: Mimir 3.2.7, Tempo 3.1.2, Loki 3.7.11, OpenTelemetry Collector contrib 0.167.0,
 Grafana 13.4.0, OTel Go SDK 1.48.0, Go 1.27, k3s v1.37.3, project VM. The app simulates compile and run timings; it does
 not compile or execute code.
 

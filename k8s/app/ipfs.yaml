@@ -10,7 +10,7 @@ spec:
   resources: {requests: {storage: 4Gi}}
 ---
 # Pre-connects to the ipfs.orbitor.dev gateway node so a fresh node's content opens there without waiting for a relay
-# address (poc/ipfs-k8s/RESULTS.md §3.2, approved 2026-12-10).
+# address (docs/poc/ipfs-k8s.md §3.2, approved 2026-12-10).
 apiVersion: v1
 kind: ConfigMap
 metadata: {name: ipfs-init, namespace: app}

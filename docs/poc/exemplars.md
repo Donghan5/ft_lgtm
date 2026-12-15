@@ -1,5 +1,8 @@
 # O4 exemplar PoC 결과
 
+> PoC code and logs were removed after the implementation landed (TS22, 2026-12-15). Paths below refer to
+> `poc/exemplars/` at commit `31f011c`: `git show 31f011c:poc/exemplars/<file>`.
+
 2026-12-11. VM 안의 k3s에서 실행. 사용자 승인으로 스펙의 O4를 C로 바꿨다(`docs/specifications/observability.md`). `docs/validation.md`는 사람이 기록한다.
 
 ## 1. 결론
