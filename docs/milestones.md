@@ -1,6 +1,6 @@
 # Milestones
 
-Status as of 2026-12-14. Milestones and their order approved on 2026-12-11.
+Status as of 2026-12-15. Milestones and their order approved on 2026-12-11.
 Completion criteria are owned by [`rules/testing.md`](../rules/testing.md) §4; manual results by
 [`validation.md`](validation.md). The prefix is MS because M1–M10 are manual checklist items.
 
@@ -15,7 +15,7 @@ Completion criteria are owned by [`rules/testing.md`](../rules/testing.md) §4; 
 | MS4 | IPFS | A successful run returns a CID for a directory with source and output | Done (2026-12-14; L1, adapter checked against the PoC Kubo; end-to-end in the cluster at MS7) |
 | MS5 | Frontend | The seven items of the subject, V.1.1, work (M7) | In progress (2026-12-14; served by the cluster at `lgtm.local`, M7 not yet recorded) |
 | MS6 | Observability | Both dashboards, logs for a span and exemplars work (M3–M6) | In progress (2026-12-14; TS16 passes in the cluster, M3–M6 not yet checked by hand) |
-| MS7 | Deployment | `make` installs and deploys everything; `make check` passes | In progress (2026-12-14; on a fresh VM `make` and `make check` pass, 0 failures, agent run; open: M1 recorded by the human) |
+| MS7 | Deployment | `make` installs and deploys everything; `make check` passes | In progress (2026-12-15; on a fresh VM, `make` run from the host starts the VM and deploys; `make check` and every gate pass, 0 failures, agent run; open: M1 recorded by the human) |
 | MS8 | Mandatory validated (TS8) | Fresh VM: `make`, `make check`, M1–M10 all pass | Not started |
 | MS9 | Bonus | Starts only after MS8 | Blocked by MS8 |
 
@@ -71,6 +71,11 @@ N1–N3 / TS19 deny tests and A9 under K1 in `make check`, the `ipfs.lgtm.local`
 (16.5 GB of 31 GB during the `make deploy` image builds, 10.5 GB before), `README.md` rewritten for subject ch. VI
 (M8 still to be recorded), and the temporary `make preview` targets removed now that `lgtm.local` serves the
 application.
+
+Resolved 2026-12-15: `make` on a host without root (42 school computers) runs every target inside the VM
+(`infrastructure.md` §2); the Traefik CRD wait no longer fails on a fresh cluster; `make test-integration` no longer
+fails goleak on telemetry exports left running after the shutdown flush; the share panel shows the local and public
+gateway addresses on their own rows (`DESIGN.md` §7).
 
 The Landlock PoC must not be run again (G2). PoC Ingresses use the product hostnames (`grafana.lgtm.local`,
 `ipfs.lgtm.local`); remove the PoC namespaces before product routes are deployed.
