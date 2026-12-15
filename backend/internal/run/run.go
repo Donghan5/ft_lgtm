@@ -114,9 +114,9 @@ func prepareWorkspaceRoot(root string) error {
 
 // Run returns a classified Result with a nil error, or an internal error. The slot and the workspace are released
 // before Run returns (rules/clean-code.md R1). Rejections and admitted executions are counted once each
-// (observability.md §2.2).
-// A panic below counts as a failed execution: the deferred count sees the zero Result.
-func (p *Pipeline) Run(ctx context.Context, request Request) (result Result, err error) {
+// (observability.md §2.2). Whether the execution succeeded is settled before the upload: a request that ends or panics
+// later is an internal error with a successful execution.
+func (p *Pipeline) Run(ctx context.Context, request Request) (Result, error) {
 	compiler, err := p.admit(request)
 	if err != nil {
 		p.CountRejection(ctx, rejectionReason(err))
@@ -130,11 +130,14 @@ func (p *Pipeline) Run(ctx context.Context, request Request) (result Result, err
 		return classify(err)
 	}
 	defer release()
-	defer func() { p.countExecution(ctx, result, err) }()
-	return p.runAdmitted(ctx, compiler, request)
+	status := executionFailure
+	defer func() { p.countExecution(ctx, status) }()
+	return p.runAdmitted(ctx, compiler, request, &status)
 }
 
-func (p *Pipeline) runAdmitted(ctx context.Context, compiler Compiler, request Request) (Result, error) {
+// runAdmitted sets status to success once the execution has succeeded.
+func (p *Pipeline) runAdmitted(ctx context.Context, compiler Compiler, request Request, status *string) (Result,
+	error) {
 	workspace, err := os.MkdirTemp(p.config.WorkspaceRoot, workspacePattern)
 	if err != nil {
 		return Result{}, fmt.Errorf("create workspace: %w", err)
@@ -152,6 +155,7 @@ func (p *Pipeline) runAdmitted(ctx context.Context, compiler Compiler, request R
 	if err != nil {
 		return classify(err)
 	}
+	*status = executionSuccess
 	cid, err := p.upload(ctx, code, []File{
 		{Name: compiler.SourceName(), Data: []byte(request.Source)},
 		{Name: stdoutFile, Data: execution.Stdout},

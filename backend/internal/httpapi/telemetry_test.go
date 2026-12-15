@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -33,6 +34,12 @@ type observedHandler struct {
 
 func newObservedHandler(t *testing.T, compiler fakeCompiler, runtime fakeRuntime) observedHandler {
 	t.Helper()
+	return newObservedHandlerWithUploader(t, compiler, runtime, uploads)
+}
+
+func newObservedHandlerWithUploader(t *testing.T, compiler fakeCompiler, runtime fakeRuntime,
+	uploader fakeUploader) observedHandler {
+	t.Helper()
 	spans := tracetest.NewInMemoryExporter()
 	tracer := sdktrace.NewTracerProvider(sdktrace.WithSyncer(spans)).Tracer("test")
 	reader := sdkmetric.NewManualReader()
@@ -42,7 +49,7 @@ func newObservedHandler(t *testing.T, compiler fakeCompiler, runtime fakeRuntime
 	config := run.Config{SourceLimit: 64, Slots: 1, UploadTimeout: time.Minute,
 		WorkspaceRoot: filepath.Join(t.TempDir(), "workspaces")}
 	ports := run.Ports{Compilers: map[run.Language]run.Compiler{"c": compiler}, Runtime: runtime,
-		Uploader: fakeUploader(uploads)}
+		Uploader: uploader}
 	pipeline, err := run.New(config, ports, run.Telemetry{Tracer: tracer, Meter: meter}, logger)
 	if err != nil {
 		t.Fatal(err)
@@ -93,6 +100,29 @@ func (o observedHandler) durations(t *testing.T) map[string]uint64 {
 				language, _ := point.Attributes.Value(run.AttributeLanguage)
 				status, _ := point.Attributes.Value(attributeStatus)
 				counts[language.String()+","+status.String()] += point.Count
+			}
+		}
+	}
+	return counts
+}
+
+// executions returns the execution counter by status.
+func (o observedHandler) executions(t *testing.T) map[string]int64 {
+	t.Helper()
+	var data metricdata.ResourceMetrics
+	if err := o.metrics.Collect(t.Context(), &data); err != nil {
+		t.Fatal(err)
+	}
+	counts := map[string]int64{}
+	for _, scope := range data.ScopeMetrics {
+		for _, m := range scope.Metrics {
+			sum, ok := m.Data.(metricdata.Sum[int64])
+			if !ok || m.Name != "code_executions" {
+				continue
+			}
+			for _, point := range sum.DataPoints {
+				status, _ := point.Attributes.Value(attributeStatus)
+				counts[status.String()] += point.Value
 			}
 		}
 	}
@@ -339,4 +369,30 @@ func TestStageSpanEndsOnPanic(t *testing.T) {
 		}
 	}
 	t.Fatal("compilation span not ended after a panic")
+}
+
+// TestPanicsAreCountedByTheExecutionOutcome covers observability.md §2.2: a panic before the execution succeeds is a
+// failed execution, a later one is not.
+func TestPanicsAreCountedByTheExecutionOutcome(t *testing.T) {
+	panicsCompiling := fakeCompiler(func(context.Context, string, string) ([]byte, error) { panic("injected") })
+	panicsUploading := fakeUploader(func(context.Context, []run.File) (string, error) { panic("injected") })
+	tests := map[string]struct {
+		compiler fakeCompiler
+		uploader fakeUploader
+		want     map[string]int64
+	}{
+		"compilation": {panicsCompiling, uploads, map[string]int64{"failure": 1}},
+		"upload":      {compiles, panicsUploading, map[string]int64{"success": 1}},
+	}
+	for name, test := range tests {
+		t.Run(name, func(t *testing.T) {
+			o := newObservedHandlerWithUploader(t, test.compiler, executes(run.Execution{}, nil), test.uploader)
+			if got := post(t, o.handler, jsonMediaType, `{"language":"c","source":""}`).Code; got != http.StatusInternalServerError {
+				t.Fatalf("status = %d, want 500", got)
+			}
+			if got := o.executions(t); !maps.Equal(got, test.want) {
+				t.Fatalf("executions = %v, want %v", got, test.want)
+			}
+		})
+	}
 }

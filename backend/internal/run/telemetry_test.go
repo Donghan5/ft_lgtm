@@ -308,6 +308,46 @@ func TestUploadResultsAreCounted(t *testing.T) {
 	}
 }
 
+// TestEndedUploadKeepsTheExecutionSuccessful covers observability.md §2.2: what happens after a successful execution
+// never changes how it is counted.
+func TestEndedUploadKeepsTheExecutionSuccessful(t *testing.T) {
+	waits := func(ctx context.Context) (string, error) {
+		<-ctx.Done()
+		return "", ctx.Err()
+	}
+	tests := map[string]struct {
+		upload func(ctx context.Context, cancel context.CancelFunc) (string, error)
+		limit  time.Duration
+		result string
+	}{
+		"request cancelled": {func(ctx context.Context, cancel context.CancelFunc) (string, error) {
+			cancel()
+			return waits(ctx)
+		}, time.Minute, "ipfs_uploads{failure}"},
+		"request deadline": {func(ctx context.Context, _ context.CancelFunc) (string, error) {
+			return waits(ctx)
+		}, 20 * time.Millisecond, "ipfs_uploads{timeout}"},
+	}
+	for name, test := range tests {
+		t.Run(name, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(t.Context(), test.limit)
+			defer cancel()
+			uploader := fakeUploader(func(upload context.Context, _ []File) (string, error) {
+				return test.upload(upload, cancel)
+			})
+			o := newObservedPipeline(t, Config{}, cPorts(compiles(helloModule()), executes(Execution{}, nil), uploader))
+			if result, err := o.pipeline.Run(ctx, Request{Language: "c"}); err == nil {
+				t.Fatalf("Run() = %+v, nil; want an internal error", result)
+			}
+			requireCounts(t, o.counts(t), map[string]int64{"code_executions{success}": 1, test.result: 1,
+				"code_execution_slots_in_use": 0})
+			if counted := o.counts(t)["code_executions{failure}"]; counted != 0 {
+				t.Errorf("code_executions{failure} = %d, want 0", counted)
+			}
+		})
+	}
+}
+
 // TestWorkspaceCleanupFailureIsCounted covers rules/clean-code.md R6: logged, counted, outcome unchanged.
 func TestWorkspaceCleanupFailureIsCounted(t *testing.T) {
 	var locked string
