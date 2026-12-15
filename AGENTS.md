@@ -1,7 +1,7 @@
 # AGENTS.md
 
 Primary entry point for every AI agent working on ft_lgtm: a code execution playground (C → WASM → WASI sandbox →
-IPFS) instrumented with OpenTelemetry and the LGTM stack, deployed on k3s inside one VM (42 subject `ft_lgtm.pdf`).
+IPFS) instrumented with OpenTelemetry and the LGTM stack, deployed on k3s inside one VM (42 subject `lgtm.pdf`).
 
 The human is the technical decision-maker. Agent roles, review flow and reviewer permissions are defined in
 [`agent-workflow.md`](agent-workflow.md) and are not repeated here.
@@ -9,7 +9,7 @@ The human is the technical decision-maker. Agent roles, review flow and reviewer
 ## 1. Instruction precedence
 
 1. Explicit instruction from the human in the current session
-2. Subject: `ft_lgtm.pdf` (mandatory requirements)
+2. Subject: `lgtm.pdf` (mandatory requirements)
 3. Approved architecture diagrams: `docs/architecture/*.mmd`
 4. Specifications: `docs/specifications/*.md`
 5. `AGENTS.md`
@@ -27,7 +27,7 @@ The human is the technical decision-maker. Agent roles, review flow and reviewer
 
 | Document | Holds |
 |---|---|
-| `ft_lgtm.pdf` | Subject: mandatory and bonus requirements, evaluation and README rules |
+| `lgtm.pdf` | Subject: mandatory and bonus requirements, evaluation and README rules |
 | `docs/architecture/*.mmd` | Approved design baseline (application, infrastructure, observability). Rendered `.png` files are derived |
 | `docs/specifications/*.md` | Detailed behaviour, status tags (legend: `application.md`), open questions, timeouts (`application.md` §6.1) |
 | `agent-workflow.md` | Roles, reviewer triggers, review pipeline, reviewer READ-ONLY enforcement, code-comment rules, constraints |

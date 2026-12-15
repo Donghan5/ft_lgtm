@@ -34,7 +34,7 @@ Before starting the interview, inspect the existing repository.
 
 Read the following files if available:
 
-- `ft_lgtm.pdf`
+- `lgtm.pdf`
 - `agent-workflow.md`
 - Existing `AGENTS.md` or `CLAUDE.md`
 - `application-flow-chart`
