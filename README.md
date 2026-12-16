@@ -38,6 +38,7 @@ From the repository on the host (no root needed there):
 make          # start the VM, then inside it: install packages, Docker Engine and k3s, add the hostnames to the VM's
               # /etc/hosts, build and deploy
 make check    # smoke runs, telemetry and network policy checks against the cluster
+make check-failures   # after make check: stops Kubo, then the OpenTelemetry Collector, checks the behaviour and restores each
 ```
 
 Run on the host, every target except `make browser` starts the VM with `vagrant up` and runs inside it through

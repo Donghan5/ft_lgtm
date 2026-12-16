@@ -5,9 +5,10 @@
 set -u
 grafana=http://grafana:3000
 # The network policy admitting a new pod can take a moment to apply, so a refused connection is retried. Errors go to
-# stderr, which the host keeps apart from the JSON lines.
+# stderr, which the host keeps apart from the JSON lines. An HTTP error fails the query: its body need not be JSON, e.g.
+# Tempo's 404 for an exemplar whose trace was dropped while the Collector was down (observability.md §8).
 query() {
-  curl -sS --max-time 10 --retry 5 --retry-connrefused --retry-delay 2 -u "admin:$GRAFANA_PASSWORD" "$@"
+  curl -sSf --max-time 10 --retry 5 --retry-connrefused --retry-delay 2 -u "admin:$GRAFANA_PASSWORD" "$@"
 }
 for uid in mimir loki tempo; do
   printf '{"kind":"health","uid":"%s","body":%s}\n' "$uid" \
@@ -19,8 +20,15 @@ done
 # Only samples since BACKEND_START, which excludes the previous backend pod: a restarted backend continues the same
 # series from 0, and the last sample of that pod would otherwise stand in for the count before the smoke runs.
 window=$(($(date +%s) - BACKEND_START))
-printf '{"kind":"executions","body":%s}\n' "$(query -G "$grafana/api/datasources/proxy/uid/mimir/api/v1/query" \
-  --data-urlencode "query=sum by (status) (last_over_time(code_executions_total[${window}s]))" || echo null)"
+print_metric() {
+  printf '{"kind":"%s","body":%s}\n' "$1" "$(query -G "$grafana/api/datasources/proxy/uid/mimir/api/v1/query" \
+    --data-urlencode "query=$2" || echo null)"
+}
+# When the oldest counter sample was taken: the counters read after this include every run that ended before it.
+# timestamp() returns the time of a sample only for a plain selector, and the evaluation time for any other expression.
+print_metric sampled_at "min(timestamp(code_executions_total) or timestamp(ipfs_uploads_total))"
+print_metric executions "sum by (status) (last_over_time(code_executions_total[${window}s]))"
+print_metric uploads "sum by (result) (last_over_time(ipfs_uploads_total[${window}s]))"
 print_trace() {
   printf '{"kind":"%s","hash":"%s","body":%s}\n' "$1" "$2" \
     "$(query "$grafana/api/datasources/proxy/uid/tempo/api/traces/$3" || echo null)"

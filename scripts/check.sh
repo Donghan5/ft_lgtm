@@ -3,37 +3,26 @@
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 source scripts/gate.sh
+source scripts/check/cluster.sh
 
 readonly INGRESS_ADDRESS=192.168.56.10
 readonly HOSTNAMES=(lgtm.local grafana.lgtm.local ipfs.lgtm.local)
-# A path per hostname that answers 200 only when its workload behind the ingress is up.
-declare -rA HEALTH_PATHS=([lgtm.local]=/ [grafana.lgtm.local]=/api/health [ipfs.lgtm.local]=/ipfs/bafkqaaa)
 readonly NAMESPACES=(app observability)
 readonly APP_WORKLOADS=(ipfs backend frontend)
 readonly OBSERVABILITY_WORKLOADS=(mimir loki tempo collector grafana)
-readonly FIXTURES=scripts/check/fixtures
 readonly EXAMPLES=frontend/src/examples
-readonly RUN_URL=http://lgtm.local/api/run
-readonly INGRESS_WAIT=30
-readonly GATEWAY_URL=http://ipfs.lgtm.local
-# Metrics reach Mimir after the SDK export interval (10 s) and remote write; traces after the batch timeouts.
-readonly TELEMETRY_ATTEMPTS=12
-# Seconds after the backend container start from which its samples are counted: after the final export of the previous
-# pod, which can fall in the same second as the start, and before its own first export at 10 s.
-readonly COUNTER_WINDOW_OFFSET=5
-readonly TELEMETRY_PAUSE=10
+# The eight runs of the TS16 counter delta by the stage that ends them. Every other run adds to the counters, so it
+# comes after the comparison.
+readonly FAILED_COMPILATIONS=(compile_error filesystem network)
+readonly FAILED_EXECUTIONS=(trap time output memory)
+readonly SMOKE_RUNS=(success "${FAILED_COMPILATIONS[@]}" "${FAILED_EXECUTIONS[@]}")
 readonly EXTERNAL_URL=https://1.1.1.1/
 
 work=$(mktemp -d) || exit 1
 trap 'rm -rf "$work"; cleanup_cluster_objects' EXIT
 
-kube() {
-  sudo k3s kubectl "$@"
-}
-
 cleanup_cluster_objects() {
-  kube -n observability delete job smoke-query --ignore-not-found --wait=false >/dev/null 2>&1
-  kube -n observability delete configmap smoke-query --ignore-not-found >/dev/null 2>&1
+  delete_smoke_query
   kube delete pod -A -l ft-lgtm-probe=true --ignore-not-found --wait=false >/dev/null 2>&1
 }
 
@@ -54,39 +43,7 @@ resolves_to_ingress() {
   [[ $(getent ahostsv4 "$1" | awk 'NR == 1 {print $1}') == "$INGRESS_ADDRESS" ]]
 }
 
-# Retried for INGRESS_WAIT seconds: right after make deploy, Traefik can answer 502 until it routes to the new pods.
-ingress_answers() {
-  local status deadline=$((SECONDS + INGRESS_WAIT))
-  while :; do
-    status=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 10 "http://$1${HEALTH_PATHS[$1]}") || status=000
-    if [[ $status == 200 ]] || ((SECONDS >= deadline)); then
-      break
-    fi
-    sleep 2
-  done
-  echo "      $1${HEALTH_PATHS[$1]} -> HTTP $status"
-  [[ $status == 200 ]]
-}
-
-workload_is_ready() {
-  kube -n "$1" rollout status "deployment/$2" --timeout=60s >/dev/null
-}
-
 # --- Backend smoke runs through the ingress (rules/testing.md §4, Backend and Security rows) ---
-
-# Posts a C source file and keeps the response as $work/<name>.json.
-post_source() {
-  local file=$1 name=$2
-  jq -n --rawfile source "$file" '{language: "c", source: $source}' |
-    curl -sS --max-time 60 -H 'Content-Type: application/json' --data-binary @- "$RUN_URL" >"$work/$name.json"
-}
-
-# Runs a fixture and checks the response body with a jq expression.
-run_returns() {
-  local name=$1 expected=$2
-  post_source "$FIXTURES/$name.c" "$name" || return 1
-  jq -e "$expected" "$work/$name.json" >/dev/null || { jq -c . "$work/$name.json"; return 1; }
-}
 
 # Runs a catalog example of the frontend and compares the response with every field of its expected result (TS26).
 readonly EXAMPLE_MATCHES='
@@ -100,7 +57,7 @@ readonly EXAMPLE_MATCHES='
 
 example_returns_expected() {
   local id=$1 expected=$2 response="$work/example-$1.json"
-  post_source "$EXAMPLES/$id.c" "example-$id" || return 1
+  cp "$EXAMPLES/$id.c" "$work/example-$id.c" && post_source "example-$id" || return 1
   jq -e --argjson expected "$expected" "$EXAMPLE_MATCHES" "$response" >/dev/null ||
     { echo "      want $expected"; jq -c . "$response" | cut -c1-600; return 1; }
 }
@@ -112,18 +69,6 @@ check_examples() {
   while IFS=$'\t' read -r id expected; do
     step "example: $id" example_returns_expected "$id" "$expected" </dev/null
   done <<<"$listing"
-}
-
-source_hash() {
-  sha256sum "$FIXTURES/$1.c" | awk '{print $1}'
-}
-
-# The success run's directory holds the source and its output (application.md §8.1).
-gateway_holds_the_run() {
-  local cid
-  cid=$(jq -er '.share.cid' "$work/success.json") || return 1
-  cmp -s <(curl -sS --max-time 30 "$GATEWAY_URL/ipfs/$cid/main.c") "$FIXTURES/success.c" &&
-    [[ $(curl -sS --max-time 30 "$GATEWAY_URL/ipfs/$cid/stdout.txt") == "$(jq -r '.run.stdout' "$work/success.json")" ]]
 }
 
 # Sends a cross-origin request through the ingress. The response has the expected status and media type, each
@@ -144,85 +89,6 @@ has_security_headers() {
   fi
 }
 
-# --- TS16: Tempo, Mimir and Loki through the Grafana HTTP API, from a one-shot Job ---
-
-# Runs the smoke Job once and keeps its output lines as $work/telemetry.jsonl. Traces are searched from the start of
-# this check only, so an earlier run of the same fixture cannot stand in for this one.
-query_telemetry() {
-  local hashes=$1
-  cleanup_cluster_objects
-  kube -n observability create configmap smoke-query --from-file=scripts/check/smoke-query.sh >/dev/null || return 1
-  sed -e "s/SOURCE_HASHES_PLACEHOLDER/$hashes/" -e "s/SEARCH_START_PLACEHOLDER/$SEARCH_START/" \
-    -e "s/BACKEND_START_PLACEHOLDER/$BACKEND_START/" \
-    scripts/check/smoke-job.yaml | kube apply -f - >/dev/null || return 1
-  kube -n observability wait --for=condition=Complete --timeout=90s job/smoke-query >/dev/null || return 1
-  kube -n observability logs job/smoke-query >"$work/smoke-query.log" || return 1
-  grep '^{' "$work/smoke-query.log" >"$work/telemetry.jsonl"
-  grep -v '^{' "$work/smoke-query.log" | sed 's/^/      /' || true
-}
-
-# An empty start time is rejected here: date would read it as today's midnight.
-counter_window_start() {
-  local started
-  started=$(kube -n app get pod -l app=backend,role=server \
-    -o jsonpath='{.items[0].status.containerStatuses[0].state.running.startedAt}') || return 1
-  [[ -n $started ]] || return 1
-  started=$(date -d "$started" +%s) || return 1
-  echo $((started + COUNTER_WINDOW_OFFSET))
-}
-
-wait_until_after() {
-  while (($(date +%s) <= $1)); do
-    sleep 1
-  done
-}
-
-executions_by_status() {
-  jq -s 'map(select(.kind == "executions")) | first | .body.data.result // []
-    | map({key: .metric.status, value: (.value[1] | tonumber)}) | from_entries' "$work/telemetry.jsonl"
-}
-
-# The spans of the trace found for a source hash, as [{name, error, attributes}].
-trace_spans() {
-  jq -s --arg hash "$1" 'map(select(.kind == "trace" and .hash == $hash)) | first | .body
-    | [.. | objects | select(has("spanId") and has("name"))
-       | {name, error: ((.status.code // "") | tostring | test("ERROR|^2$")),
-          attributes: ((.attributes // []) | map({key: .key, value: (.value | to_entries | first | .value)}) | from_entries)}]' \
-    "$work/telemetry.jsonl"
-}
-
-# The trace holds the root span and exactly the expected stage spans, each carrying source.hash; only the failing stage
-# has the error status; ipfs.cid only after an upload.
-trace_matches() {
-  local name=$1 stages=$2 failing=$3 hash cid
-  hash=$(source_hash "$name")
-  cid=$(jq -r '.share.cid // ""' "$work/$name.json")
-  trace_spans "$hash" | jq -e --arg hash "$hash" --arg stages "$stages" --arg failing "$failing" --arg cid "$cid" '
-    ($stages | split(" ")) as $expected
-    | (map(.name) | index("POST /api/run") != null)
-    and ([.[] | select(.name != "POST /api/run") | .name] | sort == ($expected | sort))
-    and (map(select(.name != "POST /api/run")) | all(.attributes["source.hash"] == $hash))
-    and ([.[] | select(.error) | .name] == (if $failing == "" then [] else [$failing] end))
-    and (if $cid == "" then all(.attributes["ipfs.cid"] == null)
-         else (map(select(.name == "ipfs.upload")) | first | .attributes["ipfs.cid"] == $cid) end)' >/dev/null
-}
-
-# Every span of the trace found for a source hash has the log record of its own stage with its span ID, so the log link
-# of each span finds it. Tempo returns span IDs in base64, Loki in hex.
-readonly SPAN_LOGS_MATCH='
-  def digit: if . >= 97 then . - 71 elif . >= 65 then . - 65 elif . >= 48 then . + 4 elif . == 43 then 62 else 63 end;
-  def bits($width): . as $n | [range($width - 1; -1; -1) | ($n / pow(2; .) | floor) % 2];
-  def hex: [explode[] | select(. != 61) | digit | bits(6)[]] as $bits
-    | [range(0; 16) | $bits[. * 4:. * 4 + 4] | reduce .[] as $bit (0; . * 2 + $bit) | "0123456789abcdef"[.:. + 1]] | add;
-  ([.[] | select(.kind == "trace" and .hash == $hash) | .body | .. | objects | select(has("spanId") and has("name"))
-    | {event: (if .name == "POST /api/run" then "request" else .name end), span_id: (.spanId | hex)}] | unique) as $spans
-  | ([.[] | select(.kind == "logs" and .hash == $hash) | .body.data.result[]?.stream | {event, span_id}] | unique) as $logs
-  | ($spans | length > 0) and $spans == $logs'
-
-logs_match() {
-  jq -se --arg hash "$(source_hash "$1")" "$SPAN_LOGS_MATCH" "$work/telemetry.jsonl" >/dev/null
-}
-
 exemplar_opens_a_trace() {
   jq -se '([.[] | select(.kind == "exemplars") | .body.data[]?.exemplars[]?.labels.trace_id]) as $ids
     | any(.[]; .kind == "exemplar" and (.hash | IN($ids[]))
@@ -231,7 +97,11 @@ exemplar_opens_a_trace() {
 }
 
 correlation_arrived() {
-  logs_match success && logs_match compile_error && logs_match trap && exemplar_opens_a_trace
+  local name
+  for name in "${SMOKE_RUNS[@]}"; do
+    logs_match "$name" || return 1
+  done
+  exemplar_opens_a_trace
 }
 
 # Both dashboards are provisioned with their panels (rules/testing.md §4, Dashboards row).
@@ -353,7 +223,8 @@ main() {
     finish
   fi
   wait_until_after "$BACKEND_START"
-  hashes="$(source_hash success) $(source_hash compile_error) $(source_hash trap)"
+  cp "$FIXTURES"/*.c "$work/"
+  hashes=$(source_hashes "${SMOKE_RUNS[@]}")
   step "TS16 Job: counters before the smoke runs" query_telemetry "$hashes"
   before=$(executions_by_status 2>/dev/null || echo '{}')
   step "smoke: success" run_returns success '.outcome == "success" and .run.stdout == "hello from ft_lgtm\n"'
@@ -366,7 +237,7 @@ main() {
     '.outcome == "compile_error" and (.compile.diagnostics | contains("path_open"))'
   step "limit: network (sock_recv denied)" run_returns network \
     '.outcome == "compile_error" and (.compile.diagnostics | contains("sock_recv"))'
-  step "IPFS: the gateway serves the run's source and output" gateway_holds_the_run
+  step "IPFS: the run's directory holds its source, stdout and stderr" gateway_holds_the_run success
   step "S6: headers on the frontend page" has_security_headers GET / "200 text/html"
   step "S6: headers on a frontend error" has_security_headers GET /missing "404 text/html"
   step "S6: headers on an API response, preflight gets no CORS headers" has_security_headers OPTIONS /api/run \
@@ -375,9 +246,13 @@ main() {
   step "TS16: executions counted and traces searchable in Grafana" telemetry_arrived "$before" "$hashes"
   step "TS16 trace: success has every stage, source.hash and ipfs.cid" trace_matches success \
     "compilation execution ipfs.upload" ""
-  step "TS16 trace: compile error marks the compilation span" trace_matches compile_error compilation compilation
-  step "TS16 trace: runtime trap marks the execution span" trace_matches trap "compilation execution" execution
-  for name in success compile_error trap; do
+  for name in "${FAILED_COMPILATIONS[@]}"; do
+    step "TS16 trace: $name marks the compilation span" trace_matches "$name" compilation compilation
+  done
+  for name in "${FAILED_EXECUTIONS[@]}"; do
+    step "TS16 trace: $name marks the execution span" trace_matches "$name" "compilation execution" execution
+  done
+  for name in "${SMOKE_RUNS[@]}"; do
     step "TS16 logs: every span of the $name trace has its log record" logs_match "$name"
   done
   step "TS16 exemplar: a duration exemplar leads to its trace" exemplar_opens_a_trace

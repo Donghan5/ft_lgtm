@@ -1,6 +1,6 @@
 # Milestones
 
-Status as of 2026-12-15. Milestones and their order approved on 2026-12-11.
+Status as of 2026-12-16. MS0-MS8 approved on 2026-12-11, MS9-MS14 on 2026-12-16.
 Completion criteria are owned by [`rules/testing.md`](../rules/testing.md) §4; manual results by
 [`validation.md`](validation.md). The prefix is MS because M1–M10 are manual checklist items.
 
@@ -16,8 +16,13 @@ Completion criteria are owned by [`rules/testing.md`](../rules/testing.md) §4; 
 | MS5 | Frontend | The seven items of the subject, V.1.1, work (M7) | In progress (2026-12-14; served by the cluster at `lgtm.local`, M7 not yet recorded) |
 | MS6 | Observability | Both dashboards, logs for a span and exemplars work (M3–M6) | In progress (2026-12-14; TS16 passes in the cluster, M3–M6 not yet checked by hand) |
 | MS7 | Deployment | `make` installs and deploys everything; `make check` passes | In progress (2026-12-15; on a fresh VM, `make` run from the host starts the VM and deploys; `make check` and every gate pass, 0 failures, agent run; open: M1 recorded by the human) |
-| MS8 | Mandatory validated (TS8) | Fresh VM: `make`, `make check`, M1–M10 all pass | In progress (2026-12-15; plan in §4) |
-| MS9 | Bonus | Starts only after MS8 | Blocked by MS8 |
+| MS8 | Mandatory validated (TS8) | Fresh VM: `make`, `make check`, M1–M10 all pass | In progress (2026-12-16; revised plan in §4) |
+| MS9 | Polyglot Platform (bonus) | C, Rust, Go and AssemblyScript run under the same limits, each with examples and telemetry | Blocked by MS8 |
+| MS10 | Social Sharing (bonus) | A persistent short URL opens the IPFS directory of a run | Blocked by MS8 |
+| MS11 | Infrastructure Observability (bonus) | The five panels of `observability.md` §5.3 show live data | Blocked by MS8 |
+| MS12 | Deep IPFS Integration (bonus) | DI1-DI5 pass, then Kubo spans join the application trace | Blocked by MS8 and its PoC |
+| MS13 | Performance Profiling (bonus) | PF1-PF6 pass | Deferred |
+| MS14 | Pre-evaluation (TS8) | Fresh VM: TS8 and every included bonus pass on the submitted revision | Not started |
 
 MS2 so far: Makefile, install and deploy scripts, namespaces with default-deny ingress,
 hosts entries, `make check`, the gate targets and `.claude/settings.json`; parts without inputs yet report NOT
@@ -83,38 +88,61 @@ Each PoC is deleted once its implementation lands (TS22); done 2026-12-15 except
 
 ## 4. MS8 plan
 
-Written by Codex (`agent-workflow.md` §11), approved by the human on 2026-12-15. No new features: MS8 validates the
-mandatory part on a fresh VM and collects the evidence.
+Written by Codex (`agent-workflow.md` §11), approved by the human on 2026-12-16; replaces the plan of 2026-12-15, whose
+tasks 1-6 stay done. The product changed after the last fresh-VM run, so its evidence no longer counts. MS8 now injects
+dependency failures into the development cluster before the final validation on a fresh VM. Injection adds evidence; it
+replaces no item of TS8.
 
-| # | Owner | Task | Done when |
+| Step | Owner | Task | Done when |
 |---|---|---|---|
-| 1 | Human | Approve the plan and the revision to validate | Done (2026-12-15) |
-| 2 | Claude | Record the plan; separate the revision from uncommitted changes | Done (2026-12-15) |
-| 3 | Claude | Compare the subject, specifications, `DESIGN.md` and `rules/testing.md` §4 with the code, manifests and dashboards | Done (2026-12-15) |
-| 4 | Claude | Check the gate scripts and `poc/`; report TS22 cleanup candidates and the N1–N3 record difference | Done (2026-12-15) |
-| 5 | Human | Decide the mismatches, the PoC files to keep and the changes needed | Done (2026-12-15) |
-| 6 | Claude | Update the AI usage in `README.md`; fix approved mandatory defects only, with review (`agent-workflow.md` §3) | Done (2026-12-15) |
-| 7 | Claude | Development VM: `make lint`, `test`, `test-integration`, `scan`; also `deploy` and `check` after a deployment change | Done (2026-12-15); every target exits 0 |
-| 8 | Human | Fresh VM: `make` from the host, then `kubectl get pods -A` | Deployed without manual steps; every pod Ready (M1) |
-| 9 | Claude | Same VM: `make check` | 0 failures |
-| 10 | Human | Perform M1–M10 and record them in `validation.md` §1 | Every item has a result and a date |
-| 11 | Claude | Compare the automated and recorded results with `rules/testing.md` §4 | No missing, failed or mixed-revision evidence |
-| 12 | Human | Record the "Mandatory validated" gate in `validation.md` §2; approve closing MS2 and MS5–MS8 | TS8 recorded as passed |
-| 13 | Claude | Synchronise this file and the related documents | Status and records agree |
+| A | Claude | Record the plan; compare subject 1.2 and the changes since the last approval with the specifications and `rules/testing.md` §4 | Done (2026-12-16): subject 1.2 also requires the error of a failing service to be marked, e.g. IPFS being down; F17 is its evidence |
+| B | Claude | Extend `make check` (below), add `make check-failures`, compare the Go failure tests with F8-F16; gates and review | Done (2026-12-16) |
+| C | Claude | Development VM: `make lint`, `test`, `test-integration`, `scan`, `deploy`, `check` | Every target exits 0. Done (2026-12-16) |
+| D | Claude | Development VM: `make check-failures` (F17, F18) | Both scenarios pass; every workload restored and a normal run succeeds. Done (2026-12-16): 4 of 4 runs |
+| E | Claude, human | Fix approved defects with a reproduction test; repeat the affected gates; the human approves the commit | One revision to validate, tested before its commit |
+| F | Human, Claude | Fresh VM: the human runs `make` and `kubectl get pods -A`; Claude runs `make check`; the human records N1-N3 in `validation.md` §3 | All pods Ready; 0 failures, nothing NOT CONFIGURED |
+| G | Human | Same VM: M1-M10, recorded in `validation.md` §1 | Every item has a result and a date |
+| H | Claude, human | Compare the evidence with `rules/testing.md` §4; the human records the gate in `validation.md` §2 and approves closing MS2 and MS5-MS8 | TS8 recorded as passed; documents agree |
 
-Decided with the plan (2026-12-15):
+Failure scenarios:
 
-- Revision: `31f011c` plus the approved document changes. A later product change moves the revision, and tasks 7–11 are
-  repeated on the new one.
+| ID | Failure | Where | Expected |
+|---|---|---|---|
+| F1-F7 | Compile error, trap, time, memory, output, denied `path_open`, denied `sock_recv` | The existing requests of `make check`; TS16 delta unchanged (+1 success, +7 failure) | Outcome, HTTP 200, error on the failing span only, `source.hash`, a log record per span |
+| F8-F16 | Upload error, timeout, cancellation, deadline; busy; internal error; panics; no Collector | Go tests with fakes (`make test`) | As specified; not repeated in the cluster |
+| F17 | Kubo stopped (`deployment/ipfs` scaled to 0) | `make check-failures` | 200 `partial_success` with the output and no `share`; success +1, failure +0, one upload counted as `failure` or `timeout`; error on `ipfs.upload` only |
+| F18 | Collector stopped (`deployment/collector` scaled to 0) | `make check-failures` | Runs and uploads are unaffected; a new run's trace, metrics and logs arrive after the recovery |
+| F19 | All execution slots taken | Not in scope; covered by Go tests | - |
+| F20 | Upload held beyond 5 s in the cluster | Deferred: needs its own injection method and approval | - |
+
+Decided with the plan (2026-12-16):
+
+- Failures are injected on the development VM only, one at a time, after `make check` has ended. `make check-failures`
+  restores the workload on every exit. No security setting, network policy or product code changes for it, and no new tool.
+- `make check` also verifies the HTTP status, the listing and all three files of the IPFS directory, and the trace and logs
+  of all eight smoke runs. The deny tests still report every result before the gate fails.
+- The added latency during a Collector outage and the recovery times are reported without a limit. Telemetry of the outage
+  itself may be lost (`observability.md` §8).
+- The revision to validate is fixed after steps C and D pass. A later product change moves it, and C-G are repeated.
 - MS2, MS5, MS6 and MS7 close together with MS8, on the evidence of the same fresh-VM run.
-- The human records N1–N3 in `validation.md` §3 from the fresh-VM run of task 9.
-- PoC code is removed under TS22; the evidence and references still needed are kept.
+- The public gateway stays `ipfs.orbitor.dev`. Deleting the development VM needs a separate approval.
 
-Decided in task 5 (2026-12-15):
+Kept from 2026-12-15: the example selector (`DESIGN.md` §4) and `poc/wasmtime-go/` for the A9 re-tests; results of the
+removed PoCs are in `docs/poc/`.
 
-- The pre-loaded example demonstrates the language, and an example selector adds programs that succeed, fail and reach
-  the limits (`DESIGN.md` §4). This product change moves the revision to validate past `31f011c`.
-- `poc/wasmtime-go/` stays for the A9 re-tests; the other six PoCs are removed, with their results in `docs/poc/`.
-- A new development VM replaces the previous one, whose files are not on this computer.
+No run request is sent from a browser while `make check` or `make check-failures` runs: both compare exact counter changes.
 
-No run request is sent from a browser while `make check` runs: TS16 compares exact counter changes.
+## 5. Bonus roadmap
+
+Written by Codex, approved by the human on 2026-12-16 with one change by the human: Polyglot comes first. Bonus work,
+PoCs included, starts only after MS8 (`AGENTS.md` §4, TS24).
+
+| Rule | Reason |
+|---|---|
+| Each bonus gets its own plan and approval before it starts; its **D** and **V** items and its dependencies are decided then | `AGENTS.md` §3, §5 |
+| A bonus that fails its PoC stops, and the human decides | TS25 |
+| Integrating a bonus makes a new product revision. The MS8 evidence stays valid for its own revision only; MS14 repeats TS8 on the submitted one | TS8 |
+| After each bonus, the development VM passes TS5-TS7 and `make check-failures`, with peak memory and disk use compared before and after | 8 GB of RAM and a 31 GB disk in the VM |
+
+MS9 first checks the languages whose WASI support is least certain, AssemblyScript and Go, then Rust. If only some pass, the
+human decides whether to reduce or defer the bonus.

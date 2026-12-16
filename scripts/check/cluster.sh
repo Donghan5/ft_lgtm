@@ -1,0 +1,177 @@
+#!/bin/bash
+# Sourced by scripts/check.sh and scripts/check-failures.sh: requests through the ingress and the signals they leave in
+# Grafana. A run is known by its name: its source is $work/<name>.c, its response $work/<name>.json.
+
+readonly FIXTURES=scripts/check/fixtures
+readonly RUN_URL=http://lgtm.local/api/run
+readonly GATEWAY_URL=http://ipfs.lgtm.local
+# A path per hostname that answers 200 only when its workload behind the ingress is up.
+declare -rA HEALTH_PATHS=([lgtm.local]=/ [grafana.lgtm.local]=/api/health [ipfs.lgtm.local]=/ipfs/bafkqaaa)
+readonly INGRESS_WAIT=30
+# Metrics reach Mimir after the SDK export interval (10 s) and remote write; traces after the batch timeouts.
+readonly TELEMETRY_ATTEMPTS=12
+readonly TELEMETRY_PAUSE=10
+# Seconds after the backend container start from which its samples are counted: after the final export of the previous
+# pod, which can fall in the same second as the start, and before its own first export at 10 s.
+readonly COUNTER_WINDOW_OFFSET=5
+
+kube() {
+  sudo k3s kubectl "$@"
+}
+
+delete_smoke_query() {
+  kube -n observability delete job smoke-query --ignore-not-found --wait=false >/dev/null 2>&1
+  kube -n observability delete configmap smoke-query --ignore-not-found >/dev/null 2>&1
+}
+
+# Retried for INGRESS_WAIT seconds: right after make deploy, Traefik can answer 502 until it routes to the new pods.
+ingress_answers() {
+  local status deadline=$((SECONDS + INGRESS_WAIT))
+  while :; do
+    status=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 10 "http://$1${HEALTH_PATHS[$1]}") || status=000
+    if [[ $status == 200 ]] || ((SECONDS >= deadline)); then
+      break
+    fi
+    sleep 2
+  done
+  echo "      $1${HEALTH_PATHS[$1]} -> HTTP $status"
+  [[ $status == 200 ]]
+}
+
+workload_is_ready() {
+  kube -n "$1" rollout status "deployment/$2" --timeout=60s >/dev/null
+}
+
+# Runs $work/<name>.c. HTTP 200 is expected for every result about the user's program (application.md §3.2).
+post_source() {
+  local name=$1 status
+  status=$(jq -n --rawfile source "$work/$name.c" '{language: "c", source: $source}' |
+    curl -sS --max-time 60 -H 'Content-Type: application/json' --data-binary @- -o "$work/$name.json" \
+      -w '%{http_code}' "$RUN_URL") || return 1
+  [[ $status == 200 ]] || { echo "      $name -> HTTP $status, want 200"; return 1; }
+}
+
+# Runs a source and checks the response body with a jq expression.
+run_returns() {
+  local name=$1 expected=$2
+  post_source "$name" || return 1
+  jq -e "$expected" "$work/$name.json" >/dev/null || { jq -c . "$work/$name.json"; return 1; }
+}
+
+source_hash() {
+  sha256sum "$work/$1.c" | awk '{print $1}'
+}
+
+source_hashes() {
+  local name hashes=()
+  for name in "$@"; do
+    hashes+=("$(source_hash "$name")")
+  done
+  echo "${hashes[*]}"
+}
+
+# Fetches a gateway path into $work/gateway-file. A redirect is not content, so only HTTP 200 counts.
+fetch_from_gateway() {
+  local status
+  status=$(curl -sS --max-time 30 -o "$work/gateway-file" -w '%{http_code}' "$GATEWAY_URL/ipfs/$1") || return 1
+  [[ $status == 200 ]] || { echo "      /ipfs/$1 -> HTTP $status, want 200"; return 1; }
+}
+
+gateway_file_is() {
+  fetch_from_gateway "$1" && cmp "$work/gateway-file" "$2"
+}
+
+# The run's directory holds exactly the source and its output, byte for byte (application.md §8.1).
+gateway_holds_the_run() {
+  local name=$1 cid stream listing
+  cid=$(jq -er '.share.cid' "$work/$name.json") || return 1
+  fetch_from_gateway "$cid/" || return 1
+  listing=$(grep -oE "href=\"/ipfs/$cid/[^\"?]+\"" "$work/gateway-file" | sort -u |
+    sed -E 's#.*/([^/"]+)"#\1#' | tr '\n' ' ')
+  [[ $listing == 'main.c stderr.txt stdout.txt ' ]] || { echo "      directory listing: $listing"; return 1; }
+  gateway_file_is "$cid/main.c" "$work/$name.c" || return 1
+  for stream in stdout stderr; do
+    jq -j ".run.$stream" "$work/$name.json" >"$work/expected-output"
+    gateway_file_is "$cid/$stream.txt" "$work/expected-output" || return 1
+  done
+}
+
+# --- TS16: Tempo, Mimir and Loki through the Grafana HTTP API, from a one-shot Job ---
+
+# Runs the smoke Job once and keeps its output lines as $work/telemetry.jsonl. Traces are searched from the start of
+# this check only, so an earlier run of the same fixture cannot stand in for this one.
+query_telemetry() {
+  local hashes=$1
+  delete_smoke_query
+  kube -n observability create configmap smoke-query --from-file=scripts/check/smoke-query.sh >/dev/null || return 1
+  sed -e "s/SOURCE_HASHES_PLACEHOLDER/$hashes/" -e "s/SEARCH_START_PLACEHOLDER/$SEARCH_START/" \
+    -e "s/BACKEND_START_PLACEHOLDER/$BACKEND_START/" \
+    scripts/check/smoke-job.yaml | kube apply -f - >/dev/null || return 1
+  kube -n observability wait --for=condition=Complete --timeout=90s job/smoke-query >/dev/null || return 1
+  kube -n observability logs job/smoke-query >"$work/smoke-query.log" || return 1
+  grep '^{' "$work/smoke-query.log" >"$work/telemetry.jsonl"
+  grep -v '^{' "$work/smoke-query.log" | sed 's/^/      /' || true
+}
+
+# An empty start time is rejected here: date would read it as today's midnight.
+counter_window_start() {
+  local started
+  started=$(kube -n app get pod -l app=backend,role=server \
+    -o jsonpath='{.items[0].status.containerStatuses[0].state.running.startedAt}') || return 1
+  [[ -n $started ]] || return 1
+  started=$(date -d "$started" +%s) || return 1
+  echo $((started + COUNTER_WINDOW_OFFSET))
+}
+
+wait_until_after() {
+  while (($(date +%s) <= $1)); do
+    sleep 1
+  done
+}
+
+executions_by_status() {
+  jq -s 'map(select(.kind == "executions")) | first | .body.data.result // []
+    | map({key: .metric.status, value: (.value[1] | tonumber)}) | from_entries' "$work/telemetry.jsonl"
+}
+
+# The spans of the trace found for a source hash, as [{name, error, attributes}].
+trace_spans() {
+  jq -s --arg hash "$1" 'map(select(.kind == "trace" and .hash == $hash)) | first | .body
+    | [.. | objects | select(has("spanId") and has("name"))
+       | {name, error: ((.status.code // "") | tostring | test("ERROR|^2$")),
+          attributes: ((.attributes // []) | map({key: .key, value: (.value | to_entries | first | .value)}) | from_entries)}]' \
+    "$work/telemetry.jsonl"
+}
+
+# The trace holds the root span and exactly the expected stage spans, each carrying source.hash; only the failing stage
+# has the error status; ipfs.cid only after an upload.
+trace_matches() {
+  local name=$1 stages=$2 failing=$3 hash cid
+  hash=$(source_hash "$name")
+  cid=$(jq -r '.share.cid // ""' "$work/$name.json")
+  trace_spans "$hash" | jq -e --arg hash "$hash" --arg stages "$stages" --arg failing "$failing" --arg cid "$cid" '
+    ($stages | split(" ")) as $expected
+    | (map(.name) | index("POST /api/run") != null)
+    and ([.[] | select(.name != "POST /api/run") | .name] | sort == ($expected | sort))
+    and (map(select(.name != "POST /api/run")) | all(.attributes["source.hash"] == $hash))
+    and ([.[] | select(.error) | .name] == (if $failing == "" then [] else [$failing] end))
+    and (if $cid == "" then all(.attributes["ipfs.cid"] == null)
+         else (map(select(.name == "ipfs.upload")) | first | .attributes["ipfs.cid"] == $cid) end)' >/dev/null
+}
+
+# Every span of the trace found for a source hash has the log record of its own stage with its span ID, so the log link
+# of each span finds it. Tempo returns span IDs in base64, Loki in hex.
+readonly SPAN_LOGS_MATCH='
+  def digit: if . >= 97 then . - 71 elif . >= 65 then . - 65 elif . >= 48 then . + 4 elif . == 43 then 62 else 63 end;
+  def bits($width): . as $n | [range($width - 1; -1; -1) | ($n / pow(2; .) | floor) % 2];
+  def hex: [explode[] | select(. != 61) | digit | bits(6)[]] as $bits
+    | [range(0; 16) | $bits[. * 4:. * 4 + 4] | reduce .[] as $bit (0; . * 2 + $bit) | "0123456789abcdef"[.:. + 1]] | add;
+  ([.[] | select(.kind == "trace" and .hash == $hash) | .body | .. | objects | select(has("spanId") and has("name"))
+    | {event: (if .name == "POST /api/run" then "request" else .name end), span_id: (.spanId | hex)}] | unique) as $spans
+  | ([.[] | select(.kind == "logs" and .hash == $hash) | .body.data.result[]?.stream | {event, span_id}] | unique) as $logs
+  | ($spans | length > 0) and $spans == $logs'
+
+logs_match() {
+  jq -se --arg hash "$(source_hash "$1")" "$SPAN_LOGS_MATCH" "$work/telemetry.jsonl" >/dev/null
+}
+

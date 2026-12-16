@@ -2,7 +2,7 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := all
 .NOTPARALLEL:
 
-VM_TARGETS := all install deploy tools lint test test-integration scan check
+VM_TARGETS := all install deploy tools lint test test-integration scan check check-failures
 
 .PHONY: $(VM_TARGETS) browser
 
@@ -35,6 +35,10 @@ scan:
 
 check:
 	scripts/check.sh
+
+# Stops Kubo, then the Collector, and restores each. Run after check, on the development VM.
+check-failures:
+	scripts/check-failures.sh
 
 else
 
