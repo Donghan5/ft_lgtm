@@ -38,6 +38,15 @@ free_docker_storage() {
   sudo docker builder prune --all --force >/dev/null && sudo docker image prune --all --force >/dev/null
 }
 
+# The Go build cache and the Trivy databases are rebuilt or downloaded again by the next gate that needs them.
+free_go_build_cache() {
+  "$GO" clean -cache
+}
+
+free_trivy_databases() {
+  trivy clean --quiet --vuln-db --java-db
+}
+
 # Returns 0 when backend has Go packages. Otherwise records the gate as not configured (no packages) or as failed
 # (package discovery failed) and returns 1.
 has_go_packages() {

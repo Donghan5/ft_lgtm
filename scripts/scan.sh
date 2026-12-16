@@ -98,6 +98,8 @@ main() {
   step "Trivy scan of the backend image (fails on fixable HIGH / CRITICAL)" scan_built_image backend
   step "Trivy scan of the frontend image (fails on fixable HIGH / CRITICAL)" scan_built_image frontend
   step "free Docker build storage" free_docker_storage
+  step "free Trivy databases" free_trivy_databases
+  step "free Go build cache" free_go_build_cache
   finish
 }
 

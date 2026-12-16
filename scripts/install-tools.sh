@@ -76,6 +76,7 @@ install_wasmtime_binding() {
 
 main() {
   sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq gcc xz-utils >/dev/null
+  sudo apt-get clean
   install_go
   install_wasmtime_binding
   install_golangci_lint

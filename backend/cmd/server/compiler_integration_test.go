@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"ft_lgtm/backend/internal/compiler"
 	"ft_lgtm/backend/internal/run"
 )
 
@@ -25,7 +24,7 @@ func TestCompilerIsolation(t *testing.T) {
 		"include host file":       "#include \"" + secret + "\"\nint main(void) {}\n",
 		"embed host file":         "const char s[] = {\n#embed \"" + secret + "\"\n};\nint main(void) { return s[0]; }\n",
 		"incbin host file":        "__asm__(\".section .data,\\\"\\\",@\\n.incbin \\\"" + secret + "\\\"\");\nint main(void) {}\n",
-		"include through parent":  "#include \"../../" + filepath.Base(filepath.Dir(secret)) + "/secret.txt\"\nint main(void) {}\n",
+		"include through parent":  "#include \"../../secret.txt\"\nint main(void) {}\n",
 		"include environment":     "#include \"/proc/self/environ\"\nint main(void) {}\n",
 		"include backend environ": "#include \"/proc/1/environ\"\nint main(void) {}\n",
 	}
@@ -78,8 +77,8 @@ func TestCompilerLimits(t *testing.T) {
 	if result.Outcome != run.OutcomeCompileError || !strings.Contains(result.Diagnostics, "stopped unexpectedly") {
 		t.Fatalf("file size limit: %v %q, want the fixed crash message", result.Outcome, result.Diagnostics)
 	}
-	setup.compiler.Timeout = time.Millisecond
-	result = runC(t, setup.pipeline(t), "int main(void) {}\n")
+	impatient := map[run.Language]run.Compiler{"c": setup.cCompiler(t, time.Millisecond)}
+	result = runC(t, setup.pipelineWith(t, runtimeConfig(), impatient), "int main(void) {}\n")
 	if result.Outcome != run.OutcomeCompileError || !strings.Contains(result.Diagnostics, "time limit") {
 		t.Fatalf("compile timeout: %v %q, want the time limit message", result.Outcome, result.Diagnostics)
 	}
@@ -90,13 +89,9 @@ func TestCompilerLimits(t *testing.T) {
 // link through the clang driver (application.md §4).
 func TestDirectLinkMatchesTheDriver(t *testing.T) {
 	setup := newIntegration(t)
-	cCompiler, err := compiler.NewC(setup.compiler)
-	if err != nil {
-		t.Fatal(err)
-	}
 	workspace := t.TempDir()
 	source := "#include <stdio.h>\n#include <time.h>\nint main(void) { printf(\"%ld\\n\", (long)clock()); }\n"
-	direct, err := cCompiler.Compile(t.Context(), workspace, source)
+	direct, err := setup.cCompiler(t, compileTimeout).Compile(t.Context(), workspace, source)
 	if err != nil {
 		t.Fatal(err)
 	}

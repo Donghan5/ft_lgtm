@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"go.uber.org/goleak"
 
@@ -21,8 +22,8 @@ import (
 	"ft_lgtm/backend/internal/wasm"
 )
 
-// L2 tests (rules/testing.md TS12): real wasi-sdk, Wasmtime, Landlock and rlimits. Run as a non-root user inside the
-// VM or the backend image build stage, with LGTM_TOOLCHAIN_DIR naming wasi-sdk. Fixtures are built only for the wasm
+// L2 tests (rules/testing.md TS12): real toolchains, Wasmtime, Landlock and rlimits. Run as a non-root user in the
+// test stage of the backend image, where the LGTM_*_DIR variables name the toolchains. Fixtures are built only for the wasm
 // target and run only in the sandbox (rules/security.md G1).
 func TestMain(m *testing.M) {
 	if len(os.Args) > 1 && (os.Args[1] == compiler.HelperCommand || os.Args[1] == wasm.ChildCommand) {
@@ -32,16 +33,11 @@ func TestMain(m *testing.M) {
 }
 
 type integration struct {
-	env      environment
-	compiler compiler.Config
+	env environment
 }
 
 func newIntegration(t *testing.T) integration {
 	t.Helper()
-	toolchain := os.Getenv("LGTM_TOOLCHAIN_DIR")
-	if toolchain == "" {
-		t.Fatal("LGTM_TOOLCHAIN_DIR must name the wasi-sdk directory")
-	}
 	if os.Geteuid() == 0 {
 		t.Fatal("integration tests must run as a non-root user: RLIMIT_NPROC does not bind root")
 	}
@@ -53,31 +49,56 @@ func newIntegration(t *testing.T) integration {
 	writeFile(t, directory, "link-command", linkCommand)
 	env := environment{
 		workspaceRoot:     filepath.Join(t.TempDir(), "workspaces"),
-		toolchainDir:      toolchain,
+		toolchainDir:      toolchainVariable(t, "LGTM_TOOLCHAIN_DIR"),
+		rustDir:           toolchainVariable(t, "LGTM_RUST_DIR"),
+		goDir:             toolchainVariable(t, "LGTM_GO_DIR"),
+		assemblyScriptDir: toolchainVariable(t, "LGTM_ASSEMBLYSCRIPT_DIR"),
 		linkCommandFile:   filepath.Join(directory, "link-command"),
 		systemLibraryDirs: []string{"/usr/lib", "/usr/lib64"},
 	}
-	settings, err := compilerConfig(env)
+	return integration{env: env}
+}
+
+func toolchainVariable(t *testing.T, name string) string {
+	t.Helper()
+	directory := os.Getenv(name)
+	if directory == "" {
+		t.Fatalf("%s must name a toolchain directory", name)
+	}
+	return directory
+}
+
+// cCompiler returns the C strategy with another compile timeout.
+func (i integration) cCompiler(t *testing.T, timeout time.Duration) *compiler.Compiler {
+	t.Helper()
+	config := compilerConfig(i.env, i.env.toolchainDir)
+	config.Timeout = timeout
+	c, err := compiler.NewC(config, string(readFile(t, filepath.Dir(i.env.linkCommandFile), filepath.Base(i.env.linkCommandFile))))
 	if err != nil {
 		t.Fatal(err)
 	}
-	return integration{env: env, compiler: settings}
+	return c
 }
 
 func (i integration) pipeline(t *testing.T) *run.Pipeline {
 	t.Helper()
-	return i.pipelineWith(t, runtimeConfig())
+	return i.pipelineWith(t, runtimeConfig(), i.compilers(t))
 }
 
-func (i integration) pipelineWith(t *testing.T, runtime wasm.Config) *run.Pipeline {
+func (i integration) compilers(t *testing.T) map[run.Language]run.Compiler {
 	t.Helper()
-	cCompiler, err := compiler.NewC(i.compiler)
+	compilers, err := newCompilers(i.env)
 	if err != nil {
 		t.Fatal(err)
 	}
+	return compilers
+}
+
+func (i integration) pipelineWith(t *testing.T, runtime wasm.Config, compilers map[run.Language]run.Compiler) *run.Pipeline {
+	t.Helper()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	ports := run.Ports{
-		Compilers: map[run.Language]run.Compiler{"c": cCompiler},
+		Compilers: compilers,
 		Runtime:   wasm.NewRuntime(runtime),
 		Uploader:  noKubo{},
 	}
@@ -97,7 +118,12 @@ func (noKubo) Upload(context.Context, []run.File) (string, error) {
 
 func runC(t *testing.T, pipeline *run.Pipeline, source string) run.Result {
 	t.Helper()
-	result, err := pipeline.Run(t.Context(), run.Request{Language: "c", Source: source})
+	return runSource(t, pipeline, "c", source)
+}
+
+func runSource(t *testing.T, pipeline *run.Pipeline, language run.Language, source string) run.Result {
+	t.Helper()
+	result, err := pipeline.Run(t.Context(), run.Request{Language: language, Source: source})
 	if err != nil {
 		t.Fatalf("Run() internal error: %v", err)
 	}

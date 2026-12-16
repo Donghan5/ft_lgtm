@@ -122,7 +122,8 @@ Contrast ratios are WCAG 2.x, computed against each background.
 - MUST: the editor stays editable during a run; if the source changed after the run started, the result shows
   "edited since run".
 - MUST: the client request timeout exceeds the HTTP request timeout (`application.md` §6.1); on expiry show a failure state.
-- Language selector: always present in the toolbar; disabled while only one language (C) is available.
+- Language selector: always present in the toolbar. Each language keeps its own edited source while the page is open.
+  Only C is highlighted; the other languages use the plain editor (2026-12-16).
 
 ## 6. Result panel
 

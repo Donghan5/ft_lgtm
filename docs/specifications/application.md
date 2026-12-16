@@ -37,7 +37,7 @@ Status of every row: **C** (decision approved 2026-12-09).
 | Concern | Selection | Consequence |
 |---|---|---|
 | Backend language | Go | Wasmtime is embedded through its Go bindings (cgo); see A8–A11 |
-| Mandatory baseline guest language | C (clang + wasi-sdk) | Rust, Go and AssemblyScript (Polyglot bonus) start only after the mandatory part is validated |
+| Mandatory baseline guest language | C (clang + wasi-sdk) | Rust, Go and AssemblyScript are the Polyglot bonus (started 2026-12-16 before the mandatory part was validated, human decision: [milestones §5](../milestones.md)) |
 | Frontend | React + TypeScript; editor: CodeMirror 6; build: Vite; styling: CSS Modules + CSS custom properties, no UI component library | Design constraints: `DESIGN.md` |
 | WASI runtime | Wasmtime | Resolves A1 |
 | Execution time enforcement | Wasmtime epoch interruption | Limits of the mechanism: A9, A10 |
@@ -109,6 +109,8 @@ Request (`Content-Type: application/json`); unknown fields are rejected as an in
 { "language": "c", "source": "#include <stdio.h>\n..." }
 ```
 
+`language` is `c`, `rust`, `go` or `assemblyscript` (C, 2026-12-16).
+
 Response; a field is absent when it does not apply. Success:
 
 ```json
@@ -152,9 +154,9 @@ source cap fits under the body cap.
 | Compiler limits | CPU, memory, wall time, process count; configured independently of WASI runtime limits. CPU 15 s, memory (`RLIMIT_DATA`) 1 GiB, file size 16 MiB, open files 64, processes and threads 128; wall time: §6.1. 4 concurrent builds exceed 64 when `wasm-ld` starts one thread per CPU, so the link runs with `-Wl,--threads=1`. The backend pod peaked at 61 tasks under 4 concurrent requests (MS7 measurement, fresh VM, 2026-12-14), so the limit is about twice that peak | C (initial, 2026-12-11; `--threads=1` and the raise approved 2026-12-13; 128 decided 2026-12-14) |
 | Output check | Module must target the expected WASM target and import only allowed WASI functions; otherwise → compilation error naming the denied import. Allowlist: [`rules/security.md`](../../rules/security.md) I1 (list confirmed for C, 2026-12-10) | C (2026-12-09) |
 | Toolchain (C) | wasi-sdk 34.0, target `wasm32-wasip1`; compile and link as separate steps ([`rules/security.md`](../../rules/security.md) S3); the link step runs `wasm-ld` directly, not through the clang driver, so a killed link leaves no zombie (R3, §4.2). Link arguments are derived from `clang -###` when the backend image is built, and a test checks that the module matches a clang-driver link; linker stack size 1 MiB, inside the 10 MB memory limit; `clock()` enabled through the wasi-libc process-clock emulation. `signal.h` and `setjmp.h` are not supported | C (2026-12-10; direct `wasm-ld` link 2026-12-11) |
-| Toolchains (other languages) | Toolchain per language, WASM target and versions | **V** |
-| AssemblyScript on WASI | AssemblyScript does not target WASI by default; the bridging approach must be validated | **V** |
-| Go | Subject suggests TinyGo; final toolchain is part of the toolchain validation | **V** |
+| Toolchain (Rust) | `rustc` 1.100.1, target `wasm32-wasip1`, edition 2024, called directly: no cargo and no crates. rustc starts its own linker `rust-lld`; after a failed or killed step the backend kills and reaps the process group, so no zombie linker stays (R3) | C (2026-12-16) |
+| Toolchain (Go) | Standard Go 1.27.5 (`wasip1/wasm`), `compile` and `link` called directly against a precompiled standard library; no modules. The image build patches four WASI imports that I1 denies (`backend/toolchains/go/wasi-imports.patch`): `poll_oneoff` becomes a busy wait, so `time.Sleep` uses CPU and stays under the execution limit; the other three return errors. `internal/` packages are not offered. TinyGo, which the subject suggests, took 6-20 s per build and kept three denied imports (PoC) | C (2026-12-16) |
+| Toolchain (AssemblyScript) | `asc` 0.28.21 on Node.js 26.15.0. `@assemblyscript/wasi-shim` 0.1.0 replaces the globals that need a JavaScript host. Accepted risk: the shim was last modified on npm in 2022. Node runs with `--liftoff-only --v8-pool-size=1`: without them the slowest of 4 concurrent builds took 12.6 s of the 15 s limit | C (2026-12-16) |
 
 ### 4.1 A2 PoC observations for C (2026-12-10)
 
@@ -184,6 +186,17 @@ Results: [`../poc/landlock.md`](../poc/landlock.md) (code removed 2026-12-15, TS
 | Linking through clang | Killing the process group leaves a `wasm-ld` zombie unless PID 1 reaps it (5 of 5 kills), which would exhaust `RLIMIT_NPROC`. Running `wasm-ld` directly leaves none and gives identical modules |
 | Crash output | A crashing clang prints its command line with toolchain paths, even with `-fno-crash-diagnostics` ([`rules/security.md`](../../rules/security.md) S3) |
 
+### 4.3 Polyglot PoC observations (2026-12-16)
+
+Results: [`../poc/polyglot.md`](../poc/polyglot.md). Project VM, containers with 4 CPUs.
+
+| Item | Observation |
+|---|---|
+| Landlock and limits | All three toolchains build under the B5 rules and the §4 limits; rustc also needs to create and remove directories inside its workspace |
+| Go module start | Go modules are 2-6 MB. With Cranelift, one start took 1.2-2.4 s, but four at once took 16-40 s against the 5 s initialization timeout; single-threaded Cranelift still took 4-11 s |
+| Winch | Four concurrent starts took 0.6-1.2 s, inside the 256 MB child limit. Outcomes, traps and the time limit matched Cranelift on every guest tried |
+| Deployed backend pod | 16 runs in groups of four: peak memory 628 MB, peak 61 tasks, no zombie |
+
 ## 5. Sandbox restrictions (WASI runtime)
 
 One sandbox configuration is shared by all languages. No capability is granted unless listed.
@@ -197,6 +210,8 @@ One sandbox configuration is shared by all languages. No capability is granted u
 | Output size | 10 kB (10,240 bytes, 2026-12-11), shared cap across stdout + stderr | C |
 | Limit exceeded | Terminate execution → runtime / resource-limit error | C |
 | WASI runtime | Wasmtime, embedded via Go bindings | C (2026-12-09) |
+| Module compiler | Winch, single-threaded, for every language (§4.3). The Go binding has no constant for it, so `internal/wasm` passes the value of `wasmtime/config.h` and a test detects a change. Winch does not support every WebAssembly proposal; a module that needs one fails as an internal error | C (2026-12-16; replaces Cranelift) |
+| Memory exhaustion | `limit: memory` is reported when the module is refused at instantiation. A guest that runs out while growing sees a failed allocation and ends its own way: C gets `NULL`, Rust and AssemblyScript trap `unreachable`, Go exits with code 2. It is not guessed from text or exit codes | C (2026-12-16) |
 | Process isolation | Module compilation, instantiation and guest execution run in one child process per request, so they can be killed together | C (2026-12-10) |
 | Child process memory | 256 MB, `RLIMIT_DATA` set by the child before it compiles the module; separate from the 10 MB guest limit | C (initial, 2026-12-10) |
 | Output cap enforcement | The 10 kB cap must be enforced while output is written, not after the guest exits | C; mechanism: A8 |
@@ -264,7 +279,7 @@ Values are configuration with defaults, not hard-coded constants.
 | Trace context | Active trace context injected into the RPC request | C |
 | Code identifier | Resulting CID recorded in the trace as an additional identifier ([observability.md §3.4](observability.md#34-source-code-identification)) | C |
 | Link | `ipfs.lgtm.local/ipfs/<CID>`; same CID must resolve on public gateways | C (subject) |
-| File names inside the directory | `main.c` (the source name of the language strategy, as in the compiler workspace), `stdout.txt`, `stderr.txt`; all three always present, possibly empty; raw bytes; a truncated output is uploaded truncated; no metadata file (S5) | C (2026-12-13) |
+| File names inside the directory | `main.c`, `main.rs`, `main.go` or `main.ts` (the source name of the language strategy, as in the compiler workspace), `stdout.txt`, `stderr.txt`; all three always present, possibly empty; raw bytes; a truncated output is uploaded truncated; no metadata file (S5) | C (2026-12-13) |
 | Public reachability | Node must be reachable from the public IPFS network; NAT limits must be explained at evaluation | C (subject); see [infrastructure.md §6](infrastructure.md#6-ipfs-network-exposure-and-verification-peer-isolation) |
 
 ### 8.2 Content availability verification
@@ -338,7 +353,7 @@ This table is the single source for profiling failure isolation.
 | # | Question | Status |
 |---|---|---|
 | A1 | Which WASI runtime is used | Resolved → Wasmtime (§1.1) |
-| A2 | Toolchains, WASM targets and versions per language, including AssemblyScript WASI bridging | C: resolved → §4, §4.1 (2026-12-10); other languages **V** |
+| A2 | Toolchains, WASM targets and versions per language, including AssemblyScript WASI bridging | C: resolved → §4, §4.1 (C, 2026-12-10), §4.3 (Rust, Go, AssemblyScript, 2026-12-16) |
 | A3 | `POST /api/run` schema and HTTP status mapping. Requirements from `DESIGN.md`: distinguish limit types (time, memory, output) and runtime exit code; stdout and stderr separately with a truncation flag; diagnostics in a form that does not preclude per-line editor markers | C: resolved → §3.2, §3.3 (2026-12-13) |
 | A4 | Slot count, verification bound, short ID length and retry limit (timeouts resolved → §6.1) | Slot count C: 4 (§6, 2026-12-13); verification bound, short ID length and retry limit **D** (bonus) |
 | A5 | Code identifier in traces for executions that never produce a CID | Resolved → [observability.md §3.4](observability.md#34-source-code-identification) |

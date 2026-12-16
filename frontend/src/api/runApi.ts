@@ -2,7 +2,9 @@ import { parseRunResponse, type RunResponse } from "./runResponse";
 
 export const REQUEST_TIMEOUT_MS = 50_000;
 
-export type Language = "c";
+export const LANGUAGES = ["c", "rust", "go", "assemblyscript"] as const;
+
+export type Language = (typeof LANGUAGES)[number];
 
 export type RunCall =
   | { readonly kind: "response"; readonly response: RunResponse }

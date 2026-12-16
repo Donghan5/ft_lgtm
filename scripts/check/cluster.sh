@@ -1,6 +1,6 @@
 #!/bin/bash
 # Sourced by scripts/check.sh and scripts/check-failures.sh: requests through the ingress and the signals they leave in
-# Grafana. A run is known by its name: its source is $work/<name>.c, its response $work/<name>.json.
+# Grafana. A run is known by its name: its source is $work/<name>.<extension>, its response $work/<name>.json.
 
 readonly FIXTURES=scripts/check/fixtures
 readonly RUN_URL=http://lgtm.local/api/run
@@ -8,6 +8,8 @@ readonly GATEWAY_URL=http://ipfs.lgtm.local
 # A path per hostname that answers 200 only when its workload behind the ingress is up.
 declare -rA HEALTH_PATHS=([lgtm.local]=/ [grafana.lgtm.local]=/api/health [ipfs.lgtm.local]=/ipfs/bafkqaaa)
 readonly INGRESS_WAIT=30
+# The language of a run follows from the extension of its source file.
+declare -rA LANGUAGES=([c]=c [rs]=rust [go]=go [ts]=assemblyscript)
 # Metrics reach Mimir after the SDK export interval (10 s) and remote write; traces after the batch timeouts.
 readonly TELEMETRY_ATTEMPTS=12
 readonly TELEMETRY_PAUSE=10
@@ -42,10 +44,21 @@ workload_is_ready() {
   kube -n "$1" rollout status "deployment/$2" --timeout=60s >/dev/null
 }
 
-# Runs $work/<name>.c. HTTP 200 is expected for every result about the user's program (application.md §3.2).
+# The source file of a run.
+source_file() {
+  local extension
+  for extension in "${!LANGUAGES[@]}"; do
+    [[ ! -f $work/$1.$extension ]] || { echo "$work/$1.$extension"; return 0; }
+  done
+  echo "      $1 has no source file" >&2
+  return 1
+}
+
+# Runs the source of a name. HTTP 200 is expected for every result about the user's program (application.md §3.2).
 post_source() {
-  local name=$1 status
-  status=$(jq -n --rawfile source "$work/$name.c" '{language: "c", source: $source}' |
+  local name=$1 file status
+  file=$(source_file "$name") || return 1
+  status=$(jq -n --rawfile source "$file" --arg language "${LANGUAGES[${file##*.}]}" '{$language, $source}' |
     curl -sS --max-time 60 -H 'Content-Type: application/json' --data-binary @- -o "$work/$name.json" \
       -w '%{http_code}' "$RUN_URL") || return 1
   [[ $status == 200 ]] || { echo "      $name -> HTTP $status, want 200"; return 1; }
@@ -59,7 +72,9 @@ run_returns() {
 }
 
 source_hash() {
-  sha256sum "$work/$1.c" | awk '{print $1}'
+  local file
+  file=$(source_file "$1") || return 1
+  sha256sum "$file" | awk '{print $1}'
 }
 
 source_hashes() {
@@ -83,13 +98,15 @@ gateway_file_is() {
 
 # The run's directory holds exactly the source and its output, byte for byte (application.md §8.1).
 gateway_holds_the_run() {
-  local name=$1 cid stream listing
+  local name=$1 file source_name cid stream listing
+  file=$(source_file "$name") || return 1
+  source_name=main.${file##*.}
   cid=$(jq -er '.share.cid' "$work/$name.json") || return 1
   fetch_from_gateway "$cid/" || return 1
   listing=$(grep -oE "href=\"/ipfs/$cid/[^\"?]+\"" "$work/gateway-file" | sort -u |
     sed -E 's#.*/([^/"]+)"#\1#' | tr '\n' ' ')
-  [[ $listing == 'main.c stderr.txt stdout.txt ' ]] || { echo "      directory listing: $listing"; return 1; }
-  gateway_file_is "$cid/main.c" "$work/$name.c" || return 1
+  [[ $listing == "$source_name stderr.txt stdout.txt " ]] || { echo "      directory listing: $listing"; return 1; }
+  gateway_file_is "$cid/$source_name" "$file" || return 1
   for stream in stdout stderr; do
     jq -j ".run.$stream" "$work/$name.json" >"$work/expected-output"
     gateway_file_is "$cid/$stream.txt" "$work/expected-output" || return 1

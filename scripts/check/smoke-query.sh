@@ -28,6 +28,7 @@ print_metric() {
 # timestamp() returns the time of a sample only for a plain selector, and the evaluation time for any other expression.
 print_metric sampled_at "min(timestamp(code_executions_total) or timestamp(ipfs_uploads_total))"
 print_metric executions "sum by (status) (last_over_time(code_executions_total[${window}s]))"
+print_metric languages "sum by (language) (last_over_time(code_executions_total[${window}s]))"
 print_metric uploads "sum by (result) (last_over_time(ipfs_uploads_total[${window}s]))"
 print_trace() {
   printf '{"kind":"%s","hash":"%s","body":%s}\n' "$1" "$2" \

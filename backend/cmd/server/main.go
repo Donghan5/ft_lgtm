@@ -90,13 +90,9 @@ func newServer(telemetry *telemetry) (*http.Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	compilerSettings, err := compilerConfig(env)
+	compilers, err := newCompilers(env)
 	if err != nil {
 		return nil, err
-	}
-	cCompiler, err := compiler.NewC(compilerSettings)
-	if err != nil {
-		return nil, fmt.Errorf("configure C compiler: %w", err)
 	}
 	cleanup := telemetry.run.CleanupFailures
 	uploader, err := ipfs.NewKubo(env.ipfsRPCURL,
@@ -105,7 +101,7 @@ func newServer(telemetry *telemetry) (*http.Server, error) {
 		return nil, err
 	}
 	ports := run.Ports{
-		Compilers: map[run.Language]run.Compiler{"c": cCompiler},
+		Compilers: compilers,
 		Runtime:   wasm.NewRuntime(runtimeConfig()),
 		Uploader:  uploader,
 	}

@@ -34,10 +34,10 @@ are **P** (labels must come from the allowed set in §2.3). Instrument names and
 
 | Metric | Instrument | Labels | Purpose | Status |
 |---|---|---|---|---|
-| `code_executions_total` | Counter | `status` (`success`, `failure`); `language` **P** | Dashboard 1 successful / failed / total executions (§2.2) | C (name, instrument, `status` values) |
+| `code_executions_total` | Counter | `status` (`success`, `failure`); `language` (C, 2026-12-16) | Dashboard 1 successful / failed / total executions (§2.2) and executions by language | C |
 | `code_execution_rejections_total` | Counter | `reason`: `invalid_request`, `unsupported_language`, `source_too_large`, `busy` (C, 2026-12-14) | Requests rejected before execution (§2.2) | C (name, instrument) |
 | Request duration | Histogram with exemplars | `language`, `status` (`success`, `failure`, `rejected`; C, 2026-12-14) | Measures the root span (`POST /api/run`) end to end. Dashboard 2 duration-over-time panel and exemplar entry point | C |
-| Durations by language | Histogram | `language` | Bonus panel; measured interval (root span or execution span) **D** | C |
+| Durations by language | Request duration histogram above | `language` | Bonus panel; measures the root span, so compilation and upload are included. No second histogram | C (2026-12-16) |
 | Short URL generation (bonus) | Counter | `result` | Generations, collisions, storage errors | C |
 | Short URL resolution (bonus) | Counter | `result` (found, not_found, invalid, error) | Resolutions and redirect failures | C |
 | Independent in-cluster peer retrieval latency (content availability) | Histogram with exemplars | `result` | p50 / p95 latency, verification failures (Deep IPFS bonus) | C |
@@ -192,7 +192,7 @@ Pyroscope (**P**). Dashboard JSON lives in `dashboards/`; provisioning (C, 2026-
 | Successful executions | Mimir | C |
 | Failed executions | Mimir | C |
 | Total executions | Mimir | C |
-| Executions and durations by language | Mimir | C (bonus) |
+| Executions by language; mean request duration by language | Mimir | C (bonus; implemented 2026-12-16) |
 | Short URL generation and resolution outcomes | Mimir | C (bonus) |
 | Independent in-cluster peer retrieval latency p50 / p95 and verification failures; exemplars → verification trace | Mimir | C (bonus) |
 

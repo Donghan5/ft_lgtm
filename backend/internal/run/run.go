@@ -131,7 +131,7 @@ func (p *Pipeline) Run(ctx context.Context, request Request) (Result, error) {
 	}
 	defer release()
 	status := executionFailure
-	defer func() { p.countExecution(ctx, status) }()
+	defer func() { p.countExecution(ctx, request.Language, status) }()
 	return p.runAdmitted(ctx, compiler, request, &status)
 }
 

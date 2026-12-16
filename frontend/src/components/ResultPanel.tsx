@@ -1,3 +1,4 @@
+import type { Language } from "../api/runApi";
 import { editedSinceRun, type RunState } from "../state/runState";
 import { elapsedLabel, runningSecondsLabel, statusOf } from "../state/resultStatus";
 import { ResponseBody } from "./ResponseBody";
@@ -7,6 +8,7 @@ import { useElapsedMs } from "./useElapsedMs";
 
 interface ResultPanelProps {
   readonly state: RunState;
+  readonly currentLanguage: Language;
   readonly currentSource: string;
 }
 
@@ -19,7 +21,7 @@ function RunningStatus({ startedAt }: { readonly startedAt: number }) {
   );
 }
 
-export function ResultPanel({ state, currentSource }: ResultPanelProps) {
+export function ResultPanel({ state, currentLanguage, currentSource }: ResultPanelProps) {
   return (
     <section className={styles.panel} aria-label="Result">
       <div aria-live="polite" className={styles.live}>
@@ -32,7 +34,7 @@ export function ResultPanel({ state, currentSource }: ResultPanelProps) {
           </p>
         ) : null}
       </div>
-      {editedSinceRun(state, currentSource) ? <p className={styles.note}>Edited since run</p> : null}
+      {editedSinceRun(state, currentLanguage, currentSource) ? <p className={styles.note}>Edited since run</p> : null}
       {state.phase === "finished" ? <ResponseBody call={state.call} /> : null}
     </section>
   );

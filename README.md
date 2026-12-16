@@ -4,15 +4,16 @@
 
 ## Description
 
-ft_lgtm ("Looks Good To Monitor") is a code execution playground with full observability. You write a C program in
-the browser and press Run. The backend compiles it to WebAssembly and runs it in a WASI sandbox with time, memory and
+ft_lgtm ("Looks Good To Monitor") is a code execution playground with full observability. You write a program in
+C, Rust, Go or AssemblyScript in the browser and press Run. The backend compiles it to WebAssembly and runs it in a WASI sandbox with time, memory and
 output limits. It then publishes the source and output as an IPFS directory, which can be opened from `ipfs.lgtm.local`
 or from a public gateway.
 
 Every request is instrumented with OpenTelemetry. The OpenTelemetry Collector sends the data to the LGTM stack:
 
 - **Loki**: logs, correlated with traces through the trace ID
-- **Grafana**: two provisioned dashboards. *Executions* shows successful, failed and total runs. *Traces* shows duration
+- **Grafana**: two provisioned dashboards. *Executions* shows successful, failed and total runs,
+  and runs and duration by language. *Traces* shows duration
   over time, the mean, the longest and the slowest runs, and its exemplars open the matching trace.
 - **Tempo**: traces of every run (HTTP request, compile, execute, IPFS upload)
 - **Mimir**: metrics, with exemplars

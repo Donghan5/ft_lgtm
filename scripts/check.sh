@@ -16,6 +16,7 @@ readonly EXAMPLES=frontend/src/examples
 readonly FAILED_COMPILATIONS=(compile_error filesystem network)
 readonly FAILED_EXECUTIONS=(trap time output memory)
 readonly SMOKE_RUNS=(success "${FAILED_COMPILATIONS[@]}" "${FAILED_EXECUTIONS[@]}")
+readonly LANGUAGE_TOURS=(example-rust-language_tour example-go-language_tour example-assemblyscript-language_tour)
 readonly EXTERNAL_URL=https://1.1.1.1/
 
 work=$(mktemp -d) || exit 1
@@ -56,19 +57,54 @@ readonly EXAMPLE_MATCHES='
       else (.key | in($actual)) and .value == $actual[.key] end)'
 
 example_returns_expected() {
-  local id=$1 expected=$2 response="$work/example-$1.json"
-  cp "$EXAMPLES/$id.c" "$work/example-$id.c" && post_source "example-$id" || return 1
+  local name=$1 expected=$2 response="$work/$1.json"
+  post_source "$name" || return 1
   jq -e --argjson expected "$expected" "$EXAMPLE_MATCHES" "$response" >/dev/null ||
     { echo "      want $expected"; jq -c . "$response" | cut -c1-600; return 1; }
 }
 
 check_examples() {
-  local listing id expected
-  listing=$(jq -er '.groups[].examples[] | [.id, (.expected | tojson)] | join("\t")' "$EXAMPLES/examples.json") ||
+  local listing language extension id expected name
+  listing=$(jq -er '.languages[] | .id as $language | .extension as $extension | .groups[].examples[]
+    | [$language, $extension, .id, (.expected | tojson)] | join("\t")' "$EXAMPLES/examples.json") ||
     { step "read the example catalog" false; return; }
-  while IFS=$'\t' read -r id expected; do
-    step "example: $id" example_returns_expected "$id" "$expected" </dev/null
+  while IFS=$'\t' read -r language extension id expected; do
+    name=example-$language-$id
+    # The catalog keeps AssemblyScript sources as .as files; the backend names them main.ts.
+    cp "$EXAMPLES/$id.$extension" "$work/$name.${extension/#as/ts}"
+    step "example ($language): $id" example_returns_expected "$name" "$expected" </dev/null
   done <<<"$listing"
+}
+
+# The language tours of the polyglot bonus reached Mimir, Tempo and Loki, each under its own language.
+language_telemetry_arrived() {
+  local hashes=$1 attempt name
+  for ((attempt = 1; attempt <= TELEMETRY_ATTEMPTS; attempt++)); do
+    sleep "$TELEMETRY_PAUSE"
+    query_telemetry "$hashes" || continue
+    jq -se 'map(select(.kind == "languages")) | first | .body.data.result // []
+      | map({key: .metric.language, value: (.value[1] | tonumber)}) | from_entries
+      | (keys == ["assemblyscript", "c", "go", "rust"]) and all(.[]; . >= 5)' "$work/telemetry.jsonl" >/dev/null || continue
+    for name in "${LANGUAGE_TOURS[@]}"; do
+      logs_match "$name" || continue 2
+    done
+    return 0
+  done
+  jq -c 'select(.kind == "languages")' "$work/telemetry.jsonl"
+  return 1
+}
+
+check_languages() {
+  local name hashes
+  hashes=$(source_hashes "${LANGUAGE_TOURS[@]}")
+  for name in "${LANGUAGE_TOURS[@]}"; do
+    step "IPFS: ${name#example-} directory holds its source, stdout and stderr" gateway_holds_the_run "$name"
+  done
+  step "executions counted by language, traces and logs found for each" language_telemetry_arrived "$hashes"
+  for name in "${LANGUAGE_TOURS[@]}"; do
+    step "trace: ${name#example-} has every stage, source.hash and ipfs.cid" trace_matches "$name" \
+      "compilation execution ipfs.upload" ""
+  done
 }
 
 # Sends a cross-origin request through the ingress. The response has the expected status and media type, each
@@ -107,7 +143,7 @@ correlation_arrived() {
 # Both dashboards are provisioned with their panels (rules/testing.md §4, Dashboards row).
 dashboards_are_provisioned() {
   jq -se 'map(select(.kind == "dashboard")) | map({key: .uid, value: (.body.dashboard.panels // [] | length)})
-    | from_entries == {"ft-lgtm-executions": 3, "ft-lgtm-traces": 4}' "$work/telemetry.jsonl" >/dev/null
+    | from_entries == {"ft-lgtm-executions": 5, "ft-lgtm-traces": 4}' "$work/telemetry.jsonl" >/dev/null
 }
 
 datasources_are_healthy() {
@@ -256,9 +292,10 @@ main() {
     step "TS16 logs: every span of the $name trace has its log record" logs_match "$name"
   done
   step "TS16 exemplar: a duration exemplar leads to its trace" exemplar_opens_a_trace
-  step "dashboards provisioned: 3 and 4 panels" dashboards_are_provisioned
+  step "dashboards provisioned: 5 and 4 panels" dashboards_are_provisioned
   deny_tests
   check_examples
+  check_languages
   finish
 }
 

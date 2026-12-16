@@ -1,22 +1,53 @@
-import { EXAMPLE_GROUPS, findExampleBySource } from "../examples/examples";
+import { LANGUAGES, type Language } from "../api/runApi";
+import { findExampleBySource, LANGUAGE_EXAMPLES } from "../examples/examples";
 import styles from "./Toolbar.module.css";
 
 interface ToolbarProps {
   readonly running: boolean;
+  readonly language: Language;
   readonly source: string;
+  readonly onSelectLanguage: (language: Language) => void;
   readonly onSelectExample: (id: string) => void;
   readonly onRun: () => void;
 }
 
 const NO_EXAMPLE = "";
 
-function ExampleSelector({ source, onSelectExample }: Pick<ToolbarProps, "source" | "onSelectExample">) {
+function LanguageSelector({ language, onSelectLanguage }: Pick<ToolbarProps, "language" | "onSelectLanguage">) {
+  return (
+    <label className={styles.field}>
+      <span className={styles.fieldLabel}>Language</span>
+      <select
+        className={styles.select}
+        value={language}
+        onChange={(event) => {
+          const selected = LANGUAGES.find((candidate) => candidate === event.target.value);
+          if (selected !== undefined) {
+            onSelectLanguage(selected);
+          }
+        }}
+      >
+        {LANGUAGES.map((candidate) => (
+          <option key={candidate} value={candidate}>
+            {LANGUAGE_EXAMPLES[candidate].label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+function ExampleSelector({
+  language,
+  source,
+  onSelectExample,
+}: Pick<ToolbarProps, "language" | "source" | "onSelectExample">) {
   return (
     <label className={styles.field}>
       <span className={styles.fieldLabel}>Example</span>
       <select
         className={styles.select}
-        value={findExampleBySource(source)?.id ?? NO_EXAMPLE}
+        value={findExampleBySource(language, source)?.id ?? NO_EXAMPLE}
         onChange={(event) => {
           onSelectExample(event.target.value);
         }}
@@ -24,7 +55,7 @@ function ExampleSelector({ source, onSelectExample }: Pick<ToolbarProps, "source
         <option value={NO_EXAMPLE} disabled>
           Choose an example
         </option>
-        {EXAMPLE_GROUPS.map((group) => (
+        {LANGUAGE_EXAMPLES[language].groups.map((group) => (
           <optgroup key={group.label} label={group.label}>
             {group.examples.map((example) => (
               <option key={example.id} value={example.id}>
@@ -38,17 +69,12 @@ function ExampleSelector({ source, onSelectExample }: Pick<ToolbarProps, "source
   );
 }
 
-export function Toolbar({ running, source, onSelectExample, onRun }: ToolbarProps) {
+export function Toolbar({ running, language, source, onSelectLanguage, onSelectExample, onRun }: ToolbarProps) {
   return (
     <header className={styles.toolbar}>
       <span className={styles.name}>ft_lgtm</span>
-      <label className={styles.field}>
-        <span className={styles.fieldLabel}>Language</span>
-        <select className={styles.select} value="c" disabled>
-          <option value="c">C</option>
-        </select>
-      </label>
-      <ExampleSelector source={source} onSelectExample={onSelectExample} />
+      <LanguageSelector language={language} onSelectLanguage={onSelectLanguage} />
+      <ExampleSelector language={language} source={source} onSelectExample={onSelectExample} />
       <p className={styles.notice}>Running publishes your code and its output publicly and permanently on IPFS.</p>
       <button
         type="button"

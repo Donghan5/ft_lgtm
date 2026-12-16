@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 
-import { requestRun } from "../api/runApi";
-import { findExample, INITIAL_SOURCE } from "../examples/examples";
+import { requestRun, type Language } from "../api/runApi";
+import { findExample, LANGUAGE_EXAMPLES } from "../examples/examples";
 import { initialRunState, isRunning, reduceRunState } from "../state/runState";
 import styles from "./App.module.css";
 import { CodeEditor } from "./CodeEditor";
@@ -12,9 +12,18 @@ function isRunShortcut(event: KeyboardEvent): boolean {
   return event.key === "Enter" && (event.ctrlKey || event.metaKey) && !event.defaultPrevented;
 }
 
+const INITIAL_SOURCES: Readonly<Record<Language, string>> = {
+  c: LANGUAGE_EXAMPLES.c.initialSource,
+  rust: LANGUAGE_EXAMPLES.rust.initialSource,
+  go: LANGUAGE_EXAMPLES.go.initialSource,
+  assemblyscript: LANGUAGE_EXAMPLES.assemblyscript.initialSource,
+};
+
 export function App() {
   const [state, dispatch] = useReducer(reduceRunState, initialRunState);
-  const [source, setSource] = useState(INITIAL_SOURCE);
+  const [language, setLanguage] = useState<Language>("c");
+  const [sources, setSources] = useState(INITIAL_SOURCES);
+  const source = sources[language];
   const running = isRunning(state);
 
   const requestInFlight = useRef(false);
@@ -24,22 +33,32 @@ export function App() {
       return;
     }
     requestInFlight.current = true;
-    dispatch({ type: "started", source, at: Date.now() });
-    const call = await requestRun(source, "c");
+    dispatch({ type: "started", language, source, at: Date.now() });
+    const call = await requestRun(source, language);
     requestInFlight.current = false;
     dispatch({ type: "finished", call, at: Date.now() });
-  }, [source]);
+  }, [source, language]);
 
   const startRun = useCallback(() => {
     void run();
   }, [run]);
 
-  const loadExample = useCallback((id: string) => {
-    const example = findExample(id);
-    if (example !== undefined) {
-      setSource(example.source);
-    }
-  }, []);
+  const setSource = useCallback(
+    (edited: string) => {
+      setSources((current) => ({ ...current, [language]: edited }));
+    },
+    [language],
+  );
+
+  const loadExample = useCallback(
+    (id: string) => {
+      const example = findExample(language, id);
+      if (example !== undefined) {
+        setSource(example.source);
+      }
+    },
+    [language, setSource],
+  );
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -56,10 +75,17 @@ export function App() {
 
   return (
     <div className={styles.app}>
-      <Toolbar running={running} source={source} onSelectExample={loadExample} onRun={startRun} />
+      <Toolbar
+        running={running}
+        language={language}
+        source={source}
+        onSelectLanguage={setLanguage}
+        onSelectExample={loadExample}
+        onRun={startRun}
+      />
       <main className={styles.panels}>
-        <CodeEditor source={source} onChange={setSource} onRun={startRun} />
-        <ResultPanel state={state} currentSource={source} />
+        <CodeEditor key={language} language={language} source={source} onChange={setSource} onRun={startRun} />
+        <ResultPanel state={state} currentLanguage={language} currentSource={source} />
       </main>
     </div>
   );

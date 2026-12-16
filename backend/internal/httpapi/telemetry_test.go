@@ -252,16 +252,16 @@ func TestMetricAttributesAreBounded(t *testing.T) {
 	}{
 		{"success", compiles, executes(output, nil), taggedRequest, []string{
 			"code_execution_request_duration language=c", "code_execution_request_duration status=success",
-			"code_executions status=success", "ipfs_uploads result=success"}},
+			"code_executions language=c", "code_executions status=success", "ipfs_uploads result=success"}},
 		{"compile error", quotes, executes(output, nil), taggedRequest, []string{
 			"code_execution_request_duration language=c", "code_execution_request_duration status=failure",
-			"code_executions status=failure"}},
+			"code_executions language=c", "code_executions status=failure"}},
 		{"output limit", compiles, executes(run.Execution{}, &run.RuntimeError{Limit: run.LimitOutput, Execution: output}),
 			taggedRequest, []string{"code_execution_request_duration language=c",
-				"code_execution_request_duration status=failure", "code_executions status=failure"}},
+				"code_execution_request_duration status=failure", "code_executions language=c", "code_executions status=failure"}},
 		{"panic", panics, executes(output, nil), taggedRequest, []string{
 			"code_execution_request_duration language=other", "code_execution_request_duration status=failure",
-			"code_executions status=failure"}},
+			"code_executions language=c", "code_executions status=failure"}},
 		{"unsupported language", compiles, executes(output, nil), `{"language":"SECRET_LANGUAGE","source":""}`, []string{
 			"code_execution_rejections reason=unsupported_language", "code_execution_request_duration language=other",
 			"code_execution_request_duration status=rejected"}},

@@ -104,7 +104,8 @@ func TestFourConcurrentRuns(t *testing.T) {
 func TestInitializationTimeoutIsAnInternalError(t *testing.T) {
 	config := runtimeConfig()
 	config.Initialization = time.Nanosecond
-	pipeline := newIntegration(t).pipelineWith(t, config)
+	setup := newIntegration(t)
+	pipeline := setup.pipelineWith(t, config, setup.compilers(t))
 	result, err := pipeline.Run(t.Context(), run.Request{Language: "c", Source: "int main(void) { return 0; }\n"})
 	if err == nil {
 		t.Fatalf("got %v, want an internal error", result.Outcome)

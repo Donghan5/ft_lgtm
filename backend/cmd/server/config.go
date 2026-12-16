@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"time"
 
 	"ft_lgtm/backend/internal/compiler"
@@ -56,6 +57,9 @@ type environment struct {
 	workspaceRoot     string
 	toolchainDir      string
 	linkCommandFile   string
+	rustDir           string
+	goDir             string
+	assemblyScriptDir string
 	ipfsRPCURL        string
 	systemLibraryDirs []string
 }
@@ -66,13 +70,16 @@ func readEnvironment() (environment, error) {
 		workspaceRoot:     os.Getenv("LGTM_WORKSPACE_ROOT"),
 		toolchainDir:      os.Getenv("LGTM_TOOLCHAIN_DIR"),
 		linkCommandFile:   os.Getenv("LGTM_LINK_COMMAND_FILE"),
+		rustDir:           os.Getenv("LGTM_RUST_DIR"),
+		goDir:             os.Getenv("LGTM_GO_DIR"),
+		assemblyScriptDir: os.Getenv("LGTM_ASSEMBLYSCRIPT_DIR"),
 		ipfsRPCURL:        os.Getenv("LGTM_IPFS_RPC_URL"),
 		systemLibraryDirs: []string{"/usr/lib", "/usr/lib64"},
 	}
-	if env.listenAddress == "" || env.workspaceRoot == "" || env.toolchainDir == "" || env.linkCommandFile == "" ||
-		env.ipfsRPCURL == "" {
+	if slices.Contains([]string{env.listenAddress, env.workspaceRoot, env.toolchainDir, env.linkCommandFile, env.rustDir,
+		env.goDir, env.assemblyScriptDir, env.ipfsRPCURL}, "") {
 		return environment{}, errors.New("LGTM_LISTEN_ADDRESS, LGTM_WORKSPACE_ROOT, LGTM_TOOLCHAIN_DIR, " +
-			"LGTM_LINK_COMMAND_FILE and LGTM_IPFS_RPC_URL must be set")
+			"LGTM_LINK_COMMAND_FILE, LGTM_RUST_DIR, LGTM_GO_DIR, LGTM_ASSEMBLYSCRIPT_DIR and LGTM_IPFS_RPC_URL must be set")
 	}
 	return env, nil
 }
@@ -87,14 +94,9 @@ func pipelineConfig(env environment) run.Config {
 	}
 }
 
-func compilerConfig(env environment) (compiler.Config, error) {
-	linkCommand, err := os.ReadFile(env.linkCommandFile)
-	if err != nil {
-		return compiler.Config{}, fmt.Errorf("read link command: %w", err)
-	}
+func compilerConfig(env environment, toolchainDir string) compiler.Config {
 	return compiler.Config{
-		ToolchainDir:      env.toolchainDir,
-		LinkCommand:       string(linkCommand),
+		ToolchainDir:      toolchainDir,
 		SystemLibraryDirs: env.systemLibraryDirs,
 		Timeout:           compileTimeout,
 		Limits: compiler.ProcessLimits{
@@ -106,7 +108,24 @@ func compilerConfig(env environment) (compiler.Config, error) {
 		},
 		OutputLimit: diagnosticsLimit,
 		WaitDelay:   compilerWaitDelay,
-	}, nil
+	}
+}
+
+// newCompilers creates the strategy of every guest language; the keys are the values of the request's language field
+// (application.md §3.3).
+func newCompilers(env environment) (map[run.Language]run.Compiler, error) {
+	linkCommand, err := os.ReadFile(env.linkCommandFile)
+	if err != nil {
+		return nil, fmt.Errorf("read link command: %w", err)
+	}
+	c, cErr := compiler.NewC(compilerConfig(env, env.toolchainDir), string(linkCommand))
+	rust, rustErr := compiler.NewRust(compilerConfig(env, env.rustDir))
+	golang, goErr := compiler.NewGo(compilerConfig(env, env.goDir))
+	assemblyScript, assemblyScriptErr := compiler.NewAssemblyScript(compilerConfig(env, env.assemblyScriptDir))
+	if err := errors.Join(cErr, rustErr, goErr, assemblyScriptErr); err != nil {
+		return nil, fmt.Errorf("configure compilers: %w", err)
+	}
+	return map[run.Language]run.Compiler{"c": c, "rust": rust, "go": golang, "assemblyscript": assemblyScript}, nil
 }
 
 func runtimeConfig() wasm.Config {

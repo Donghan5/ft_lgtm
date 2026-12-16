@@ -250,14 +250,14 @@ func TestExecutionsAndRejectionsAreCountedOnce(t *testing.T) {
 		t.Fatal("want an internal error")
 	}
 	want := map[string]int64{
-		"code_executions{success}":                        1,
+		"code_executions{c}{success}":                     1,
 		"code_execution_rejections{unsupported_language}": 1,
 		"code_execution_rejections{source_too_large}":     1,
 		"ipfs_uploads{success}":                           1,
 		"code_execution_slots_in_use":                     0,
 	}
 	requireCounts(t, o.counts(t), want)
-	requireCounts(t, failing.counts(t), map[string]int64{"code_executions{failure}": 1, "code_execution_slots_in_use": 0})
+	requireCounts(t, failing.counts(t), map[string]int64{"code_executions{c}{failure}": 1, "code_execution_slots_in_use": 0})
 }
 
 func TestBusyIsARejection(t *testing.T) {
@@ -282,7 +282,7 @@ func TestBusyIsARejection(t *testing.T) {
 	if err := <-done; err != nil {
 		t.Fatal(err)
 	}
-	requireCounts(t, o.counts(t), map[string]int64{"code_executions{success}": 1, "code_execution_slots_in_use": 0})
+	requireCounts(t, o.counts(t), map[string]int64{"code_executions{c}{success}": 1, "code_execution_slots_in_use": 0})
 }
 
 func TestUploadResultsAreCounted(t *testing.T) {
@@ -303,7 +303,7 @@ func TestUploadResultsAreCounted(t *testing.T) {
 			if _, err := o.pipeline.Run(t.Context(), Request{Language: "c"}); err != nil {
 				t.Fatal(err)
 			}
-			requireCounts(t, o.counts(t), map[string]int64{want.key: 1, "code_executions{success}": 1})
+			requireCounts(t, o.counts(t), map[string]int64{want.key: 1, "code_executions{c}{success}": 1})
 		})
 	}
 }
@@ -339,10 +339,10 @@ func TestEndedUploadKeepsTheExecutionSuccessful(t *testing.T) {
 			if result, err := o.pipeline.Run(ctx, Request{Language: "c"}); err == nil {
 				t.Fatalf("Run() = %+v, nil; want an internal error", result)
 			}
-			requireCounts(t, o.counts(t), map[string]int64{"code_executions{success}": 1, test.result: 1,
+			requireCounts(t, o.counts(t), map[string]int64{"code_executions{c}{success}": 1, test.result: 1,
 				"code_execution_slots_in_use": 0})
-			if counted := o.counts(t)["code_executions{failure}"]; counted != 0 {
-				t.Errorf("code_executions{failure} = %d, want 0", counted)
+			if counted := o.counts(t)["code_executions{c}{failure}"]; counted != 0 {
+				t.Errorf("code_executions{c}{failure} = %d, want 0", counted)
 			}
 		})
 	}

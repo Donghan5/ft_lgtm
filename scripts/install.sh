@@ -86,6 +86,7 @@ set_hosts() {
 main() {
   install_packages
   install_docker
+  sudo apt-get clean
   install_k3s
   wait_for_node
   set_hosts

@@ -63,12 +63,13 @@ func TestParseLinkCommandRejects(t *testing.T) {
 }
 
 func TestDiagnosticsHaveNoHostPaths(t *testing.T) {
-	compiler := &C{config: Config{ToolchainDir: testToolchain}}
+	compiler := &Compiler{config: Config{ToolchainDir: testToolchain}}
 	output := "/work/ws-1/main.c:2:10: fatal error: 'nope.h' file not found\n" +
 		"In file included from /opt/wasi-sdk/share/wasi-sysroot/include/wasm32-wasip1/stdio.h:3:\n" +
-		"/opt/wasi-sdk/bin/wasm-ld: error: main.o: undefined symbol: main\n"
+		"/opt/wasi-sdk/bin/wasm-ld: error: main.o: undefined symbol: main\n" +
+		"ERROR TS2322 in ../../opt/wasi-sdk/lib.ts(1,1)\n"
 	got := compiler.withoutHostPaths([]byte(output), "/work/ws-1")
-	if strings.Contains(got, "/opt") || strings.Contains(got, "/work") {
+	if strings.Contains(got, "opt/") || strings.Contains(got, "/work") {
 		t.Fatalf("diagnostics keep a host path:\n%s", got)
 	}
 	for _, kept := range []string{"main.c:2:10:", "share/wasi-sysroot/include/wasm32-wasip1/stdio.h:3:", "wasm-ld: error:"} {
@@ -104,15 +105,55 @@ func TestCappedBufferKeepsTheStart(t *testing.T) {
 	}
 }
 
-func TestNewCRequiresAnAbsoluteToolchain(t *testing.T) {
-	if _, err := NewC(Config{ToolchainDir: "wasi-sdk", LinkCommand: driverOutput}); err == nil {
-		t.Fatal("NewC accepted a relative toolchain directory")
+func TestCompilersRequireAnAbsoluteToolchain(t *testing.T) {
+	relative := Config{ToolchainDir: "toolchain"}
+	constructors := map[string]func() (*Compiler, error){
+		"c": func() (*Compiler, error) {
+			return NewC(relative, strings.ReplaceAll(driverOutput, testToolchain, "toolchain"))
+		},
+		"rust":           func() (*Compiler, error) { return NewRust(relative) },
+		"go":             func() (*Compiler, error) { return NewGo(relative) },
+		"assemblyscript": func() (*Compiler, error) { return NewAssemblyScript(relative) },
 	}
-	compiler, err := NewC(Config{ToolchainDir: testToolchain, LinkCommand: driverOutput})
-	if err != nil {
+	for name, construct := range constructors {
+		t.Run(name, func(t *testing.T) {
+			if _, err := construct(); err == nil || !strings.Contains(err.Error(), "must be absolute") {
+				t.Fatalf("error = %v, want the relative toolchain directory refused", err)
+			}
+		})
+	}
+}
+
+func TestCrashesAreToldFromErrors(t *testing.T) {
+	config := Config{ToolchainDir: testToolchain}
+	golang, goErr := NewGo(config)
+	rust, rustErr := NewRust(config)
+	assemblyScript, assemblyScriptErr := NewAssemblyScript(config)
+	if err := errors.Join(goErr, rustErr, assemblyScriptErr); err != nil {
 		t.Fatal(err)
 	}
-	if compiler.compileArgv[0] != testToolchain+"/bin/clang" || !slices.Contains(compiler.compileArgv, "-fno-crash-diagnostics") {
-		t.Fatalf("compile argv = %q", compiler.compileArgv)
+	tests := []struct {
+		name     string
+		compiler *Compiler
+		exitCode int
+		output   string
+		crashed  bool
+	}{
+		{"go internal error", golang, 2, "main.go:5:3: internal compiler error: bad node\n\nPlease file a bug report", true},
+		{"go out of memory", golang, 2, "fatal error: runtime: out of memory\n", true},
+		{"go error quoting a crash", golang, 2, "main.go:3:9: undefined: x (\"internal compiler error: \")\n", false},
+		{"rustc panic", rust, 101, "error: the compiler unexpectedly panicked. this is a bug.\n", true},
+		{"rust error quoting a crash", rust, 1, "error: internal compiler error\n --> main.rs:1:13\n", false},
+		{"asc crash", assemblyScript, 1, "\n▌ Whoops, the AssemblyScript compiler has crashed during compile :-(\n", true},
+		{"node error", assemblyScript, 1, "Error: lost\n    at file:///x.js:1:1\n\nNode.js v26.15.0\n", true},
+		{"asc error quoting a crash", assemblyScript, 1, "ERROR TS2322: x\n 1 │ // ▌ Whoops, Node.js v26\n", false},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			status := stepStatus{exitCode: test.exitCode, output: []byte(test.output)}
+			if got := test.compiler.strategy.crashed(status); got != test.crashed {
+				t.Fatalf("crashed = %v, want %v", got, test.crashed)
+			}
+		})
 	}
 }

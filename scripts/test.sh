@@ -12,6 +12,7 @@ main() {
   if has_frontend_project "Vitest"; then
     step "npm ci" install_frontend_dependencies && step "Vitest" in_frontend vitest run
   fi
+  step "free Go build cache" free_go_build_cache
   finish
 }
 

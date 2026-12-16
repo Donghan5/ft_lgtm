@@ -5,6 +5,7 @@ import { EditorState, Prec, type Extension } from "@codemirror/state";
 import { EditorView, highlightActiveLineGutter, keymap, lineNumbers } from "@codemirror/view";
 import { useEffect, useRef, useState } from "react";
 
+import type { Language } from "../api/runApi";
 import { editorHighlightStyle, editorTheme } from "./editorTheme";
 import styles from "./CodeEditor.module.css";
 import { replaceDocument } from "./replaceDocument";
@@ -14,12 +15,13 @@ const DESCRIPTION =
   "Tab indents. Press Escape, then Tab, to move focus out of the editor. Ctrl or Cmd + Enter runs the program.";
 
 interface CodeEditorProps {
+  readonly language: Language;
   readonly source: string;
   readonly onChange: (source: string) => void;
   readonly onRun: () => void;
 }
 
-function editorExtensions(onRun: () => void, onChange: (source: string) => void): Extension[] {
+function editorExtensions(language: Language, onRun: () => void, onChange: (source: string) => void): Extension[] {
   return [
     Prec.highest(
       keymap.of([
@@ -37,7 +39,7 @@ function editorExtensions(onRun: () => void, onChange: (source: string) => void)
     history(),
     indentOnInput(),
     bracketMatching(),
-    cpp(),
+    language === "c" ? cpp() : [],
     syntaxHighlighting(editorHighlightStyle),
     keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
     editorTheme,
@@ -63,7 +65,8 @@ function attachEditorRoot(host: HTMLDivElement): ShadowRoot {
   return root;
 }
 
-export function CodeEditor({ source, onChange, onRun }: CodeEditorProps) {
+// The language is fixed for the life of an editor: App mounts a new one for each language.
+export function CodeEditor({ language, source, onChange, onRun }: CodeEditorProps) {
   const [initialSource] = useState(source);
   const host = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
@@ -81,6 +84,7 @@ export function CodeEditor({ source, onChange, onRun }: CodeEditorProps) {
     }
     const root = attachEditorRoot(host.current);
     const extensions = editorExtensions(
+      language,
       () => {
         onRunRef.current();
       },
@@ -95,7 +99,7 @@ export function CodeEditor({ source, onChange, onRun }: CodeEditorProps) {
       view.destroy();
       root.replaceChildren();
     };
-  }, [initialSource]);
+  }, [initialSource, language]);
 
   useEffect(() => {
     const view = viewRef.current;

@@ -78,6 +78,15 @@ roll_out() {
   done
 }
 
+# Removes the application images of earlier deployments from k3s's containerd (infrastructure.md §3.1).
+remove_previous_images() {
+  local images previous
+  images=$(sudo k3s crictl images --output json)
+  previous=$(jq -r --arg registry "$BUILT_REGISTRY/" '$ARGS.positional as $current | .images[].repoTags[]?
+    | select(startswith($registry)) | select(IN($current[]) | not)' --args "$@" <<<"$images")
+  [[ -z $previous ]] || xargs sudo k3s crictl rmi <<<"$previous"
+}
+
 # kubectl wait (--for=condition and --for=jsonpath) fails at once while a new CRD's status.conditions is still null.
 wait_established() {
   local deadline=$((SECONDS + ESTABLISHED_TIMEOUT))
@@ -105,6 +114,7 @@ main() {
   roll_out observability "${OBSERVABILITY_ROLLOUTS[@]}"
   apply_matching "$rendered" app
   roll_out app "${APP_ROLLOUTS[@]}"
+  remove_previous_images "$BUILT_REGISTRY/backend:$backend_tag" "$BUILT_REGISTRY/frontend:$frontend_tag"
   kube -n kube-system wait --for=create deployment/traefik --timeout=240s
   kube -n kube-system rollout status deployment/traefik --timeout=240s
 }

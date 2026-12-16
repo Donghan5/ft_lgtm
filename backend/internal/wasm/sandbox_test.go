@@ -57,6 +57,17 @@ func TestSandboxRefusesModulesOverTheStoreLimits(t *testing.T) {
 	}
 }
 
+// TestSandboxCompilesWithWinch guards the numeric strategyWinch across Wasmtime upgrades: Cranelift accepts the GC
+// proposal's i31 references, Winch does not.
+func TestSandboxCompilesWithWinch(t *testing.T) {
+	module, err := compileWat(t, newTestSandbox(t), `(module (func (export "_start") (drop (ref.i31 (i32.const 1)))))`)
+	if err == nil {
+		module.Close()
+		t.Fatal("a module that Winch does not support was compiled")
+	}
+	t.Log(err)
+}
+
 func TestSandboxRejectsThreads(t *testing.T) {
 	box := newTestSandbox(t)
 	module, err := compileWat(t, box, `(module (memory 1 1 shared) (func (export "_start")))`)

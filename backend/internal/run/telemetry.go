@@ -143,8 +143,9 @@ func rejectionReason(err error) RejectionReason {
 }
 
 // countExecution increments code_executions once per admitted execution (observability.md §2.2).
-func (p *Pipeline) countExecution(ctx context.Context, status string) {
-	p.metrics.executions.Add(ctx, 1, metric.WithAttributes(attribute.String(attributeStatus, status)))
+func (p *Pipeline) countExecution(ctx context.Context, language Language, status string) {
+	p.metrics.executions.Add(ctx, 1, metric.WithAttributes(
+		attribute.String(AttributeLanguage, string(language)), attribute.String(attributeStatus, status)))
 }
 
 func (p *Pipeline) countUpload(ctx context.Context, err error) {

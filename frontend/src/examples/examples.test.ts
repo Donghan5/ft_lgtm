@@ -1,28 +1,41 @@
 import { describe, expect, test } from "vitest";
 
-import { EXAMPLE_FILES, EXAMPLE_GROUPS, findExample, findExampleBySource, INITIAL_SOURCE } from "./examples";
+import { LANGUAGES } from "../api/runApi";
+import { EXAMPLE_FILES, findExample, findExampleBySource, LANGUAGE_EXAMPLES } from "./examples";
+import catalog from "./examples.json";
 
-const EXAMPLES = EXAMPLE_GROUPS.flatMap((group) => group.examples);
+const EXAMPLES = LANGUAGES.flatMap((language) =>
+  LANGUAGE_EXAMPLES[language].groups.flatMap((group) => group.examples.map((example) => ({ language, example }))),
+);
 
 describe("example catalog", () => {
+  test("has exactly the languages of the API", () => {
+    expect(catalog.languages.map(({ id }) => id)).toEqual([...LANGUAGES]);
+  });
+
   test("lists every source file exactly once", () => {
-    const listed = EXAMPLES.map((example) => `./${example.id}.c`);
+    const listed = catalog.languages.flatMap(({ extension, groups }) =>
+      groups.flatMap(({ examples }) => examples.map(({ id }) => `./${id}.${extension}`)),
+    );
     expect(listed.toSorted()).toEqual(Object.keys(EXAMPLE_FILES).toSorted());
   });
 
-  test("the initial source is the first example", () => {
-    expect(EXAMPLES[0]?.source).toBe(INITIAL_SOURCE);
+  test.each(LANGUAGES)("the initial source of %s is its first example", (language) => {
+    const { groups, initialSource } = LANGUAGE_EXAMPLES[language];
+    expect(groups[0]?.examples[0]?.source).toBe(initialSource);
   });
 });
 
 describe("example lookup", () => {
-  test.each(EXAMPLES)("$id is found by its id and by its source", (example) => {
-    expect(findExample(example.id)).toBe(example);
-    expect(findExampleBySource(example.source)).toBe(example);
+  test.each(EXAMPLES)("$language $example.id is found by its id and by its source", ({ language, example }) => {
+    expect(findExample(language, example.id)).toBe(example);
+    expect(findExampleBySource(language, example.source)).toBe(example);
   });
 
-  test("an edited source and an unknown id match no example", () => {
-    expect(findExampleBySource(`${INITIAL_SOURCE} `)).toBeUndefined();
-    expect(findExample("")).toBeUndefined();
+  test("an edited source, an unknown id and another language match no example", () => {
+    const { initialSource } = LANGUAGE_EXAMPLES.c;
+    expect(findExampleBySource("c", `${initialSource} `)).toBeUndefined();
+    expect(findExampleBySource("rust", initialSource)).toBeUndefined();
+    expect(findExample("c", "")).toBeUndefined();
   });
 });

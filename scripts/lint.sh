@@ -151,6 +151,7 @@ main() {
     lint_frontend
   fi
   step "DESIGN.md color table matches tokens.css (DESIGN.md 11)" node scripts/contrast-table.mjs
+  step "free Go build cache" free_go_build_cache
   finish
 }
 

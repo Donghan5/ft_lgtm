@@ -17,10 +17,10 @@ Completion criteria are owned by [`rules/testing.md`](../rules/testing.md) §4; 
 | MS6 | Observability | Both dashboards, logs for a span and exemplars work (M3–M6) | In progress (2026-12-14; TS16 passes in the cluster, M3–M6 not yet checked by hand) |
 | MS7 | Deployment | `make` installs and deploys everything; `make check` passes | In progress (2026-12-15; on a fresh VM, `make` run from the host starts the VM and deploys; `make check` and every gate pass, 0 failures, agent run; open: M1 recorded by the human) |
 | MS8 | Mandatory validated (TS8) | Fresh VM: `make`, `make check`, M1–M10 all pass | In progress (2026-12-16; revised plan in §4) |
-| MS9 | Polyglot Platform (bonus) | C, Rust, Go and AssemblyScript run under the same limits, each with examples and telemetry | Blocked by MS8 |
-| MS10 | Social Sharing (bonus) | A persistent short URL opens the IPFS directory of a run | Blocked by MS8 |
-| MS11 | Infrastructure Observability (bonus) | The five panels of `observability.md` §5.3 show live data | Blocked by MS8 |
-| MS12 | Deep IPFS Integration (bonus) | DI1-DI5 pass, then Kubo spans join the application trace | Blocked by MS8 and its PoC |
+| MS9 | Polyglot Platform (bonus) | C, Rust, Go and AssemblyScript run under the same limits, each with examples and telemetry | Implemented (2026-12-16, `bonus/polyglot`): `make check` passes with every language on the development VM; validated with the final run |
+| MS10 | Social Sharing (bonus) | A persistent short URL opens the IPFS directory of a run | Not started |
+| MS11 | Infrastructure Observability (bonus) | The five panels of `observability.md` §5.3 show live data | Not started |
+| MS12 | Deep IPFS Integration (bonus) | DI1-DI5 pass, then Kubo spans join the application trace | Not started; needs its PoC |
 | MS13 | Performance Profiling (bonus) | PF1-PF6 pass | Deferred |
 | MS14 | Pre-evaluation (TS8) | Fresh VM: TS8 and every included bonus pass on the submitted revision | Not started |
 
@@ -134,15 +134,27 @@ No run request is sent from a browser while `make check` or `make check-failures
 
 ## 5. Bonus roadmap
 
-Written by Codex, approved by the human on 2026-12-16 with one change by the human: Polyglot comes first. Bonus work,
-PoCs included, starts only after MS8 (`AGENTS.md` §4, TS24).
+Written by Codex, approved by the human on 2026-12-16 with one change by the human: Polyglot comes first.
+
+Exception to `AGENTS.md` §4 and TS24 (human decision 2026-12-16): bonus work starts before MS8 is closed, on its own branch
+(`bonus/polyglot` first). `main` stays at the mandatory revision `940b172`. The fresh-VM run and M1-M10 are performed once, on
+the final revision, and close MS8 and MS14 together. During bonus work only the gates that a change affects are run.
 
 | Rule | Reason |
 |---|---|
 | Each bonus gets its own plan and approval before it starts; its **D** and **V** items and its dependencies are decided then | `AGENTS.md` §3, §5 |
 | A bonus that fails its PoC stops, and the human decides | TS25 |
-| Integrating a bonus makes a new product revision. The MS8 evidence stays valid for its own revision only; MS14 repeats TS8 on the submitted one | TS8 |
-| After each bonus, the development VM passes TS5-TS7 and `make check-failures`, with peak memory and disk use compared before and after | 8 GB of RAM and a 31 GB disk in the VM |
+| Accepted risk: a mandatory defect found in the final run is fixed on the final revision, and no bonus counts until it is | Subject ch. VII |
 
-MS9 first checks the languages whose WASI support is least certain, AssemblyScript and Go, then Rust. If only some pass, the
-human decides whether to reduce or defer the bonus.
+### 5.1 MS9 decisions
+
+Plan written by Codex, approved by the human on 2026-12-16.
+
+| Decision | Value |
+|---|---|
+| Toolchains | Patched standard Go 1.27.5, Rust 1.100.1, AssemblyScript 0.28.21 with `wasi-shim` 0.1.0 and Node.js 26.15.0, all in the backend image (`infrastructure.md` §3.1) |
+| Wasm compiler | Winch for every language instead of Cranelift, because Go modules exceeded the initialization timeout (`application.md` §4.3) |
+| Wasm child memory | Stays 256 MB: the approved raise to 384 MB is not needed with Winch |
+| Rules | B3 and S3 generalised to four languages; I1 and the guest limits unchanged |
+| Telemetry | `language` on the execution counter; two panels by language from existing metrics |
+| Editor | Highlighting for C only; other CodeMirror packages would need approval |

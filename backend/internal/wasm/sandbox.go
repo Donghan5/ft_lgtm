@@ -15,6 +15,10 @@ const (
 	instanceLimit   = 1
 	tableLimit      = 1
 	memoryLimit     = 1
+
+	// strategyWinch is WASMTIME_STRATEGY_WINCH of wasmtime/config.h; the Go binding has no constant for it. Cranelift
+	// needs longer than the initialization timeout for Go modules (application.md §4.3).
+	strategyWinch wasmtime.Strategy = 2
 )
 
 // Limits are the guest limits (application.md §5).
@@ -65,7 +69,8 @@ func newSandbox(limits Limits) (*sandbox, error) {
 	config.SetEpochInterruption(true)
 	config.SetWasmThreads(false)
 	config.SetWasmComponentModel(false)
-	config.SetCraneliftOptLevel(wasmtime.OptLevelSpeed)
+	config.SetStrategy(strategyWinch)
+	config.SetParallelCompilation(false)
 	engine := wasmtime.NewEngineWithConfig(config)
 	linker, err := newCappedLinker(engine)
 	if err != nil {
