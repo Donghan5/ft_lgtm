@@ -64,12 +64,16 @@ type Warning int
 const (
 	WarningNone Warning = iota
 	WarningIPFSUploadFailed
+	WarningShortURLUnavailable
 )
 
 // String returns the warning name used on the wire, or "" for WarningNone.
 func (w Warning) String() string {
-	if w == WarningIPFSUploadFailed {
+	switch w {
+	case WarningIPFSUploadFailed:
 		return "ipfs_upload_failed"
+	case WarningShortURLUnavailable:
+		return "short_url_unavailable"
 	}
 	return ""
 }
@@ -92,7 +96,7 @@ type Execution struct {
 }
 
 // Result is the classified outcome of one request. Execution, Limit and Trap apply to success and runtime errors;
-// Diagnostics to compilation errors; CID to success; Warning to partial success.
+// Diagnostics to compilation errors; CID to uploaded runs; ShortID to success; Warning to partial success.
 type Result struct {
 	Outcome     Outcome
 	Execution   Execution
@@ -100,5 +104,6 @@ type Result struct {
 	Trap        string
 	Diagnostics string
 	CID         string
+	ShortID     string
 	Warning     Warning
 }

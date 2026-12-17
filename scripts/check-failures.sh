@@ -9,7 +9,7 @@ source scripts/check/cluster.sh
 readonly STOP_TIMEOUT=90
 readonly RESTORE_TIMEOUT=180s
 readonly RUN_ID=$(date +%s%N)
-readonly RUN_SUCCEEDS='.outcome == "success" and (.share.cid | length > 0)
+readonly RUN_SUCCEEDS='.outcome == "success" and (.share.cid | length > 0) and (.share.short_url | length > 0)
   and .run.exit_code == 0 and .run.stdout == "hello from ft_lgtm\n" and .run.stderr == ""'
 readonly RUN_IS_NOT_SHARED='.outcome == "partial_success" and .warning == "ipfs_upload_failed" and (has("share") | not)
   and .run.exit_code == 0 and .run.stdout == "hello from ft_lgtm\n" and .run.stderr == ""'
@@ -31,7 +31,9 @@ has_one_replica() {
 
 is_stopped() {
   local namespace=$1 deployment=$2 service=$3 pods slices
-  pods=$(kube -n "$namespace" get pod -l "app=$deployment" -o name) || return 1
+  # Pods that ended with a VM shutdown stay listed as Completed.
+  pods=$(kube -n "$namespace" get pod -l "app=$deployment" -o name \
+    --field-selector=status.phase!=Succeeded,status.phase!=Failed) || return 1
   slices=$(kube -n "$namespace" get endpointslices -l "kubernetes.io/service-name=$service" -o json) || return 1
   [[ -z $pods ]] && jq -e '[.items[].endpoints[]?] | length == 0' <<<"$slices" >/dev/null
 }
@@ -77,7 +79,7 @@ timed_run_returns() {
 }
 
 counters() {
-  jq -s '[.[] | select(.kind == "executions" or .kind == "uploads") | .kind as $kind | .body.data.result[]?
+  jq -s '[.[] | select(.kind == "executions" or .kind == "uploads" or .kind == "short_urls") | .kind as $kind | .body.data.result[]?
     | {key: "\($kind) \(.metric.status // .metric.result)", value: (.value[1] | tonumber)}] | from_entries' \
     "$work/telemetry.jsonl"
 }
@@ -141,9 +143,10 @@ kubo_stopped() {
   step "F17 inject: Kubo stopped" stop_workload app ipfs ipfs-rpc || return 1
   name_run success kubo_down
   step "F17: the run succeeds without a share link" timed_run_returns kubo_down "$RUN_IS_NOT_SHARED"
+  step "F17: an earlier short URL still redirects" short_url_redirects baseline
   step "F17: signals of the run reach Grafana" wait_for_signals "$(now)" kubo_down
   down=$(counters)
-  step "F17: counted as a successful execution and one failed upload" counters_changed "$before" "$down" \
+  step "F17: counted as a successful execution and one failed upload, no short URL" counters_changed "$before" "$down" \
     '$d == {"executions success": 1, "uploads failure": 1} or $d == {"executions success": 1, "uploads timeout": 1}'
   step "F17 trace: only the ipfs.upload span is marked" trace_matches kubo_down "compilation execution ipfs.upload" \
     ipfs.upload
@@ -154,10 +157,11 @@ kubo_stopped() {
   name_run success kubo_back
   step "F17 restore: a new run is shared" run_returns kubo_back "$RUN_SUCCEEDS"
   step "F17 restore: its directory is on the gateway" gateway_holds_the_run kubo_back
+  step "F17 restore: its short URL redirects" short_url_redirects kubo_back
   step "F17 restore: the directory shared before the outage is still there" gateway_holds_the_run baseline
   step "F17 restore: signals of the new run reach Grafana" wait_for_signals "$(now)" kubo_back
-  step "F17 restore: counted as a successful execution and upload" counters_changed "$down" "$(counters)" \
-    '$d == {"executions success": 1, "uploads success": 1}'
+  step "F17 restore: counted as a successful execution, upload and short URL" counters_changed "$down" "$(counters)" \
+    '$d == {"executions success": 1, "uploads success": 1, "short_urls success": 1}'
 }
 
 # Nothing is expected of the telemetry of the outage itself: it may be dropped (observability.md §8).
@@ -168,6 +172,7 @@ collector_stopped() {
   name_run compile_error collector_down_error
   step "F18: a run succeeds and is shared" timed_run_returns collector_down "$RUN_SUCCEEDS"
   step "F18: its directory is on the gateway" gateway_holds_the_run collector_down
+  step "F18: its short URL redirects" short_url_redirects collector_down
   step "F18: a compile error is reported" timed_run_returns collector_down_error "$RUN_DOES_NOT_COMPILE"
   step "F18: the Collector was stopped throughout" is_stopped observability collector collector
   step "F18 restore: Collector Ready" restore_stopped || return 1
@@ -176,9 +181,9 @@ collector_stopped() {
   name_run success collector_back
   step "F18 restore: a new run succeeds" run_returns collector_back "$RUN_SUCCEEDS"
   step "F18 restore: signals of the new run reach Grafana" wait_for_signals "$(now)" collector_back
-  step "F18 restore: counted as a successful execution and upload" counters_changed "$before" "$(counters)" \
-    '$d == {"executions success": 1, "uploads success": 1}'
-  step "F18 restore: its trace has every stage" trace_matches collector_back "compilation execution ipfs.upload" ""
+  step "F18 restore: counted as a successful execution, upload and short URL" counters_changed "$before" "$(counters)" \
+    '$d == {"executions success": 1, "uploads success": 1, "short_urls success": 1}'
+  step "F18 restore: its trace has every stage" trace_matches collector_back "$SUCCESS_STAGES" ""
   step "F18 restore: every span has its log record" logs_match collector_back
 }
 

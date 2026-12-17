@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { gatewayText, middleTruncate } from "./shareText";
+import { gatewayText, middleTruncate, withoutScheme } from "./shareText";
 
 const CID = "bafybeidg3cqvhprsbpyg2kv6j5evbphuksdtrbsvq5rxcp6huem6naesqm";
 
@@ -17,4 +17,8 @@ test.each([
   [`https://ipfs.orbitor.dev/ipfs/${CID}`, "ipfs.orbitor.dev/ipfs/bafybeidg3…uem6naesqm"],
 ])("gateway link %s reads as host, path and truncated CID", (url, text) => {
   expect(gatewayText(url, CID)).toBe(text);
+});
+
+test("a short URL is shown whole, without its scheme", () => {
+  expect(withoutScheme("http://lgtm.local/s/0aB9zZ4xYk")).toBe("lgtm.local/s/0aB9zZ4xYk");
 });

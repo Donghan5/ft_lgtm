@@ -6,6 +6,10 @@ export function middleTruncate(cid: string): string {
     : `${cid.slice(0, CID_EDGE_LENGTH)}…${cid.slice(-CID_EDGE_LENGTH)}`;
 }
 
+export function withoutScheme(url: string): string {
+  return url.replace(/^https?:\/\//, "");
+}
+
 export function gatewayText(url: string, cid: string): string {
-  return url.replace(/^https?:\/\//, "").replace(cid, middleTruncate(cid));
+  return withoutScheme(url).replace(cid, middleTruncate(cid));
 }

@@ -52,15 +52,20 @@ type Config struct {
 	Slots         int
 	AdmissionWait time.Duration
 	UploadTimeout time.Duration
-	WorkspaceRoot string
+	// ShortURLTimeout bounds one short URL generation, retries included, and one resolution.
+	ShortURLTimeout time.Duration
+	ShortIDRetries  int
+	WorkspaceRoot   string
 }
 
-// Pipeline runs POST /api/run requests: admission, slot, workspace, compilation, execution and sharing.
+// Pipeline runs POST /api/run requests: admission, slot, workspace, compilation, execution and sharing. It also
+// resolves the short URLs it created.
 type Pipeline struct {
 	config    Config
 	compilers map[Language]Compiler
 	runtime   Runtime
 	uploader  Uploader
+	shortURLs ShortURLStore
 	logger    *slog.Logger
 	metrics   instruments
 	slots     chan struct{}
@@ -71,12 +76,14 @@ type Ports struct {
 	Compilers map[Language]Compiler
 	Runtime   Runtime
 	Uploader  Uploader
+	ShortURLs ShortURLStore
 }
 
 // New creates the workspace root with mode 0700, or refuses an existing root with any other mode (rules/security.md
 // B3).
 func New(config Config, ports Ports, telemetry Telemetry, logger *slog.Logger) (*Pipeline, error) {
-	if config.Slots <= 0 || config.SourceLimit <= 0 || config.UploadTimeout <= 0 || config.WorkspaceRoot == "" {
+	if config.Slots <= 0 || config.SourceLimit <= 0 || config.UploadTimeout <= 0 || config.ShortURLTimeout <= 0 ||
+		config.WorkspaceRoot == "" {
 		return nil, fmt.Errorf("invalid pipeline configuration: %+v", config)
 	}
 	if err := prepareWorkspaceRoot(config.WorkspaceRoot); err != nil {
@@ -92,6 +99,7 @@ func New(config Config, ports Ports, telemetry Telemetry, logger *slog.Logger) (
 		compilers: ports.Compilers,
 		runtime:   ports.Runtime,
 		uploader:  ports.Uploader,
+		shortURLs: ports.ShortURLs,
 		logger:    logger,
 		slots:     make(chan struct{}, config.Slots),
 	}, nil
@@ -164,7 +172,11 @@ func (p *Pipeline) runAdmitted(ctx context.Context, compiler Compiler, request R
 	if err != nil {
 		return classify(err)
 	}
-	return Result{Outcome: OutcomeSuccess, Execution: execution, CID: cid}, nil
+	shortID, err := p.createShortURL(ctx, code, execution, cid)
+	if err != nil {
+		return classify(err)
+	}
+	return Result{Outcome: OutcomeSuccess, Execution: execution, CID: cid, ShortID: shortID}, nil
 }
 
 // sourceHash identifies the executed code in telemetry without recording it (observability.md §3.4).

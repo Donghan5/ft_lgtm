@@ -34,14 +34,20 @@ function OutcomeBody({ response }: { readonly response: RunResponse }) {
       return (
         <>
           <RunOutputView run={response.run} />
-          <ShareLinks share={response.share} />
+          <ShareLinks share={response.share} shortUrl={response.shortUrl} />
         </>
       );
     case "partial_success":
-      return (
+      return response.warning === "ipfs_upload_failed" ? (
         <>
           <RunOutputView run={response.run} />
           <SharingWarning text="Sharing unavailable: IPFS upload failed" />
+        </>
+      ) : (
+        <>
+          <RunOutputView run={response.run} />
+          <ShareLinks share={response.share} shortUrl={null} />
+          <SharingWarning text="Short URL unavailable" />
         </>
       );
     case "runtime_error":

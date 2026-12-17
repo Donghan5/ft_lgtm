@@ -1,9 +1,13 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"log/slog"
 	"net"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -44,5 +48,27 @@ func TestTelemetryWithoutACollector(t *testing.T) {
 	}
 	if elapsed := time.Since(flushStarted); elapsed > shutdownFlush+time.Second {
 		t.Fatalf("flush took %v, bound %v", elapsed, shutdownFlush)
+	}
+}
+
+// TestShortURLsRecoverAfterAFailedStart covers application.md §9.2: the backend starts without its volume.
+func TestShortURLsRecoverAfterAFailedStart(t *testing.T) {
+	volume := filepath.Join(t.TempDir(), "volume")
+	logs := &bytes.Buffer{}
+	store := openShortURLs(t.Context(), environment{shortURLDatabase: filepath.Join(volume, "short-urls.db")},
+		slog.New(slog.NewTextHandler(logs, nil)))
+	defer func() {
+		if err := store.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	if !strings.Contains(logs.String(), "short URLs unavailable") {
+		t.Fatalf("logs = %q", logs)
+	}
+	if err := os.Mkdir(volume, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Insert(t.Context(), "0123456789", "bafy"); err != nil {
+		t.Fatalf("Insert() after the volume appeared = %v", err)
 	}
 }

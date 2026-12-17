@@ -47,11 +47,13 @@ type Telemetry struct {
 	Meter  metric.Meter
 }
 
-// Config holds the HTTP limits (application.md §3.3, §6.1) and the public IPFS gateway base for share links (§8.1).
+// Config holds the HTTP limits (application.md §3.3, §6.1) and the bases of share links: the IPFS gateway (§8.1) and
+// the application itself for short URLs (§9.1).
 type Config struct {
 	BodyLimit      int64
 	RequestTimeout time.Duration
 	GatewayURL     string
+	ApplicationURL string
 }
 
 type handler struct {
@@ -75,8 +77,7 @@ type runRequest struct {
 	Source   *string `json:"source"`
 }
 
-// NewHandler returns the API routes. The run route holds the single recover of the backend (rules/clean-code.md R8),
-// inside its server span so a panic still answers with the trace ID.
+// NewHandler returns the API routes. Both recover from a panic inside their server span (rules/clean-code.md R8).
 func NewHandler(config Config, pipeline *run.Pipeline, telemetry Telemetry, logger *slog.Logger) (http.Handler,
 	error) {
 	tracer, meter := telemetry.Tracer, telemetry.Meter
@@ -95,7 +96,7 @@ func NewHandler(config Config, pipeline *run.Pipeline, telemetry Telemetry, logg
 	api := &handler{config: config, pipeline: pipeline, logger: logger, tracer: tracer, duration: duration}
 	mux := http.NewServeMux()
 	mux.HandleFunc(runPath, api.handleRun)
-	return securityHeaders(mux), nil
+	return securityHeaders(api.shortURLsBefore(mux)), nil
 }
 
 // securityHeaders sets the headers of rules/security.md S6 on every response, unmatched routes included.
@@ -115,39 +116,40 @@ func (h *handler) handleRun(w http.ResponseWriter, r *http.Request) {
 	ctx, span := h.tracer.Start(r.Context(), SpanRun, trace.WithSpanKind(trace.SpanKindServer),
 		trace.WithAttributes(attribute.String("http.request.method", r.Method), attribute.String("http.route", runPath)))
 	defer span.End()
-	reply := h.recovering(ctx, func() reply { return h.serveRun(ctx, w, r) })
-	if reply.status == http.StatusMethodNotAllowed {
+	result := reply{status: http.StatusInternalServerError, body: internalErrorResponse(), language: otherLanguage}
+	h.recovering(ctx, func() { result = h.serveRun(ctx, w, r) })
+	if result.status == http.StatusMethodNotAllowed {
 		w.Header().Set("Allow", http.MethodPost)
 	}
-	if reply.body.Outcome == run.OutcomeInternalError.String() && span.SpanContext().HasTraceID() {
-		reply.body.Error.TraceID = span.SpanContext().TraceID().String()
+	if result.body.Outcome == run.OutcomeInternalError.String() && span.SpanContext().HasTraceID() {
+		result.body.Error.TraceID = span.SpanContext().TraceID().String()
 	}
-	verdict := verdictOf(reply.body.Outcome)
-	span.SetAttributes(attribute.String(attributeOutcome, reply.body.Outcome),
-		attribute.String(run.AttributeLanguage, reply.language),
-		attribute.Int("http.response.status_code", reply.status))
-	if reply.status >= http.StatusInternalServerError {
-		span.SetStatus(codes.Error, reply.body.Outcome)
+	verdict := verdictOf(result.body.Outcome)
+	span.SetAttributes(attribute.String(attributeOutcome, result.body.Outcome),
+		attribute.String(run.AttributeLanguage, result.language),
+		attribute.Int("http.response.status_code", result.status))
+	if result.status >= http.StatusInternalServerError {
+		span.SetStatus(codes.Error, result.body.Outcome)
 	}
 	elapsed := time.Since(started)
 	h.duration.Record(ctx, elapsed.Seconds(), metric.WithAttributes(
-		attribute.String(run.AttributeLanguage, reply.language), attribute.String(attributeStatus, verdict)))
+		attribute.String(run.AttributeLanguage, result.language), attribute.String(attributeStatus, verdict)))
 	h.logger.LogAttrs(ctx, slog.LevelInfo, "request finished", slog.String("event", "request"),
-		slog.String("outcome", reply.body.Outcome), slog.String(run.AttributeLanguage, reply.language),
-		slog.Int64("duration_ms", elapsed.Milliseconds()), slog.Int("status_code", reply.status))
-	h.write(ctx, w, reply.status, reply.body)
+		slog.String("outcome", result.body.Outcome), slog.String(run.AttributeLanguage, result.language),
+		slog.Int64("duration_ms", elapsed.Milliseconds()), slog.Int("status_code", result.status))
+	h.write(ctx, w, result.status, result.body)
 }
 
-// recovering is the single recover of the backend (rules/clean-code.md R8): a panic becomes an internal error. The
-// panic value is not logged: it can quote the source or the guest output (rules/security.md X5).
-func (h *handler) recovering(ctx context.Context, serve func() reply) (result reply) {
+// recovering is the single recover of the backend (rules/clean-code.md R8): after a panic, serve has not set its result
+// and the caller's initial one, an internal error, stands. The panic value is not logged: it can quote the source or the
+// guest output (rules/security.md X5).
+func (h *handler) recovering(ctx context.Context, serve func()) {
 	defer func() {
 		if recovered := recover(); recovered != nil {
 			h.logger.ErrorContext(ctx, "request panicked", slog.String("error_kind", "panic"))
-			result = reply{status: http.StatusInternalServerError, body: internalErrorResponse(), language: otherLanguage}
 		}
 	}()
-	return serve()
+	serve()
 }
 
 func (h *handler) serveRun(ctx context.Context, w http.ResponseWriter, r *http.Request) reply {
@@ -180,7 +182,7 @@ func (h *handler) serveRun(ctx context.Context, w http.ResponseWriter, r *http.R
 			slog.String("error", err.Error()))
 		return reply{status: http.StatusInternalServerError, body: internalErrorResponse(), language: language}
 	}
-	status, response := responseFor(result, h.config.GatewayURL)
+	status, response := h.config.responseFor(result)
 	return reply{status: status, body: response, language: language}
 }
 

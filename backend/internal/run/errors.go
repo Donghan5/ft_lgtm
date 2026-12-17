@@ -53,13 +53,32 @@ func (e *UploadError) Unwrap() error {
 	return e.Err
 }
 
+// ShortURLError is a failed short URL generation for an uploaded run; the run and its CID stand (partial success).
+type ShortURLError struct {
+	Execution Execution
+	CID       string
+	Err       error
+}
+
+func (e *ShortURLError) Error() string {
+	return "short URL generation failed: " + e.Err.Error()
+}
+
+func (e *ShortURLError) Unwrap() error {
+	return e.Err
+}
+
 // classify maps an error kind to an outcome (rules/clean-architecture.md §3 ②). An error it cannot classify is
 // returned unchanged and means an internal error.
 func classify(err error) (Result, error) {
 	var compileErr *CompileError
 	var runtimeErr *RuntimeError
 	var uploadErr *UploadError
+	var shortURLErr *ShortURLError
 	switch {
+	case errors.As(err, &shortURLErr):
+		return Result{Outcome: OutcomePartialSuccess, Execution: shortURLErr.Execution, CID: shortURLErr.CID,
+			Warning: WarningShortURLUnavailable}, nil
 	case errors.As(err, &uploadErr):
 		return Result{Outcome: OutcomePartialSuccess, Execution: uploadErr.Execution, Warning: WarningIPFSUploadFailed}, nil
 	case errors.Is(err, ErrUnsupportedLanguage), errors.Is(err, ErrSourceTooLarge):
@@ -85,6 +104,7 @@ func ErrorKind(err error) string {
 	var compileErr *CompileError
 	var runtimeErr *RuntimeError
 	var uploadErr *UploadError
+	var shortURLErr *ShortURLError
 	switch {
 	case errors.As(err, &compileErr):
 		return "compile_error"
@@ -92,6 +112,8 @@ func ErrorKind(err error) string {
 		return "runtime_error"
 	case errors.As(err, &uploadErr):
 		return "upload_error"
+	case errors.As(err, &shortURLErr):
+		return "short_url_error"
 	case errors.Is(err, context.DeadlineExceeded):
 		return "deadline_exceeded"
 	case errors.Is(err, context.Canceled):

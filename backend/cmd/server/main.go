@@ -1,4 +1,5 @@
-// Command server is the ft_lgtm backend: POST /api/run compiles C to WebAssembly and runs it in a WASI sandbox.
+// Command server is the ft_lgtm backend: POST /api/run compiles a program to WebAssembly and runs it in a WASI sandbox,
+// and GET /s/<short_id> redirects to the directory of a run on IPFS.
 // The same binary serves as the compiler helper and the per-request wasm child (application.md §4, §5).
 package main
 
@@ -16,6 +17,7 @@ import (
 	"ft_lgtm/backend/internal/httpapi"
 	"ft_lgtm/backend/internal/ipfs"
 	"ft_lgtm/backend/internal/run"
+	"ft_lgtm/backend/internal/shorturl"
 	"ft_lgtm/backend/internal/wasm"
 )
 
@@ -62,10 +64,39 @@ func serve(logger *slog.Logger) (err error) {
 			logger.Warn("telemetry not flushed", slog.String("error", flushErr.Error()))
 		}
 	}()
-	server, err := newServer(telemetry)
+	env, err := readEnvironment()
 	if err != nil {
 		return err
 	}
+	shortURLs := openShortURLs(ctx, env, telemetry.logger)
+	defer func() {
+		if closeErr := shortURLs.Close(); closeErr != nil {
+			closing := context.WithoutCancel(ctx)
+			telemetry.logger.WarnContext(closing, "short URL store not closed", slog.String("error", closeErr.Error()))
+			telemetry.run.CleanupFailures.Count(closing, run.CleanupShortURLStore)
+		}
+	}()
+	server, err := newServer(env, shortURLs, telemetry)
+	if err != nil {
+		return err
+	}
+	return listen(ctx, server)
+}
+
+// openShortURLs never fails: without the store only short URLs are unavailable, and the store opens its file again on
+// the next use (application.md §9.2).
+func openShortURLs(ctx context.Context, env environment, logger *slog.Logger) *shorturl.Store {
+	store := shorturl.New(env.shortURLDatabase, shortURLBusyTimeout)
+	ctx, cancel := context.WithTimeout(ctx, shortURLTimeout)
+	defer cancel()
+	if err := store.Open(ctx); err != nil {
+		logger.WarnContext(ctx, "short URLs unavailable", slog.String("error", err.Error()))
+	}
+	return store
+}
+
+// listen serves until a shutdown signal cancels ctx, then lets the requests in progress finish.
+func listen(ctx context.Context, server *http.Server) error {
 	served := make(chan error, 1)
 	go func() { served <- server.ListenAndServe() }()
 	select {
@@ -73,7 +104,7 @@ func serve(logger *slog.Logger) (err error) {
 		return fmt.Errorf("listen: %w", err)
 	case <-ctx.Done():
 	}
-	shutdown, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+	shutdown, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)
 	defer cancel()
 	if err := server.Shutdown(shutdown); err != nil {
 		return fmt.Errorf("shutdown: %w", err)
@@ -84,12 +115,8 @@ func serve(logger *slog.Logger) (err error) {
 	return nil
 }
 
-func newServer(telemetry *telemetry) (*http.Server, error) {
+func newServer(env environment, shortURLs run.ShortURLStore, telemetry *telemetry) (*http.Server, error) {
 	logger := telemetry.logger
-	env, err := readEnvironment()
-	if err != nil {
-		return nil, err
-	}
 	compilers, err := newCompilers(env)
 	if err != nil {
 		return nil, err
@@ -104,6 +131,7 @@ func newServer(telemetry *telemetry) (*http.Server, error) {
 		Compilers: compilers,
 		Runtime:   wasm.NewRuntime(runtimeConfig()),
 		Uploader:  uploader,
+		ShortURLs: shortURLs,
 	}
 	pipeline, err := run.New(pipelineConfig(env), ports, telemetry.run, logger)
 	if err != nil {

@@ -40,16 +40,20 @@ func newObservedHandler(t *testing.T, compiler fakeCompiler, runtime fakeRuntime
 func newObservedHandlerWithUploader(t *testing.T, compiler fakeCompiler, runtime fakeRuntime,
 	uploader fakeUploader) observedHandler {
 	t.Helper()
+	return newObservedHandlerWithPorts(t, run.Ports{Compilers: map[run.Language]run.Compiler{"c": compiler},
+		Runtime: runtime, Uploader: uploader, ShortURLs: &fakeStore{cid: testCID}})
+}
+
+func newObservedHandlerWithPorts(t *testing.T, ports run.Ports) observedHandler {
+	t.Helper()
 	spans := tracetest.NewInMemoryExporter()
 	tracer := sdktrace.NewTracerProvider(sdktrace.WithSyncer(spans)).Tracer("test")
 	reader := sdkmetric.NewManualReader()
 	meter := sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader)).Meter("test")
 	logs := &bytes.Buffer{}
 	logger := slog.New(slog.NewJSONHandler(logs, nil))
-	config := run.Config{SourceLimit: 64, Slots: 1, UploadTimeout: time.Minute,
+	config := run.Config{SourceLimit: 64, Slots: 1, UploadTimeout: time.Minute, ShortURLTimeout: time.Minute,
 		WorkspaceRoot: filepath.Join(t.TempDir(), "workspaces")}
-	ports := run.Ports{Compilers: map[run.Language]run.Compiler{"c": compiler}, Runtime: runtime,
-		Uploader: uploader}
 	pipeline, err := run.New(config, ports, run.Telemetry{Tracer: tracer, Meter: meter}, logger)
 	if err != nil {
 		t.Fatal(err)
@@ -252,7 +256,8 @@ func TestMetricAttributesAreBounded(t *testing.T) {
 	}{
 		{"success", compiles, executes(output, nil), taggedRequest, []string{
 			"code_execution_request_duration language=c", "code_execution_request_duration status=success",
-			"code_executions language=c", "code_executions status=success", "ipfs_uploads result=success"}},
+			"code_executions language=c", "code_executions status=success", "ipfs_uploads result=success",
+			"short_url_generations result=success"}},
 		{"compile error", quotes, executes(output, nil), taggedRequest, []string{
 			"code_execution_request_duration language=c", "code_execution_request_duration status=failure",
 			"code_executions language=c", "code_executions status=failure"}},

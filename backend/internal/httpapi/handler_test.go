@@ -32,6 +32,27 @@ func (f fakeCompiler) Compile(ctx context.Context, workspace string, source stri
 
 func (f fakeCompiler) SourceName() string { return "main.c" }
 
+const testShortID = "0123456789"
+
+// fakeStore answers every lookup with one CID and records the short IDs it was asked for.
+type fakeStore struct {
+	insertErr error
+	cid       string
+	lookupErr error
+	inserted  string
+	lookups   []string
+}
+
+func (f *fakeStore) Insert(_ context.Context, shortID, _ string) error {
+	f.inserted = shortID
+	return f.insertErr
+}
+
+func (f *fakeStore) Lookup(_ context.Context, shortID string) (string, error) {
+	f.lookups = append(f.lookups, shortID)
+	return f.cid, f.lookupErr
+}
+
 type fakeUploader func(ctx context.Context, files []run.File) (string, error)
 
 func (f fakeUploader) Upload(ctx context.Context, files []run.File) (string, error) {
@@ -74,13 +95,18 @@ func newHandlerInRoot(t *testing.T, compiler fakeCompiler, runtime fakeRuntime, 
 
 func newHandlerWithPorts(t *testing.T, ports run.Ports, timeout time.Duration, workspaceRoot string) http.Handler {
 	t.Helper()
+	if ports.ShortURLs == nil {
+		ports.ShortURLs = &fakeStore{}
+	}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	config := run.Config{SourceLimit: 64, Slots: 1, UploadTimeout: time.Minute, WorkspaceRoot: workspaceRoot}
+	config := run.Config{SourceLimit: 64, Slots: 1, UploadTimeout: time.Minute, ShortURLTimeout: time.Minute,
+		WorkspaceRoot: workspaceRoot}
 	pipeline, err := run.New(config, ports, run.Telemetry{}, logger)
 	if err != nil {
 		t.Fatal(err)
 	}
-	handler, err := NewHandler(Config{BodyLimit: 512, RequestTimeout: timeout, GatewayURL: "http://ipfs.lgtm.local"},
+	handler, err := NewHandler(Config{BodyLimit: 512, RequestTimeout: timeout, GatewayURL: "http://ipfs.lgtm.local",
+		ApplicationURL: "http://lgtm.local"},
 		pipeline, Telemetry{}, logger)
 	if err != nil {
 		t.Fatal(err)
@@ -175,10 +201,18 @@ func TestAcceptsJSONWithCharset(t *testing.T) {
 }
 
 func TestSuccessBody(t *testing.T) {
-	handler := newTestHandler(t, compiles, executes(run.Execution{Stdout: []byte("hello, world\n")}, nil))
+	store := &fakeStore{}
+	ports := run.Ports{
+		Compilers: map[run.Language]run.Compiler{"c": fakeCompiler(compiles)},
+		Runtime:   executes(run.Execution{Stdout: []byte("hello, world\n")}, nil),
+		Uploader:  fakeUploader(uploads),
+		ShortURLs: store,
+	}
+	handler := newHandlerWithPorts(t, ports, time.Minute, filepath.Join(t.TempDir(), "workspaces"))
 	recorder := post(t, handler, jsonMediaType, `{"language":"c","source":"int main;"}`)
 	want := `{"outcome":"success","run":{"exit_code":0,"limit":null,"trap":null,"stdout":"hello, world\n","stderr":"","truncated":false},` +
-		`"share":{"cid":"` + testCID + `","ipfs_url":"http://ipfs.lgtm.local/ipfs/` + testCID + `"}}`
+		`"share":{"cid":"` + testCID + `","ipfs_url":"http://ipfs.lgtm.local/ipfs/` + testCID +
+		`","short_url":"http://lgtm.local/s/` + store.inserted + `"}}`
 	if recorder.Code != http.StatusOK || strings.TrimSpace(recorder.Body.String()) != want {
 		t.Fatalf("got %d %s\nwant 200 %s", recorder.Code, recorder.Body, want)
 	}

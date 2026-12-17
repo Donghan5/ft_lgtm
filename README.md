@@ -7,15 +7,15 @@
 ft_lgtm ("Looks Good To Monitor") is a code execution playground with full observability. You write a program in
 C, Rust, Go or AssemblyScript in the browser and press Run. The backend compiles it to WebAssembly and runs it in a WASI sandbox with time, memory and
 output limits. It then publishes the source and output as an IPFS directory, which can be opened from `ipfs.lgtm.local`
-or from a public gateway.
+or from a public gateway, and gives it a short URL such as `lgtm.local/s/0aB9zZ4xYk`.
 
 Every request is instrumented with OpenTelemetry. The OpenTelemetry Collector sends the data to the LGTM stack:
 
 - **Loki**: logs, correlated with traces through the trace ID
 - **Grafana**: two provisioned dashboards. *Executions* shows successful, failed and total runs,
-  and runs and duration by language. *Traces* shows duration
+  runs and duration by language, and short URLs created and opened. *Traces* shows duration
   over time, the mean, the longest and the slowest runs, and its exemplars open the matching trace.
-- **Tempo**: traces of every run (HTTP request, compile, execute, IPFS upload)
+- **Tempo**: traces of every run (HTTP request, compile, execute, IPFS upload, short URL)
 - **Mimir**: metrics, with exemplars
 
 Everything runs inside one VirtualBox VM on a k3s cluster. No cloud service is used; the only external connection is
@@ -23,9 +23,13 @@ the IPFS node joining the public swarm.
 
 | Hostname | Serves |
 |---|---|
-| `lgtm.local` | Editor and execution API |
+| `lgtm.local` | Editor, execution API and short URLs |
 | `grafana.lgtm.local` | Grafana |
 | `ipfs.lgtm.local` | IPFS gateway |
+
+A short URL redirects to the directory on `ipfs.lgtm.local`. It is kept in a SQLite file on a persistent volume, so it
+survives a restart of the backend. It works wherever `lgtm.local` resolves to this VM; to share with anyone else, send
+the public gateway link. If no short URL can be created, the run still succeeds and keeps its IPFS links.
 
 The design is documented in `docs/architecture/` (diagrams) and `docs/specifications/` (behaviour and decisions).
 
@@ -113,7 +117,7 @@ dates in `docs/specifications/`.
   scans.
 - **Codex and Gemini**: read-only reviewers. Codex reviewed diffs, and Gemini checked consistency across the
   repository (`agent-workflow.md`). Claude applied or rejected each finding with a recorded reason.
-- **Codex**: also wrote the plan of the final validation milestone (MS8), which the humans approved before work started.
+- **Codex**: also wrote the plans of the milestones from MS8 on, which the humans approved before work started.
 - **Humans**: approved each runtime dependency and every commit, and performed and recorded the manual validation
   (`docs/validation.md`).
 

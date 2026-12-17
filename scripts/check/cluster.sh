@@ -5,6 +5,8 @@
 readonly FIXTURES=scripts/check/fixtures
 readonly RUN_URL=http://lgtm.local/api/run
 readonly GATEWAY_URL=http://ipfs.lgtm.local
+readonly SHORT_URL_PATTERN='^http://lgtm\.local/s/[0-9A-Za-z]{10}$'
+readonly SUCCESS_STAGES="compilation execution ipfs.upload short_url.generation"
 # A path per hostname that answers 200 only when its workload behind the ingress is up.
 declare -rA HEALTH_PATHS=([lgtm.local]=/ [grafana.lgtm.local]=/api/health [ipfs.lgtm.local]=/ipfs/bafkqaaa)
 readonly INGRESS_WAIT=30
@@ -113,16 +115,34 @@ gateway_holds_the_run() {
   done
 }
 
+short_id() {
+  local url
+  url=$(jq -er '.share.short_url' "$work/$1.json") || return 1
+  [[ $url =~ $SHORT_URL_PATTERN ]] || { echo "      short URL $url" >&2; return 1; }
+  echo "${url##*/}"
+}
+
+# The short URL of a run redirects to the directory of its CID (application.md §9.3).
+short_url_redirects() {
+  local id cid answer
+  id=$(short_id "$1") || return 1
+  cid=$(jq -er '.share.cid' "$work/$1.json") || return 1
+  answer=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 10 "http://lgtm.local/s/$id") || return 1
+  [[ $answer == "302 $GATEWAY_URL/ipfs/$cid" ]] || { echo "      /s/$id -> $answer, want the CID $cid"; return 1; }
+}
+
 # --- TS16: Tempo, Mimir and Loki through the Grafana HTTP API, from a one-shot Job ---
 
 # Runs the smoke Job once and keeps its output lines as $work/telemetry.jsonl. Traces are searched from the start of
-# this check only, so an earlier run of the same fixture cannot stand in for this one.
+# this check only, so an earlier run of the same fixture cannot stand in for this one. RESOLVED_SHORT_ID, when set, is
+# a short ID whose resolution trace and logs are queried too, under the short ID instead of a source hash.
+RESOLVED_SHORT_ID=
 query_telemetry() {
   local hashes=$1
   delete_smoke_query
   kube -n observability create configmap smoke-query --from-file=scripts/check/smoke-query.sh >/dev/null || return 1
   sed -e "s/SOURCE_HASHES_PLACEHOLDER/$hashes/" -e "s/SEARCH_START_PLACEHOLDER/$SEARCH_START/" \
-    -e "s/BACKEND_START_PLACEHOLDER/$BACKEND_START/" \
+    -e "s/BACKEND_START_PLACEHOLDER/$BACKEND_START/" -e "s/SHORT_ID_PLACEHOLDER/$RESOLVED_SHORT_ID/" \
     scripts/check/smoke-job.yaml | kube apply -f - >/dev/null || return 1
   kube -n observability wait --for=condition=Complete --timeout=90s job/smoke-query >/dev/null || return 1
   kube -n observability logs job/smoke-query >"$work/smoke-query.log" || return 1
@@ -130,10 +150,11 @@ query_telemetry() {
   grep -v '^{' "$work/smoke-query.log" | sed 's/^/      /' || true
 }
 
-# An empty start time is rejected here: date would read it as today's midnight.
+# A pod that ended with a VM shutdown stays listed as Completed, so only a running one counts. An empty start time is
+# rejected here: date would read it as today's midnight.
 counter_window_start() {
   local started
-  started=$(kube -n app get pod -l app=backend,role=server \
+  started=$(kube -n app get pod -l app=backend,role=server --field-selector=status.phase=Running \
     -o jsonpath='{.items[0].status.containerStatuses[0].state.running.startedAt}') || return 1
   [[ -n $started ]] || return 1
   started=$(date -d "$started" +%s) || return 1
@@ -202,11 +223,18 @@ readonly SPAN_LOGS_MATCH='
   def hex: [explode[] | select(. != 61) | digit | bits(6)[]] as $bits
     | [range(0; 16) | $bits[. * 4:. * 4 + 4] | reduce .[] as $bit (0; . * 2 + $bit) | "0123456789abcdef"[.:. + 1]] | add;
   ([.[] | select(.kind == "trace" and .hash == $hash) | .body | .. | objects | select(has("spanId") and has("name"))
-    | {event: (if .name == "POST /api/run" then "request" else .name end), span_id: (.spanId | hex)}] | unique) as $spans
+    | {event: ({"POST /api/run": "request", "GET /s/{short_id}": "resolution"}[.name] // .name), span_id: (.spanId | hex)}] | unique) as $spans
   | ([.[] | select(.kind == "logs" and .hash == $hash) | .body.data.result[]?.stream | {event, span_id}] | unique) as $logs
   | ($spans | length > 0) and $spans == $logs'
 
 logs_match() {
   jq -se --arg hash "$(source_hash "$1")" "$SPAN_LOGS_MATCH" "$work/telemetry.jsonl" >/dev/null
+}
+
+# The resolution has a trace of its own with one span (observability.md §3.1), and its log record.
+resolution_is_traced() {
+  trace_spans "$RESOLVED_SHORT_ID" | jq -e 'length == 1 and (.[0] | .name == "GET /s/{short_id}" and (.error | not)
+    and .attributes.result == "found")' >/dev/null &&
+    jq -se --arg hash "$RESOLVED_SHORT_ID" "$SPAN_LOGS_MATCH" "$work/telemetry.jsonl" >/dev/null
 }
 

@@ -160,7 +160,7 @@ Until a mechanism is configured, the rule is enforced only by review; "Partly" n
 | I5 | Configuration comparison test | Not configured (profiling is **P**) |
 | S1 | `TestRejectsInvalidRequests` (body and source caps), `TestRunRejectsBeforeTakingASlot` | Configured |
 | S2 | `TestSuccessBody`, `TestInternalErrorsHideDetails`, `TestProgramFailuresAreResults`; the J1 wire-name test keeps outcome, limit and warning names equal in Go and TypeScript (2026-12-14); `TestInternalErrorCarriesTheTraceID`, and `runResponse.test.ts` requires the `trace_id` in the frontend parser | Partly: the full field list by review |
-| S4 | Redirect target test | Not configured (bonus) |
+| S4 | Redirect target test | Configured (`make test`): `TestRedirectTarget` in `backend/internal/httpapi`; `make check` compares the redirect with the CID of the run (2026-12-16) |
 | S6 | `TestUnmatchedRoutesCarryTheSecurityHeaders`, `TestCrossOriginRequestsGetNoCORSHeaders`; `frontend/nginx.conf` sets both headers on frontend responses (checked on the built image, 2026-12-14). CodeMirror is mounted in a shadow root so its styles are constructed stylesheets, not `<style>` elements that `default-src 'self'` blocks (human decision 2026-12-14; browser check passed, recorded by the human 2026-12-14: C) | Configured: `make check` verifies both headers and the absence of CORS headers on frontend and API responses through the ingress (2026-12-15) |
 | X4 | `gosec` | Configured (`make lint`) |
 | X5, X6 | `TestTelemetryOmitsCodeAndOutput`, `TestPanicValueIsNotLogged` (X5), `TestRootSpanOmitsClientDetails` (X6), `TestMetricAttributesAreBounded` (X5, X6): absent from spans, logs and metric attributes | Configured |

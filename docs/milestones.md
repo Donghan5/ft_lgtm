@@ -18,7 +18,7 @@ Completion criteria are owned by [`rules/testing.md`](../rules/testing.md) §4; 
 | MS7 | Deployment | `make` installs and deploys everything; `make check` passes | Done (2026-12-17, with MS8; M1 pass) |
 | MS8 | Mandatory validated (TS8) | Fresh VM: `make`, `make check`, M1–M10 all pass | Done (2026-12-17; fresh VM on `main` revision `31c9aae`: `make`, `make check` with 0 failures, M1–M10 and N1–N3 pass, `validation.md`) |
 | MS9 | Polyglot Platform (bonus) | C, Rust, Go and AssemblyScript run under the same limits, each with examples and telemetry | Implemented (2026-12-16, `bonus/polyglot`): `make check` passes with every language on the development VM; validated with the final run |
-| MS10 | Social Sharing (bonus) | A persistent short URL opens the IPFS directory of a run | Not started |
+| MS10 | Social Sharing (bonus) | A persistent short URL opens the IPFS directory of a run | In progress (2026-12-16, `bonus/social-share`): plan approved (§5.2); implemented and validated on a fresh VM; open items in §5.2 |
 | MS11 | Infrastructure Observability (bonus) | The five panels of `observability.md` §5.3 show live data | Not started |
 | MS12 | Deep IPFS Integration (bonus) | DI1-DI5 pass, then Kubo spans join the application trace | Not started; needs its PoC |
 | MS13 | Performance Profiling (bonus) | PF1-PF6 pass | Deferred |
@@ -159,3 +159,41 @@ Plan written by Codex, approved by the human on 2026-12-16.
 | Rules | B3 and S3 generalised to four languages; I1 and the guest limits unchanged |
 | Telemetry | `language` on the execution counter; two panels by language from existing metrics |
 | Editor | Highlighting for C only; other CodeMirror packages would need approval |
+
+### 5.2 MS10 plan and decisions
+
+Plan written by Codex, approved by the human on 2026-12-16. Work happens on `bonus/social-share`, branched from
+`bonus/polyglot` at `92cb687`, which is not merged into `main`.
+
+| Decision | Value |
+|---|---|
+| DEC-01, DEC-02 | Short ID of 10 Base62 characters, 3 retries after a collision (`application.md` §9.1) |
+| DEC-03, DEC-04 | SQLite busy timeout 250 ms; 1 s each for generation and resolution (`application.md` §6.1) |
+| DEC-05 | `modernc.org/sqlite` v1.64.0 (`infrastructure.md` §3.4) |
+| DEC-06 | PVC of 256Mi, mounted by the backend only (`infrastructure.md` §5) |
+| DEC-07 | A store that cannot be opened disables sharing by short URL only, and recovers (`application.md` §9.2) |
+| DEC-08 | `share.short_url`, built from the configured `http://lgtm.local` (`application.md` §3.3) |
+| DEC-09 | A stored CID that fails re-validation answers 503 without `Location` (`application.md` §9.3) |
+| DEC-10 | Claude may update the S4 status row of `rules/security.md` §10, and nothing else there, once the test runs |
+
+| Step | Task | Done when |
+|---|---|---|
+| A | Driver research and approval; record the decisions | Every decision has a value |
+| B | Store port in `internal/run`, SQLite adapter in `internal/shorturl`, `depguard` rules for both, startup and recovery | Tests on a real SQLite file pass; a forbidden import is reported by `make lint` |
+| C | Generation after the upload; failure classes and response | Every failure keeps the output and the CID and releases slot and workspace |
+| D | `GET /s/<short_id>`; S4 test and its status row | 302 to the configured gateway and the re-validated CID only; an invalid ID never reaches the store |
+| E | J1 names, response parsing, share panel with a copy button | Success and both partial successes are told apart |
+| F | Spans, counters and logs; two panels in `executions.json`, 5 to 7 in `dashboards_are_provisioned` | Names agree in code, dashboard and checks |
+| G | PVC, `/s/` route, deployment | Pod Ready without weaker security settings |
+| H | `make check` (short URLs in all four languages, backend pod replaced) and `make check-failures` (F17, F18) extended; affected gates run | Every target exits 0 |
+| I | Documents; Codex and Gemini reviews; report | The human approves the commit |
+
+State on 2026-12-17: steps A–H are done. On a fresh VM, `make`, `make check` and `make check-failures` pass, and
+`make lint`, `make test` and `make test-integration` pass on the development VM. Two review cycles ran (Codex and
+Gemini); every `high` and `med` finding is fixed. Open:
+
+| Item | State |
+|---|---|
+| CVE-2026-150246 (HIGH, `login.defs` and `passwd` 1:4.17.4-2, fixed in 1:4.17.5-0+deb13u1) in the backend runtime base | `make scan` fails. Decision needed: (A, recommended) add both packages to the `--only-upgrade` list of `backend/Dockerfile`, as decided on 2026-12-13 for glibc, OpenSSL and zstd (`infrastructure.md` §3.1), then run `make scan`, `make deploy` and `make check`; (B) wait for a Debian base build that includes the fix, with `make scan` failing meanwhile |
+| Share panel | The short URL row and its copy button are not yet checked in a browser (`make browser`) |
+| Review | The fixes of the second cycle passed the tests but were not reviewed again (two-cycle limit) |

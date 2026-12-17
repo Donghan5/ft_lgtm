@@ -43,6 +43,12 @@ func newObservedPipeline(t *testing.T, config Config, ports Ports) observed {
 	if config.UploadTimeout == 0 {
 		config.UploadTimeout = time.Minute
 	}
+	if config.ShortURLTimeout == 0 {
+		config.ShortURLTimeout = time.Minute
+	}
+	if ports.ShortURLs == nil {
+		ports.ShortURLs = &fakeStore{}
+	}
 	telemetry := Telemetry{Tracer: tracers.Tracer("test"), Meter: meter, CleanupFailures: cleanup}
 	pipeline, err := New(config, ports, telemetry, slog.New(slog.NewJSONHandler(logs, nil)))
 	if err != nil {
@@ -148,13 +154,16 @@ func TestStageSpansPerOutcome(t *testing.T) {
 		failing   string
 	}{
 		{"success", cPorts(compiles(helloModule()), executes(Execution{Stdout: []byte("SECRET_STDOUT")}, nil),
-			uploads(testCID, nil)), []string{SpanCompilation, SpanExecution, SpanIPFSUpload}, ""},
+			uploads(testCID, nil)), []string{SpanCompilation, SpanExecution, SpanIPFSUpload, SpanShortURL}, ""},
 		{"compile error", cPorts(compileFails, executes(Execution{}, nil), uploads(testCID, nil)),
 			[]string{SpanCompilation}, SpanCompilation},
 		{"runtime error", cPorts(compiles(helloModule()), executes(Execution{ExitCode: 2, Stderr: []byte("SECRET_STDERR")},
 			nil), uploads(testCID, nil)), []string{SpanCompilation, SpanExecution}, SpanExecution},
 		{"upload failure", cPorts(compiles(helloModule()), executes(Execution{}, nil), uploads("", errInjected)),
 			[]string{SpanCompilation, SpanExecution, SpanIPFSUpload}, SpanIPFSUpload},
+		{"short URL failure", Ports{Compilers: map[Language]Compiler{"c": compiles(helloModule())},
+			Runtime: executes(Execution{}, nil), Uploader: uploads(testCID, nil), ShortURLs: &fakeStore{insert: fails}},
+			[]string{SpanCompilation, SpanExecution, SpanIPFSUpload, SpanShortURL}, SpanShortURL},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -169,9 +178,10 @@ func TestStageSpansPerOutcome(t *testing.T) {
 			for _, name := range test.wantSpans {
 				requireStageSpan(t, spans, name, name == test.failing)
 			}
-			_, hasCID := attributeOf(spans[len(spans)-1], AttributeCID)
-			if hasCID != (test.failing == "") {
-				t.Errorf("ipfs.cid present = %v, want %v", hasCID, test.failing == "")
+			upload, _ := spanByName(spans, SpanIPFSUpload)
+			_, hasCID := attributeOf(upload, AttributeCID)
+			if uploaded := test.failing == "" || test.failing == SpanShortURL; hasCID != uploaded {
+				t.Errorf("ipfs.cid present = %v, want %v", hasCID, uploaded)
 			}
 		})
 	}

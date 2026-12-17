@@ -18,6 +18,8 @@ readonly FAILED_EXECUTIONS=(trap time output memory)
 readonly SMOKE_RUNS=(success "${FAILED_COMPILATIONS[@]}" "${FAILED_EXECUTIONS[@]}")
 readonly LANGUAGE_TOURS=(example-rust-language_tour example-go-language_tour example-assemblyscript-language_tour)
 readonly EXTERNAL_URL=https://1.1.1.1/
+# One of 62^10 random short IDs: that a run received it is practically impossible.
+readonly UNKNOWN_SHORT_ID=0000000000
 
 work=$(mktemp -d) || exit 1
 trap 'rm -rf "$work"; cleanup_cluster_objects' EXIT
@@ -102,11 +104,12 @@ check_languages() {
   hashes=$(source_hashes "${LANGUAGE_TOURS[@]}")
   for name in "${LANGUAGE_TOURS[@]}"; do
     step "IPFS: ${name#example-} directory holds its source, stdout and stderr" gateway_holds_the_run "$name"
+    step "short URL: ${name#example-} redirects to its directory" short_url_redirects "$name"
   done
   step "executions counted by language, traces and logs found for each" language_telemetry_arrived "$before" "$hashes"
   for name in "${LANGUAGE_TOURS[@]}"; do
     step "trace: ${name#example-} has every stage, source.hash and ipfs.cid" trace_matches "$name" \
-      "compilation execution ipfs.upload" ""
+      "$SUCCESS_STAGES" ""
   done
 }
 
@@ -140,13 +143,21 @@ correlation_arrived() {
   for name in "${SMOKE_RUNS[@]}"; do
     logs_match "$name" || return 1
   done
-  exemplar_opens_a_trace
+  resolutions_are_counted && resolution_is_traced && exemplar_opens_a_trace
+}
+
+# One short URL was generated and every result except error was resolved by this check, and possibly more before it.
+resolutions_are_counted() {
+  jq -se '(map(select(.kind == "short_urls" or .kind == "resolutions"))
+      | map({key: .kind, value: [.body.data.result[]?.metric.result]}) | from_entries)
+    | (.short_urls | index("success") != null) and (["found", "invalid", "not_found"] - .resolutions == [])' \
+    "$work/telemetry.jsonl" >/dev/null
 }
 
 # Both dashboards are provisioned with their panels (rules/testing.md §4, Dashboards row).
 dashboards_are_provisioned() {
   jq -se 'map(select(.kind == "dashboard")) | map({key: .uid, value: (.body.dashboard.panels // [] | length)})
-    | from_entries == {"ft-lgtm-executions": 5, "ft-lgtm-traces": 4}' "$work/telemetry.jsonl" >/dev/null
+    | from_entries == {"ft-lgtm-executions": 7, "ft-lgtm-traces": 4}' "$work/telemetry.jsonl" >/dev/null
 }
 
 datasources_are_healthy() {
@@ -171,6 +182,30 @@ telemetry_arrived() {
   done
   echo "      executions before $before, after ${after:-unknown}"
   return "$arrived"
+}
+
+# A replaced backend pod still knows the short URLs of the previous one, and the same source gets a new one. It comes
+# last: the counters start again from 0.
+check_short_url_persistence() {
+  local deadline=$((SECONDS + INGRESS_WAIT))
+  step "backend pod replaced" replace_backend_pod || return
+  until short_url_redirects success >/dev/null 2>&1 || ((SECONDS >= deadline)); do
+    sleep 2
+  done
+  step "short URL: still redirects after the backend pod was replaced" short_url_redirects success
+  cp "$work/success.c" "$work/success_again.c"
+  step "short URL: the same source runs again" run_returns success_again '.outcome == "success"'
+  step "short URL: the same source gets the same CID and another short URL" shared_again_under_a_new_url
+  step "short URL: the new one redirects too" short_url_redirects success_again
+}
+
+replace_backend_pod() {
+  kube -n app delete pod -l app=backend,role=server --timeout=90s >/dev/null && workload_is_ready app backend
+}
+
+shared_again_under_a_new_url() {
+  jq -se '.[0].share.cid == .[1].share.cid and .[0].share.short_url != .[1].share.short_url' \
+    "$work/success.json" "$work/success_again.json" >/dev/null
 }
 
 # --- TS17-TS19: deny tests from one-shot probe pods, each paired with a positive control ---
@@ -278,6 +313,10 @@ main() {
   step "limit: network (sock_recv denied)" run_returns network \
     '.outcome == "compile_error" and (.compile.diagnostics | contains("sock_recv"))'
   step "IPFS: the run's directory holds its source, stdout and stderr" gateway_holds_the_run success
+  step "short URL: redirects to the run's directory" short_url_redirects success
+  step "short URL: an unknown short ID is not found" has_security_headers GET "/s/$UNKNOWN_SHORT_ID" "404 text/plain"
+  step "short URL: another form is not found" has_security_headers GET /s/not-a-short-id "404 text/plain"
+  RESOLVED_SHORT_ID=$(short_id success) || RESOLVED_SHORT_ID=
   step "S6: headers on the frontend page" has_security_headers GET / "200 text/html"
   step "S6: headers on a frontend error" has_security_headers GET /missing "404 text/html"
   step "S6: headers on an API response, preflight gets no CORS headers" has_security_headers OPTIONS /api/run \
@@ -285,7 +324,7 @@ main() {
   step "S6: headers on an unmatched API route" has_security_headers GET /api/missing "404 text/plain"
   step "TS16: executions counted and traces searchable in Grafana" telemetry_arrived "$before" "$hashes"
   step "TS16 trace: success has every stage, source.hash and ipfs.cid" trace_matches success \
-    "compilation execution ipfs.upload" ""
+    "$SUCCESS_STAGES" ""
   for name in "${FAILED_COMPILATIONS[@]}"; do
     step "TS16 trace: $name marks the compilation span" trace_matches "$name" compilation compilation
   done
@@ -295,11 +334,14 @@ main() {
   for name in "${SMOKE_RUNS[@]}"; do
     step "TS16 logs: every span of the $name trace has its log record" logs_match "$name"
   done
+  step "short URL: generation and resolutions are counted" resolutions_are_counted
+  step "short URL: the resolution has its own trace and log record" resolution_is_traced
   step "TS16 exemplar: a duration exemplar leads to its trace" exemplar_opens_a_trace
-  step "dashboards provisioned: 5 and 4 panels" dashboards_are_provisioned
+  step "dashboards provisioned: 7 and 4 panels" dashboards_are_provisioned
   deny_tests
   check_examples
   check_languages "$languages_before"
+  check_short_url_persistence
   finish
 }
 

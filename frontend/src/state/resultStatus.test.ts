@@ -8,7 +8,15 @@ const RUN: RunOutput = { exitCode: 0, limit: null, trap: null, stdout: "", stder
 
 test.each<[RunCall, string, string]>([
   [
-    { kind: "response", response: { outcome: "success", run: RUN, share: { cid: "b", ipfsUrl: "http://x" } } },
+    {
+      kind: "response",
+      response: {
+        outcome: "success",
+        run: RUN,
+        share: { cid: "b", ipfsUrl: "http://x" },
+        shortUrl: "http://lgtm.local/s/0aB9zZ4xYk",
+      },
+    },
     "success",
     "Success",
   ],

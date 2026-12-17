@@ -128,6 +128,19 @@ pinned in `backend/go.mod` and `go.sum`. No `otelhttp`: the server span is creat
 
 `golang.org/x/net` was raised from v0.63.0 to fix GO-2026-7051 reported by govulncheck (approved 2026-12-14).
 
+### 3.4 Short URL store
+
+Approved 2026-12-16 (C); pinned in `backend/go.mod` and `go.sum`.
+
+| Module | Version | License |
+|---|---|---|
+| `modernc.org/sqlite` (SQLite 3.54.1, pure Go) | v1.64.0 | BSD-3-Clause; SQLite is public domain |
+| Linked with it: `modernc.org/libc`, `mathutil`, `memory`; `github.com/remyoudompheng/bigfft`; `github.com/dustin/go-humanize` | v1.80.1, v1.7.1, v1.12.1; 2023-01-29; v1.1.0 | BSD-3-Clause; BSD-3-Clause; MIT |
+
+Chosen over `github.com/mattn/go-sqlite3` v1.14.55 (MIT): that driver needs cgo outside `internal/wasm`, and while the
+database is locked it waits out its busy timeout instead of ending with the caller's context (252 ms against a 50 ms
+deadline, measured 2026-12-16), which breaks the stage timeout. No known vulnerability for either (OSV, govulncheck, 2026-12-16).
+
 ## 4. Services, ports and routing
 
 ### 4.1 Ingress
@@ -171,7 +184,7 @@ server in a scratch namespace: 44 s → 200, 50 s → 504 after 45 s; without th
 | Data | Volume | Backing | Status |
 |---|---|---|---|
 | IPFS repository | PVC → PV | VM local persistent storage | C |
-| SQLite short URL mapping (bonus) | Short URL PVC → PV | VM local persistent storage | C |
+| SQLite short URL mapping (bonus) | Short URL PVC `short-urls` → PV, mounted at `/data`; `LGTM_SHORT_URL_DATABASE` names the file | VM local persistent storage | C (2026-12-16) |
 | Pyroscope profiles | Pyroscope PVC | VM local persistent storage | **P** |
 | Verification peer repository (Deep IPFS bonus) | Ephemeral (not persisted) | — | C |
 | Temporary compile workspace | emptyDir with `sizeLimit`, per-request directory ([`rules/security.md`](../../rules/security.md) K1) | — | C (2026-12-10); `sizeLimit` 512Mi, disk-backed (2026-12-14): above the 4-slot worst case, since exceeding it evicts the whole pod. `LGTM_WORKSPACE_ROOT` names a subdirectory of the mount, which the backend creates with mode `0700`; the mount point itself (`0777`) is refused (B3, 2026-12-13) |
@@ -180,7 +193,8 @@ server in a scratch namespace: 44 s → 200, 50 s → 504 after 45 s; without th
 
 Replica constraint: a volume holding SQLite is mounted by the single backend replica only.
 Storage class and access mode (C, 2026-12-14): the k3s default StorageClass `local-path`, `ReadWriteOnce`. `local-path`
-does not enforce the requested size; disk use is bounded by retention. Requested sizes: IPFS 4Gi, Mimir, Loki, Tempo 4Gi each.
+does not enforce the requested size; disk use is bounded by retention. Requested sizes: IPFS 4Gi, Mimir, Loki, Tempo 4Gi each;
+short URL mapping 256Mi (2026-12-16), not bounded by retention: mappings never expire.
 
 ## 6. IPFS network exposure and verification peer isolation
 

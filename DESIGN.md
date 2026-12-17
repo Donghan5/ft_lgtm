@@ -129,7 +129,7 @@ Contrast ratios are WCAG 2.x, computed against each background.
 
 | Outcome (`application.md` §3.2) | Status line | Body | Sharing area |
 |---|---|---|---|
-| Success | ✓ Success · elapsed time | Output | IPFS link (+ short URL when the bonus is implemented) |
+| Success | ✓ Success · elapsed time | Output | IPFS link + short URL |
 | Partial — IPFS upload failed | ✓ Success | Output | ⚠ Sharing unavailable: IPFS upload failed |
 | Partial — short URL unavailable | ✓ Success | Output | IPFS link + ⚠ Short URL unavailable |
 | Compilation error | ✕ Compilation error | Compiler diagnostics, verbatim | — |
@@ -154,7 +154,7 @@ Contrast ratios are WCAG 2.x, computed against each background.
   (human decision 2026-12-14).
 - MUST: near the Run button, one line states that running publishes the code and its output publicly and permanently on
   IPFS (`rules/security.md` S7).
-- Short URL (bonus): same row pattern (value + copy) once implemented, added below the CID rows; it never replaces the CID
+- Short URL (bonus): same row pattern (value as a link + copy), below the CID rows; it never replaces the CID
   or the gateway links ([`application.md`](docs/specifications/application.md) §9.1, human decision 2026-12-15).
 
 ## 8. Accessibility

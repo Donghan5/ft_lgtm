@@ -26,8 +26,9 @@ type runResponse struct {
 }
 
 type shareBody struct {
-	CID     string `json:"cid"`
-	IPFSURL string `json:"ipfs_url"`
+	CID      string `json:"cid"`
+	IPFSURL  string `json:"ipfs_url"`
+	ShortURL string `json:"short_url,omitempty"`
 }
 
 type runBody struct {
@@ -49,16 +50,18 @@ type errorMessage struct {
 }
 
 // responseFor maps a classified result to its HTTP status and body (rules/clean-architecture.md §3 ③). The IPFS link
-// is built from the configured gateway and the CID that the uploader validated.
-func responseFor(result run.Result, gatewayURL string) (int, runResponse) {
+// is built from the configured gateway and the CID that the uploader validated, the short URL from the configured
+// application address.
+func (c Config) responseFor(result run.Result) (int, runResponse) {
 	response := runResponse{Outcome: result.Outcome.String()}
 	switch result.Outcome {
 	case run.OutcomeSuccess:
 		response.Run = runBodyOf(result)
-		response.Share = &shareBody{CID: result.CID, IPFSURL: gatewayURL + "/ipfs/" + result.CID}
+		response.Share = c.shareBodyOf(result)
 		return http.StatusOK, response
 	case run.OutcomePartialSuccess:
 		response.Run = runBodyOf(result)
+		response.Share = c.shareBodyOf(result)
 		response.Warning = optional(result.Warning.String())
 		return http.StatusOK, response
 	case run.OutcomeRuntimeError:
@@ -74,6 +77,22 @@ func responseFor(result run.Result, gatewayURL string) (int, runResponse) {
 		return http.StatusServiceUnavailable, response
 	}
 	return http.StatusInternalServerError, internalErrorResponse()
+}
+
+// shareBodyOf returns nil for a run that was not uploaded.
+func (c Config) shareBodyOf(result run.Result) *shareBody {
+	if result.CID == "" {
+		return nil
+	}
+	share := &shareBody{CID: result.CID, IPFSURL: c.gatewayLink(result.CID)}
+	if result.ShortID != "" {
+		share.ShortURL = c.ApplicationURL + shortURLPath + result.ShortID
+	}
+	return share
+}
+
+func (c Config) gatewayLink(cid string) string {
+	return c.GatewayURL + "/ipfs/" + cid
 }
 
 func runBodyOf(result run.Result) *runBody {

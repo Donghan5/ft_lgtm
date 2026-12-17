@@ -31,27 +31,34 @@ print_metric sampled_at "min((timestamp(code_executions_total) > $BACKEND_START)
 print_metric executions "sum by (status) (last_over_time(code_executions_total[${window}s]))"
 print_metric languages "sum by (language) (last_over_time(code_executions_total[${window}s]))"
 print_metric uploads "sum by (result) (last_over_time(ipfs_uploads_total[${window}s]))"
+print_metric short_urls "sum by (result) (last_over_time(short_url_generations_total[${window}s]))"
+print_metric resolutions "sum by (result) (last_over_time(short_url_resolutions_total[${window}s]))"
 print_trace() {
   printf '{"kind":"%s","hash":"%s","body":%s}\n' "$1" "$2" \
     "$(query "$grafana/api/datasources/proxy/uid/tempo/api/traces/$3" || echo null)"
 }
-for hash in $SOURCE_HASHES; do
+# The trace found by a TraceQL query and its logs, printed under a key.
+print_signals() {
   ids=$(query -G "$grafana/api/datasources/proxy/uid/tempo/api/search" --data-urlencode "limit=5" \
     --data-urlencode "start=$SEARCH_START" --data-urlencode "end=$(($(date +%s) + 60))" \
-    --data-urlencode "q={ span.source.hash = \"$hash\" }" | grep -o '"traceID":"[0-9a-f]*"' | head -n 1 | cut -d '"' -f 4)
+    --data-urlencode "q=$2" | grep -o '"traceID":"[0-9a-f]*"' | head -n 1 | cut -d '"' -f 4)
   if [ -z "$ids" ]; then
-    printf '{"kind":"trace","hash":"%s","body":null}\n' "$hash"
-    continue
+    printf '{"kind":"trace","hash":"%s","body":null}\n' "$1"
+    return
   fi
   # Tempo's search drops leading zeros from a trace ID; Loki holds all 32 digits.
   ids=$(printf '%32s' "$ids" | tr ' ' 0)
-  print_trace trace "$hash" "$ids"
+  print_trace trace "$1" "$ids"
   # The label filters of the Tempo data source's log link (k8s/observability/config/datasources.yaml).
-  printf '{"kind":"logs","hash":"%s","body":%s}\n' "$hash" \
+  printf '{"kind":"logs","hash":"%s","body":%s}\n' "$1" \
     "$(query -G "$grafana/api/datasources/proxy/uid/loki/loki/api/v1/query_range" --data-urlencode "limit=100" \
       --data-urlencode "start=$SEARCH_START" --data-urlencode "end=$(($(date +%s) + 60))" \
       --data-urlencode "query={service_name=\"backend\"} | trace_id=\"$ids\"" || echo null)"
+}
+for hash in $SOURCE_HASHES; do
+  print_signals "$hash" "{ span.source.hash = \"$hash\" }"
 done
+[ -z "$SHORT_ID" ] || print_signals "$SHORT_ID" "{ name = \"GET /s/{short_id}\" && span.short_url.id = \"$SHORT_ID\" }"
 # The trace of one exemplar recorded since SEARCH_START on the histogram of the duration graph.
 exemplars=$(query -G "$grafana/api/datasources/proxy/uid/mimir/api/v1/query_exemplars" \
   --data-urlencode "start=$SEARCH_START" --data-urlencode "end=$(($(date +%s) + 60))" \

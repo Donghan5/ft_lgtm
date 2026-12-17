@@ -25,7 +25,9 @@ func currentWireNames() wireNames {
 	for limit := LimitTime; limit <= LimitOutput; limit++ {
 		names.Limits = append(names.Limits, limit.String())
 	}
-	names.Warnings = []string{WarningIPFSUploadFailed.String()}
+	for warning := WarningIPFSUploadFailed; warning <= WarningShortURLUnavailable; warning++ {
+		names.Warnings = append(names.Warnings, warning.String())
+	}
 	return names
 }
 
@@ -65,7 +67,7 @@ func TestEveryWireNameIsDefined(t *testing.T) {
 	if limitAfterLast := (LimitOutput + 1).String(); limitAfterLast != "" {
 		t.Fatalf("limit after LimitOutput is %q; extend currentWireNames", limitAfterLast)
 	}
-	if warningAfterLast := (WarningIPFSUploadFailed + 1).String(); warningAfterLast != "" {
-		t.Fatalf("warning after WarningIPFSUploadFailed is %q; extend currentWireNames", warningAfterLast)
+	if warningAfterLast := (WarningShortURLUnavailable + 1).String(); warningAfterLast != "" {
+		t.Fatalf("warning after WarningShortURLUnavailable is %q; extend currentWireNames", warningAfterLast)
 	}
 }

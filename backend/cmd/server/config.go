@@ -29,6 +29,11 @@ const (
 	uploadTimeout    = 5 * time.Second
 	requestTimeout   = 35 * time.Second
 	ipfsGatewayURL   = "http://ipfs.lgtm.local"
+	applicationURL   = "http://lgtm.local"
+
+	shortURLTimeout     = time.Second
+	shortIDRetries      = 3
+	shortURLBusyTimeout = 250 * time.Millisecond
 
 	readHeaderTimeout = 5 * time.Second
 	readTimeout       = 10 * time.Second
@@ -61,6 +66,7 @@ type environment struct {
 	goDir             string
 	assemblyScriptDir string
 	ipfsRPCURL        string
+	shortURLDatabase  string
 	systemLibraryDirs []string
 }
 
@@ -74,23 +80,27 @@ func readEnvironment() (environment, error) {
 		goDir:             os.Getenv("LGTM_GO_DIR"),
 		assemblyScriptDir: os.Getenv("LGTM_ASSEMBLYSCRIPT_DIR"),
 		ipfsRPCURL:        os.Getenv("LGTM_IPFS_RPC_URL"),
+		shortURLDatabase:  os.Getenv("LGTM_SHORT_URL_DATABASE"),
 		systemLibraryDirs: []string{"/usr/lib", "/usr/lib64"},
 	}
 	if slices.Contains([]string{env.listenAddress, env.workspaceRoot, env.toolchainDir, env.linkCommandFile, env.rustDir,
-		env.goDir, env.assemblyScriptDir, env.ipfsRPCURL}, "") {
+		env.goDir, env.assemblyScriptDir, env.ipfsRPCURL, env.shortURLDatabase}, "") {
 		return environment{}, errors.New("LGTM_LISTEN_ADDRESS, LGTM_WORKSPACE_ROOT, LGTM_TOOLCHAIN_DIR, " +
-			"LGTM_LINK_COMMAND_FILE, LGTM_RUST_DIR, LGTM_GO_DIR, LGTM_ASSEMBLYSCRIPT_DIR and LGTM_IPFS_RPC_URL must be set")
+			"LGTM_LINK_COMMAND_FILE, LGTM_RUST_DIR, LGTM_GO_DIR, LGTM_ASSEMBLYSCRIPT_DIR, LGTM_IPFS_RPC_URL and " +
+			"LGTM_SHORT_URL_DATABASE must be set")
 	}
 	return env, nil
 }
 
 func pipelineConfig(env environment) run.Config {
 	return run.Config{
-		SourceLimit:   sourceLimit,
-		Slots:         executionSlots,
-		AdmissionWait: admissionWait,
-		UploadTimeout: uploadTimeout,
-		WorkspaceRoot: env.workspaceRoot,
+		SourceLimit:     sourceLimit,
+		Slots:           executionSlots,
+		AdmissionWait:   admissionWait,
+		UploadTimeout:   uploadTimeout,
+		ShortURLTimeout: shortURLTimeout,
+		ShortIDRetries:  shortIDRetries,
+		WorkspaceRoot:   env.workspaceRoot,
 	}
 }
 
@@ -143,5 +153,6 @@ func runtimeConfig() wasm.Config {
 }
 
 func httpConfig() httpapi.Config {
-	return httpapi.Config{BodyLimit: bodyLimit, RequestTimeout: requestTimeout, GatewayURL: ipfsGatewayURL}
+	return httpapi.Config{BodyLimit: bodyLimit, RequestTimeout: requestTimeout, GatewayURL: ipfsGatewayURL,
+		ApplicationURL: applicationURL}
 }

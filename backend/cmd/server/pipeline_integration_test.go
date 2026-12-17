@@ -19,6 +19,7 @@ import (
 
 	"ft_lgtm/backend/internal/compiler"
 	"ft_lgtm/backend/internal/run"
+	"ft_lgtm/backend/internal/shorturl"
 	"ft_lgtm/backend/internal/wasm"
 )
 
@@ -97,10 +98,17 @@ func (i integration) compilers(t *testing.T) map[run.Language]run.Compiler {
 func (i integration) pipelineWith(t *testing.T, runtime wasm.Config, compilers map[run.Language]run.Compiler) *run.Pipeline {
 	t.Helper()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	shortURLs := shorturl.New(filepath.Join(t.TempDir(), "short-urls.db"), shortURLBusyTimeout)
+	t.Cleanup(func() {
+		if err := shortURLs.Close(); err != nil {
+			t.Error(err)
+		}
+	})
 	ports := run.Ports{
 		Compilers: compilers,
 		Runtime:   wasm.NewRuntime(runtime),
 		Uploader:  noKubo{},
+		ShortURLs: shortURLs,
 	}
 	pipeline, err := run.New(pipelineConfig(i.env), ports, run.Telemetry{}, logger)
 	if err != nil {

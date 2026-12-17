@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 
@@ -31,6 +32,46 @@ func (f fakeUploader) Upload(ctx context.Context, files []File) (string, error) 
 }
 
 const testCID = "bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi"
+
+// fakeStore keeps mappings in memory. insert, when set, decides an insertion before it is stored.
+type fakeStore struct {
+	mu       sync.Mutex
+	mappings map[string]string
+	inserted []string
+	lookups  int
+	insert   func(ctx context.Context, attempt int) error
+	lookup   func(ctx context.Context) (string, error)
+}
+
+func (f *fakeStore) Insert(ctx context.Context, shortID, cid string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.inserted = append(f.inserted, shortID)
+	if f.insert != nil {
+		if err := f.insert(ctx, len(f.inserted)); err != nil {
+			return err
+		}
+	}
+	if f.mappings == nil {
+		f.mappings = map[string]string{}
+	}
+	f.mappings[shortID] = cid
+	return nil
+}
+
+func (f *fakeStore) Lookup(ctx context.Context, shortID string) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.lookups++
+	if f.lookup != nil {
+		return f.lookup(ctx)
+	}
+	cid, found := f.mappings[shortID]
+	if !found {
+		return "", ErrShortIDUnknown
+	}
+	return cid, nil
+}
 
 func uploads(cid string, err error) fakeUploader {
 	return func(context.Context, []File) (string, error) { return cid, err }
@@ -72,6 +113,12 @@ func newSharingPipeline(t *testing.T, config Config, ports Ports) *Pipeline {
 	}
 	if config.UploadTimeout == 0 {
 		config.UploadTimeout = time.Minute
+	}
+	if config.ShortURLTimeout == 0 {
+		config.ShortURLTimeout = time.Minute
+	}
+	if ports.ShortURLs == nil {
+		ports.ShortURLs = &fakeStore{}
 	}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	pipeline, err := New(config, ports, Telemetry{}, logger)

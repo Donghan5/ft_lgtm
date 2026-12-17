@@ -103,7 +103,7 @@ func TestRunCreatesPrivateWorkspaces(t *testing.T) {
 }
 
 func TestNewRefusesAWorkspaceRootWithAnotherMode(t *testing.T) {
-	for _, mode := range []os.FileMode{0o600, os.ModeSetgid | 0o700} {
+	for mode, accepted := range map[os.FileMode]bool{0o700: true, 0o600: false, os.ModeSetgid | 0o700: false} {
 		root := filepath.Join(t.TempDir(), "workspaces")
 		if err := os.Mkdir(root, 0o700); err != nil {
 			t.Fatal(err)
@@ -111,10 +111,11 @@ func TestNewRefusesAWorkspaceRootWithAnotherMode(t *testing.T) {
 		if err := os.Chmod(root, mode); err != nil {
 			t.Fatal(err)
 		}
-		config := Config{Slots: 1, SourceLimit: 64, UploadTimeout: time.Second, WorkspaceRoot: root}
+		config := Config{Slots: 1, SourceLimit: 64, UploadTimeout: time.Second, ShortURLTimeout: time.Second,
+			WorkspaceRoot: root}
 		logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-		if _, err := New(config, Ports{}, Telemetry{}, logger); err == nil {
-			t.Fatalf("New accepted a workspace root with mode %v", mode)
+		if _, err := New(config, Ports{}, Telemetry{}, logger); (err == nil) != accepted {
+			t.Fatalf("New() with a workspace root of mode %v = %v, want accepted %t", mode, err, accepted)
 		}
 	}
 }

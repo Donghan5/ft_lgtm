@@ -19,14 +19,17 @@ const (
 	SpanCompilation = "compilation"
 	SpanExecution   = "execution"
 	SpanIPFSUpload  = "ipfs.upload"
+	SpanShortURL    = "short_url.generation"
 
 	AttributeSourceHash = "source.hash"
 	AttributeLanguage   = "language"
 	AttributeCID        = "ipfs.cid"
+	AttributeShortID    = "short_url.id"
 
-	attributeStatus = "status"
-	attributeReason = "reason"
-	attributeResult = "result"
+	attributeStatus     = "status"
+	attributeReason     = "reason"
+	attributeResult     = "result"
+	attributeCollisions = "short_url.collisions"
 )
 
 // RejectionReason is the bounded reason of a request rejected before execution (observability.md §2.1).
@@ -43,14 +46,20 @@ const (
 type CleanupResource string
 
 const (
-	CleanupWorkspace    CleanupResource = "workspace"
-	CleanupKuboResponse CleanupResource = "kubo_response"
+	CleanupWorkspace     CleanupResource = "workspace"
+	CleanupKuboResponse  CleanupResource = "kubo_response"
+	CleanupShortURLStore CleanupResource = "short_url_store"
 )
 
 const (
 	uploadSuccess = "success"
 	uploadFailure = "failure"
 	uploadTimeout = "timeout"
+
+	generationSuccess   = "success"
+	generationCollision = "collision"
+	generationTimeout   = "timeout"
+	generationError     = "error"
 
 	executionSuccess = "success"
 	executionFailure = "failure"
@@ -94,6 +103,8 @@ type instruments struct {
 	rejections      metric.Int64Counter
 	slotsInUse      metric.Int64UpDownCounter
 	uploads         metric.Int64Counter
+	shortURLs       metric.Int64Counter
+	resolutions     metric.Int64Counter
 	cleanupFailures CleanupCounter
 }
 
@@ -113,7 +124,11 @@ func newInstruments(telemetry Telemetry) (instruments, error) {
 		metric.WithDescription("Execution slots held"))
 	uploads, uploadsErr := meter.Int64Counter("ipfs_uploads", metric.WithUnit("{upload}"),
 		metric.WithDescription("IPFS uploads of successful runs"))
-	if err := errors.Join(executionsErr, rejectionsErr, slotsErr, uploadsErr); err != nil {
+	shortURLs, shortURLsErr := meter.Int64Counter("short_url_generations", metric.WithUnit("{generation}"),
+		metric.WithDescription("Short URL generations for uploaded runs"))
+	resolutions, resolutionsErr := meter.Int64Counter("short_url_resolutions", metric.WithUnit("{resolution}"),
+		metric.WithDescription("Resolutions of GET /s/<short_id>"))
+	if err := errors.Join(executionsErr, rejectionsErr, slotsErr, uploadsErr, shortURLsErr, resolutionsErr); err != nil {
 		return instruments{}, fmt.Errorf("create instruments: %w", err)
 	}
 	return instruments{
@@ -122,6 +137,8 @@ func newInstruments(telemetry Telemetry) (instruments, error) {
 		rejections:      rejections,
 		slotsInUse:      slots,
 		uploads:         uploads,
+		shortURLs:       shortURLs,
+		resolutions:     resolutions,
 		cleanupFailures: telemetry.CleanupFailures,
 	}, nil
 }
@@ -157,4 +174,12 @@ func (p *Pipeline) countUpload(ctx context.Context, err error) {
 		result = uploadFailure
 	}
 	p.metrics.uploads.Add(ctx, 1, metric.WithAttributes(attribute.String(attributeResult, result)))
+}
+
+func (p *Pipeline) countShortURL(ctx context.Context, result string) {
+	p.metrics.shortURLs.Add(ctx, 1, metric.WithAttributes(attribute.String(attributeResult, result)))
+}
+
+func (p *Pipeline) countResolution(ctx context.Context, result ResolutionResult) {
+	p.metrics.resolutions.Add(ctx, 1, metric.WithAttributes(attribute.String(attributeResult, string(result))))
 }

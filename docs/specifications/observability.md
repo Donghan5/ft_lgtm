@@ -38,12 +38,12 @@ are **P** (labels must come from the allowed set in §2.3). Instrument names and
 | `code_execution_rejections_total` | Counter | `reason`: `invalid_request`, `unsupported_language`, `source_too_large`, `busy` (C, 2026-12-14) | Requests rejected before execution (§2.2) | C (name, instrument) |
 | Request duration | Histogram with exemplars | `language`, `status` (`success`, `failure`, `rejected`; C, 2026-12-14) | Measures the root span (`POST /api/run`) end to end. Dashboard 2 duration-over-time panel and exemplar entry point | C |
 | Durations by language | Request duration histogram above | `language` | Bonus panel; measures the root span, so compilation and upload are included. No second histogram | C (2026-12-16) |
-| Short URL generation (bonus) | Counter | `result` | Generations, collisions, storage errors | C |
-| Short URL resolution (bonus) | Counter | `result` (found, not_found, invalid, error) | Resolutions and redirect failures | C |
+| Short URL generation (bonus) | Counter | `result` (`success`, `collision`: retries exhausted, `timeout`, `error`) | One per generation; panel of Dashboard 1. Retried collisions are on the span | C (2026-12-16) |
+| Short URL resolution (bonus) | Counter | `result` (`found`, `not_found`, `invalid`, `error`) | Resolutions and redirect failures; panel of Dashboard 1 | C (2026-12-16) |
 | Independent in-cluster peer retrieval latency (content availability) | Histogram with exemplars | `result` | p50 / p95 latency, verification failures (Deep IPFS bonus) | C |
 | Execution slots in use | Up-down counter | — | Concurrency visibility | C |
 | IPFS uploads | Counter | `result` (`success`, `failure`, `timeout`) | Upload failures, which never change the execution outcome (§2.2) | C (2026-12-14) |
-| Cleanup failures | Counter `cleanup_failures` (`{failure}`) | `reason` (`workspace`, `kubo_response`) | [`rules/clean-code.md`](../../rules/clean-code.md) R6: logged and counted; no panel | Implementation detail (2026-12-14) |
+| Cleanup failures | Counter `cleanup_failures` (`{failure}`) | `reason` (`workspace`, `kubo_response`, `short_url_store`) | [`rules/clean-code.md`](../../rules/clean-code.md) R6: logged and counted; no panel | Implementation detail (2026-12-14) |
 
 #### 2.1.1 Instrument names and units
 
@@ -58,6 +58,8 @@ write adds the `_total` suffix to counters and the unit suffix to histograms. Th
 | Request duration | Histogram `code_execution_request_duration`; bucket bounds 0.1, 0.25, 0.5, 1, 2, 3, 5, 7.5, 10, 15, 20, 30, 45 s | `s` | `code_execution_request_duration_seconds_*` |
 | Execution slots in use | UpDownCounter `code_execution_slots_in_use` | `{slot}` | `code_execution_slots_in_use` |
 | IPFS uploads | Counter `ipfs_uploads` | `{upload}` | `ipfs_uploads_total` |
+| Short URL generations | Counter `short_url_generations` | `{generation}` | `short_url_generations_total` |
+| Short URL resolutions | Counter `short_url_resolutions` | `{resolution}` | `short_url_resolutions_total` |
 
 ### 2.2 Execution counter policy
 
@@ -116,7 +118,8 @@ availability verification           separate trace, span link → ipfs upload sp
 ```
 
 The four mandatory spans (root, compilation, execution, IPFS upload) are **C**. Span names (C, 2026-12-14): `POST /api/run`
-(HTTP convention `{method} {route}`), `compilation`, `execution`, `ipfs.upload`. The server span is created in
+(HTTP convention `{method} {route}`), `compilation`, `execution`, `ipfs.upload`; with short URLs `short_url.generation` and the
+root span `GET /s/{short_id}` (2026-12-16). The server span is created in
 `internal/httpapi` without `otelhttp`, so `client.address` and `user_agent.original` are never set (§3.4).
 
 ### 3.2 Span attributes
@@ -126,8 +129,8 @@ The four mandatory spans (root, compilation, execution, IPFS upload) are **C**. 
 | Root (`POST /api/run`) | `language` (bounded) | C |
 | Code identification (§3.4) | `source.hash`, `language`; `ipfs.cid` after a successful upload | C; carried by the stage spans (compilation, execution, `ipfs.upload` for `ipfs.cid`), not the root span (C, 2026-12-14) |
 | Compilation | `language` | C |
-| Short URL generation | result, collision count | C |
-| `GET /s/<short_id>` | result: found / not_found / invalid / error | C |
+| Short URL generation | `result`, `short_url.collisions`; `short_url.id` after a success; `source.hash` and `language` as every stage | C (2026-12-16) |
+| `GET /s/<short_id>` | `result`: found / not_found / invalid / error; `short_url.id` unless invalid. One log record, event `resolution` | C (2026-12-16) |
 | Any failing span | Error status set on the span where the failure occurs. The root span follows the HTTP server convention: error status only for a 5xx response (internal error), as in [application.md §3.2](application.md#32-post-apirun-response-semantics); it carries `run.outcome` so every failing run is searchable (C, 2026-12-14) | C (subject) |
 
 Source hash, CID and short ID are allowed as span attributes; §2.3 restricts metric and Loki index labels only.
@@ -193,7 +196,7 @@ Pyroscope (**P**). Dashboard JSON lives in `dashboards/`; provisioning (C, 2026-
 | Failed executions | Mimir | C |
 | Total executions | Mimir | C |
 | Executions by language; mean request duration by language | Mimir | C (bonus; implemented 2026-12-16) |
-| Short URL generation and resolution outcomes | Mimir | C (bonus) |
+| Short URL generations; short URL resolutions (by `result`, two panels) | Mimir | C (bonus; implemented 2026-12-16) |
 | Independent in-cluster peer retrieval latency p50 / p95 and verification failures; exemplars → verification trace | Mimir | C (bonus) |
 
 The three mandatory panels are time series of the cumulative counters since the backend started: green, red and purple,

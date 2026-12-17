@@ -8,7 +8,7 @@ export const OUTCOMES = [
   "internal_error",
 ] as const;
 export const LIMITS = ["time", "memory", "output"] as const;
-export const WARNINGS = ["ipfs_upload_failed"] as const;
+export const WARNINGS = ["ipfs_upload_failed", "short_url_unavailable"] as const;
 
 export type Outcome = (typeof OUTCOMES)[number];
 export type Limit = (typeof LIMITS)[number];
@@ -29,8 +29,14 @@ export interface Share {
 }
 
 export type RunResponse =
-  | { readonly outcome: "success"; readonly run: RunOutput; readonly share: Share }
-  | { readonly outcome: "partial_success"; readonly run: RunOutput; readonly warning: Warning }
+  | { readonly outcome: "success"; readonly run: RunOutput; readonly share: Share; readonly shortUrl: string }
+  | { readonly outcome: "partial_success"; readonly run: RunOutput; readonly warning: "ipfs_upload_failed" }
+  | {
+      readonly outcome: "partial_success";
+      readonly run: RunOutput;
+      readonly warning: "short_url_unavailable";
+      readonly share: Share;
+    }
   | { readonly outcome: "runtime_error"; readonly run: RunOutput }
   | { readonly outcome: "compile_error"; readonly diagnostics: string }
   | { readonly outcome: "invalid_request" | "busy"; readonly message: string }
@@ -40,6 +46,7 @@ type Fields = Readonly<Record<string, unknown>>;
 type RejectionOutcome = "invalid_request" | "busy";
 
 const CID_PATTERN = /^b[a-z2-7]{20,}$/;
+const SHORT_URL_PATTERN = /^https?:\/\/lgtm\.local\/s\/[0-9A-Za-z]{10}$/;
 
 function asFields(value: unknown): Fields | null {
   return typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Fields) : null;
@@ -121,6 +128,24 @@ function parseShare(value: unknown): Share | null {
   return { cid, ipfsUrl };
 }
 
+function parseShortUrl(share: unknown): string | null {
+  const shortUrl = asFields(share)?.["short_url"];
+  return typeof shortUrl === "string" && SHORT_URL_PATTERN.test(shortUrl) ? shortUrl : null;
+}
+
+function parsePartialSuccess(fields: Fields): RunResponse | null {
+  const run = parseCompletedRun(fields["run"]);
+  const warning = oneOf(WARNINGS, fields["warning"]);
+  if (run === null || warning === null) {
+    return null;
+  }
+  if (warning === "ipfs_upload_failed") {
+    return { outcome: "partial_success", run, warning };
+  }
+  const share = parseShare(fields["share"]);
+  return share && { outcome: "partial_success", run, warning, share };
+}
+
 function errorMessage(fields: Fields): string | null {
   const message = asFields(fields["error"])?.["message"];
   return typeof message === "string" ? message : null;
@@ -145,13 +170,10 @@ const BODY_PARSERS: Readonly<Record<Outcome, (fields: Fields) => RunResponse | n
   success: (fields) => {
     const run = parseCompletedRun(fields["run"]);
     const share = parseShare(fields["share"]);
-    return run && share ? { outcome: "success", run, share } : null;
+    const shortUrl = parseShortUrl(fields["share"]);
+    return run && share && shortUrl ? { outcome: "success", run, share, shortUrl } : null;
   },
-  partial_success: (fields) => {
-    const run = parseCompletedRun(fields["run"]);
-    const warning = oneOf(WARNINGS, fields["warning"]);
-    return run && warning ? { outcome: "partial_success", run, warning } : null;
-  },
+  partial_success: parsePartialSuccess,
   runtime_error: (fields) => {
     const run = parseRunOutput(fields["run"]);
     return run && !completedNormally(run) ? { outcome: "runtime_error", run } : null;

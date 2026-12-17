@@ -1,5 +1,14 @@
 # Backend (infrastructure.md §3, §5, §7.1): single replica, Recreate so two pods never overlap (process-local execution
 # slots). Image built on the VM and imported into k3s; make deploy sets the tag (infrastructure.md §3.1).
+# Short URLs (infrastructure.md §5): the backend creates the SQLite file with mode 0600 (rules/security.md X4).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: short-urls, namespace: app}
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources: {requests: {storage: 256Mi}}
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata: {name: backend, namespace: app}
@@ -29,6 +38,7 @@ spec:
             - {name: LGTM_LISTEN_ADDRESS, value: ":8080"}
             - {name: LGTM_WORKSPACE_ROOT, value: /tmp/workspaces}
             - {name: LGTM_IPFS_RPC_URL, value: "http://ipfs-rpc:5001"}
+            - {name: LGTM_SHORT_URL_DATABASE, value: /data/short-urls.db}
             - {name: OTEL_SERVICE_NAME, value: backend}
             - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://collector.observability.svc.cluster.local:4317"}
           securityContext:
@@ -42,9 +52,12 @@ spec:
           livenessProbe: {tcpSocket: {port: 8080}, periodSeconds: 10, failureThreshold: 3}
           volumeMounts:
             - {name: tmp, mountPath: /tmp}
+            - {name: short-urls, mountPath: /data}
       volumes:
         - name: tmp
           emptyDir: {sizeLimit: 512Mi}
+        - name: short-urls
+          persistentVolumeClaim: {claimName: short-urls}
 ---
 apiVersion: v1
 kind: Service

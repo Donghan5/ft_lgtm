@@ -80,8 +80,7 @@ Request and response bodies: §3.3. The response must carry the information elem
 | Failure — runtime / resource limit | Non-successful exit, trap, or limit exceeded (§5) | error details and the output written before the failure (2026-12-13) | Error details and that output | C |
 | Failure — internal error | Failure after admission that prevents successful execution and is not one of the above | error details | Error details | C |
 
-Short URL conditions and fields apply only once Social Sharing (bonus, §9) is implemented; before that, Success means
-execution and IPFS upload succeeded.
+The short URL conditions and fields belong to Social Sharing (bonus, §9), implemented 2026-12-16.
 
 Failed executions are not uploaded to IPFS.
 
@@ -118,7 +117,8 @@ Response; a field is absent when it does not apply. Success:
   "outcome": "success",
   "run":   { "exit_code": 0, "limit": null, "trap": null,
              "stdout": "hello, world\n", "stderr": "", "truncated": false },
-  "share": { "cid": "bafy...", "ipfs_url": "http://ipfs.lgtm.local/ipfs/bafy..." }
+  "share": { "cid": "bafy...", "ipfs_url": "http://ipfs.lgtm.local/ipfs/bafy...",
+             "short_url": "http://lgtm.local/s/0aB9zZ4xYk" }
 }
 ```
 
@@ -126,7 +126,7 @@ Other outcomes carry these fields instead of `share`:
 
 | Outcome | Fields |
 |---|---|
-| `partial_success` | `run`, `warning`; `share` too when only the short URL failed |
+| `partial_success` | `run`, `warning`; `share` without `short_url` too when only the short URL failed |
 | `compile_error` | `compile` |
 | `runtime_error` | `run` (output written before the failure) |
 | `invalid_request`, `busy`, `internal_error` | `error` |
@@ -138,7 +138,8 @@ Other outcomes carry these fields instead of `share`:
 | `run.trap` | Trap kind when the guest trapped for a reason other than a limit, else `null` |
 | `run.stdout`, `run.stderr` | Guest output; invalid UTF-8 (including a character split by the 10 kB cap) is replaced by U+FFFD. The IPFS upload keeps the raw bytes |
 | `compile.diagnostics` | Compiler output as text (S3 applies). A structured `markers` field for per-line editor markers may be added later without changing this one |
-| `warning` | `ipfs_upload_failed`; `short_url_unavailable` once Social Sharing exists |
+| `warning` | `ipfs_upload_failed`, `short_url_unavailable` |
+| `share.short_url` | `http://lgtm.local/s/<short_id>`, built from a configured base address, never from the request's `Host` (C, 2026-12-16) |
 | `error` | Fixed message per outcome, plus `trace_id` for an internal error ([`rules/security.md`](../../rules/security.md) S2) |
 
 Size caps ([`rules/security.md`](../../rules/security.md) S1): source 64 KiB, measured after JSON decoding; request body
@@ -242,15 +243,17 @@ Values are configuration with defaults, not hard-coded constants.
 | Runtime initialization | 5 s | Bound WASM preparation (child start, module compilation) | Internal error; the child process (§5) is killed (A10) |
 | WASI execution | 5 s | Bound user code execution (subject), including instantiation, which can run the guest start section (2026-12-10) | Runtime / resource-limit error |
 | IPFS upload | 5 s | Bound external dependency latency | Partial success (upload failed) |
+| Short URL generation (bonus) | 1 s | Bound the whole stage, retries included (C, 2026-12-16) | Partial success (short URL unavailable) |
+| Short URL resolution (bonus) | 1 s | Bound the lookup of `GET /s/<short_id>` (C, 2026-12-16) | 503 (§9.3) |
 | HTTP request (`POST /api/run`) | 35 s | Bound the whole synchronous request | Internal error |
 | Availability verification (bonus) | 30 s | Bound the asynchronous availability check | Verification failure recorded |
 
 | Rule | Status |
 |---|---|
-| Sum of stage timeouts (15 + 5 + 5 + 5 s) stays below the HTTP request timeout | C |
+| Sum of stage timeouts (15 + 5 + 5 + 5 s, plus 1 s with short URLs) stays below the HTTP request timeout | C |
 | Ingress, backend HTTP server write timeout and frontend request timeout must each exceed the HTTP request timeout. Each outer layer outlasts the inner one, so the most specific error reaches the user: request 35 s < server write 40 s < ingress 45 s < frontend 50 s | C; ingress 45 s (2026-12-12); server write 40 s and frontend 50 s (2026-12-13) |
 | Other backend HTTP server timeouts: `ReadHeaderTimeout` 5 s, `ReadTimeout` 10 s (512 KiB body), `IdleTimeout` 60 s. `WriteTimeout` does not cancel the handler; the 35 s request context does | C (initial, 2026-12-13) |
-| SQLite busy timeout for short URL generation | **D** (A11) |
+| SQLite busy timeout for short URL generation: 250 ms | C (A11, 2026-12-16) |
 | Pins left on the IPFS node after an upload timeout | Left in place; the timeout is recorded (span error, counter, log) and listed as a residual risk ([`rules/security.md`](../../rules/security.md) §9). C (A12, 2026-12-13) |
 
 ## 7. Error handling
@@ -310,9 +313,9 @@ its own spans. Both are version-specific and **V**. Telemetry details: [observab
 | Item | Specification | Status |
 |---|---|---|
 | Trigger | After successful IPFS upload (requires CID) | C |
-| ID | Random short ID | C; length and alphabet **D** |
+| ID | Random short ID: 10 characters of Base62 (`0-9A-Za-z`, about 59.5 bits) from `crypto/rand` | C (2026-12-16) |
 | Persistence | SQLite table mapping short ID → full CID with a `UNIQUE` constraint on the short ID | C |
-| Collision | `UNIQUE` violation → regenerate while retries remain | C; retry limit **D** |
+| Collision | `UNIQUE` violation → regenerate while retries remain: 3 retries after the first attempt. Any other storage error fails at once | C (2026-12-16) |
 | Failure | Retries exhausted or storage error → short URL unavailable (partial success, §3.2) | C |
 | Format | `lgtm.local/s/<short_id>` | C |
 | Repeated requests | No idempotency key or deduplication: each Run creates a new short ID, even for the same source | C (2026-12-13) |
@@ -321,6 +324,8 @@ its own spans. Both are version-specific and **V**. Telemetry details: [observab
 ### 9.2 Persistence
 
 SQLite file on a persistent volume; implies single writer replica. See [infrastructure.md §5](infrastructure.md#5-persistent-storage).
+When the store cannot be opened at startup, the backend still starts: runs and IPFS uploads work, short URLs are unavailable
+(partial success, `503` on resolution) and the store is opened again later (C, 2026-12-16).
 
 ### 9.3 Resolution — `GET /s/<short_id>`
 
@@ -329,6 +334,7 @@ SQLite file on a persistent volume; implies single writer replica. See [infrastr
 | Short ID format invalid | `404 Not Found` (no database query) |
 | Mapping not found | `404 Not Found` |
 | Storage error | `503 Service Unavailable` |
+| Mapping found, but the stored CID fails re-validation ([`rules/security.md`](../../rules/security.md) S4) | `503 Service Unavailable`, no `Location`; a storage error, counted as `error` (2026-12-16) |
 | Mapping found | `302 Found`, `Location: ipfs.lgtm.local/ipfs/<full_CID>`; the existing IPFS gateway serves the directory |
 
 Status: C.
@@ -355,12 +361,12 @@ This table is the single source for profiling failure isolation.
 | A1 | Which WASI runtime is used | Resolved → Wasmtime (§1.1) |
 | A2 | Toolchains, WASM targets and versions per language, including AssemblyScript WASI bridging | C: resolved → §4, §4.1 (C, 2026-12-10), §4.3 (Rust, Go, AssemblyScript, 2026-12-16) |
 | A3 | `POST /api/run` schema and HTTP status mapping. Requirements from `DESIGN.md`: distinguish limit types (time, memory, output) and runtime exit code; stdout and stderr separately with a truncation flag; diagnostics in a form that does not preclude per-line editor markers | C: resolved → §3.2, §3.3 (2026-12-13) |
-| A4 | Slot count, verification bound, short ID length and retry limit (timeouts resolved → §6.1) | Slot count C: 4 (§6, 2026-12-13); verification bound, short ID length and retry limit **D** (bonus) |
+| A4 | Slot count, verification bound, short ID length and retry limit (timeouts resolved → §6.1) | Slot count C: 4 (§6, 2026-12-13); short ID length and retry limit C: 10 characters, 3 retries (§9.1, 2026-12-16); verification bound **D** (bonus) |
 | A5 | Code identifier in traces for executions that never produce a CID | Resolved → [observability.md §3.4](observability.md#34-source-code-identification) |
 | A6 | Guest profiling feasibility and overhead within the 5 s / 10 MB limits, including whether the Wasmtime Go bindings expose the guest profiler | **V** |
 | A7 | Whether availability latency measured from the in-cluster peer reflects public-network propagation | **V** |
 | A8 | How the Wasmtime Go bindings enforce the 10 kB output cap during writes | C: resolved → the host replaces `fd_write` with its own implementation, which counts bytes across stdout and stderr and traps beyond the cap (`poc/wasmtime-go/`, tested with 10 kB as 10,240 bytes; status approved 2026-12-11) |
 | A9 | Whether epoch interruption terminates a guest blocked in a host call; otherwise an outer wall-clock watchdog is required | C: resolved → epochs do not interrupt a blocked host call, but no tested call of the 14 imports allowed by [`rules/security.md`](../../rules/security.md) I1 blocked in the §5 configuration (stdin not inherited, `fd_write` replaced as in A8): every tested loop, 12 at a time included, ended within 5.3 s. No separate watchdog: the parent process kills a child that misses its deadline (§5). Re-test if I1, A8 or the stdin setting changes (`poc/wasmtime-go/`, not tested in the backend container; status approved 2026-12-11) |
 | A10 | How the runtime initialization timeout is enforced, since host-side module compilation is not covered by epoch interruption | C: resolved → run in a child process and kill it on expiry (§5, 2026-12-10) |
-| A11 | SQLite busy timeout for short URL generation | **D** |
+| A11 | SQLite busy timeout for short URL generation | C: 250 ms (§6.1, 2026-12-16) |
 | A12 | Handling of pins created by an IPFS upload that timed out on the backend side. MUST be decided before the IPFS upload stage is implemented (human request 2026-12-09) | C (2026-12-13): pins are left; no cleanup. Validated 2026-12-14 and kept after review (human, 2026-12-14): (Kubo v0.43.2, 100 MB adds through the PoC node): a client that disconnects after the body is sent does not stop the add, and the content is pinned; a disconnect during the body upload leaves nothing pinned |
