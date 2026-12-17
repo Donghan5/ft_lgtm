@@ -230,3 +230,13 @@ Plan written by Codex, approved by the human on 2026-12-17. Work happens on `bon
 | I | Claude | Every gate on the development VM | All exit 0; no unapproved exception |
 | J | Human, Claude | README and specifications; manual checks MS11-M1 to M5 | The human records the results |
 | K | Claude, human | Codex and Gemini reviews; merge | The human approves the merge |
+
+State on 2026-12-17: steps A and B are done; the PoC (step C) ran on the development VM and was removed afterwards.
+Observations: `poc/infra-observability/RESULTS.md`. Open before step D:
+
+| Item | State |
+|---|---|
+| C1–C6 verdicts | Not recorded; the human records them (`rules/testing.md` TS2, TS23) |
+| `job` label | Outside the approved infrastructure labels (`observability.md` §2.3), but the only label that tells the three `up` series apart. Recommended: allow `job` (three fixed values); alternative: drop it and check freshness per metric name |
+| `status` of `kube_deployment_status_condition` | Recommended: store only the `status="true"` series, as in the PoC; alternative: allow `status` for this metric |
+| Scrape interval | 15 s measured; 30 s not measured |
