@@ -37,11 +37,13 @@ M1–M10 pass for revision `31c9aae` on a new VM (2026-12-17): the human checked
 Details live in the owning specification section; this table is the summary.
 A2, A9 and R4 were recorded by the agent on the human's explicit delegation after reviewing the results (2026-12-11).
 N1–N3 pass in `make check` on a new VM (revision `31c9aae`, 2026-12-17), recorded by the agent on the human's explicit
-delegation.
+delegation. The A2 row for Rust, Go and AssemblyScript was recorded by the agent on the human's explicit delegation
+(2026-12-17) from the Polyglot PoC results.
 
 | Item | Specification | Result | Date |
 |---|---|---|---|
 | A2 C toolchain (wasi-sdk) and exact WASI import list (I1) | `application.md` §11 | pass | 2026-12-10 |
+| A2 Rust, Go and AssemblyScript toolchains under the compiler limits and the unchanged sandbox (Polyglot PoC) | `application.md` §4.3, [`poc/polyglot.md`](poc/polyglot.md) | pass | 2026-12-16 |
 | A8 10 kB output cap | `application.md` §11 | pass | 2026-12-10 |
 | A9 epoch interruption vs blocking host calls | `application.md` §11 | pass | 2026-12-11 |
 | A10 runtime initialization timeout | `application.md` §11 | pass | 2026-12-10 |

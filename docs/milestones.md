@@ -1,6 +1,6 @@
 # Milestones
 
-Status as of 2026-12-16. MS0-MS8 approved on 2026-12-11, MS9-MS14 on 2026-12-16.
+Status as of 2026-12-17. MS0-MS8 approved on 2026-12-11, MS9-MS14 on 2026-12-16.
 Completion criteria are owned by [`rules/testing.md`](../rules/testing.md) §4; manual results by
 [`validation.md`](validation.md). The prefix is MS because M1–M10 are manual checklist items.
 
@@ -10,13 +10,13 @@ Completion criteria are owned by [`rules/testing.md`](../rules/testing.md) §4; 
 |---|---|---|---|
 | MS0 | Design and rules | Architecture, specifications and rules approved | Done |
 | MS1 | Blocking PoCs (TS24) | A2, A8, A9, A10, R4 and B5 pass | Done (2026-12-11) |
-| MS2 | Foundation | Gate targets and the agent permission file exist; `make` deploys a skeleton | In progress (2026-12-12) |
+| MS2 | Foundation | Gate targets and the agent permission file exist; `make` deploys a skeleton | Done (2026-12-17, with MS8) |
 | MS3 | Backend execution | `POST /api/run` compiles and runs C under every limit | Done (2026-12-14) |
 | MS4 | IPFS | A successful run returns a CID for a directory with source and output | Done (2026-12-14; L1, adapter checked against the PoC Kubo; end-to-end in the cluster at MS7) |
-| MS5 | Frontend | The seven items of the subject, V.1.1, work (M7) | In progress (2026-12-14; served by the cluster at `lgtm.local`, M7 not yet recorded) |
-| MS6 | Observability | Both dashboards, logs for a span and exemplars work (M3–M6) | In progress (2026-12-14; TS16 passes in the cluster, M3–M6 not yet checked by hand) |
-| MS7 | Deployment | `make` installs and deploys everything; `make check` passes | In progress (2026-12-15; on a fresh VM, `make` run from the host starts the VM and deploys; `make check` and every gate pass, 0 failures, agent run; open: M1 recorded by the human) |
-| MS8 | Mandatory validated (TS8) | Fresh VM: `make`, `make check`, M1–M10 all pass | In progress (2026-12-16; revised plan in §4) |
+| MS5 | Frontend | The seven items of the subject, V.1.1, work (M7) | Done (2026-12-17, with MS8; M7 pass) |
+| MS6 | Observability | Both dashboards, logs for a span and exemplars work (M3–M6) | Done (2026-12-17, with MS8; M3–M6 pass) |
+| MS7 | Deployment | `make` installs and deploys everything; `make check` passes | Done (2026-12-17, with MS8; M1 pass) |
+| MS8 | Mandatory validated (TS8) | Fresh VM: `make`, `make check`, M1–M10 all pass | Done (2026-12-17; fresh VM on `main` revision `31c9aae`: `make`, `make check` with 0 failures, M1–M10 and N1–N3 pass, `validation.md`) |
 | MS9 | Polyglot Platform (bonus) | C, Rust, Go and AssemblyScript run under the same limits, each with examples and telemetry | Implemented (2026-12-16, `bonus/polyglot`): `make check` passes with every language on the development VM; validated with the final run |
 | MS10 | Social Sharing (bonus) | A persistent short URL opens the IPFS directory of a run | Not started |
 | MS11 | Infrastructure Observability (bonus) | The five panels of `observability.md` §5.3 show live data | Not started |
@@ -100,9 +100,9 @@ replaces no item of TS8.
 | C | Claude | Development VM: `make lint`, `test`, `test-integration`, `scan`, `deploy`, `check` | Every target exits 0. Done (2026-12-16) |
 | D | Claude | Development VM: `make check-failures` (F17, F18) | Both scenarios pass; every workload restored and a normal run succeeds. Done (2026-12-16): 4 of 4 runs |
 | E | Claude, human | Fix approved defects with a reproduction test; repeat the affected gates; the human approves the commit | One revision to validate, tested before its commit |
-| F | Human, Claude | Fresh VM: the human runs `make` and `kubectl get pods -A`; Claude runs `make check`; the human records N1-N3 in `validation.md` §3 | All pods Ready; 0 failures, nothing NOT CONFIGURED |
-| G | Human | Same VM: M1-M10, recorded in `validation.md` §1 | Every item has a result and a date |
-| H | Claude, human | Compare the evidence with `rules/testing.md` §4; the human records the gate in `validation.md` §2 and approves closing MS2 and MS5-MS8 | TS8 recorded as passed; documents agree |
+| F | Human, Claude | Fresh VM: the human runs `make` and `kubectl get pods -A`; Claude runs `make check`; the human records N1-N3 in `validation.md` §3 | All pods Ready; 0 failures, nothing NOT CONFIGURED. Done (2026-12-17, revision `31c9aae`; recorded by the agent on the human's delegation) |
+| G | Human | Same VM: M1-M10, recorded in `validation.md` §1 | Every item has a result and a date. Done (2026-12-17) |
+| H | Claude, human | Compare the evidence with `rules/testing.md` §4; the human records the gate in `validation.md` §2 and approves closing MS2 and MS5-MS8 | TS8 recorded as passed; documents agree. Done (2026-12-17; closing approved by the human) |
 
 Failure scenarios:
 
@@ -137,8 +137,9 @@ No run request is sent from a browser while `make check` or `make check-failures
 Written by Codex, approved by the human on 2026-12-16 with one change by the human: Polyglot comes first.
 
 Exception to `AGENTS.md` §4 and TS24 (human decision 2026-12-16): bonus work starts before MS8 is closed, on its own branch
-(`bonus/polyglot` first). `main` stays at the mandatory revision `940b172`. The fresh-VM run and M1-M10 are performed once, on
-the final revision, and close MS8 and MS14 together. During bonus work only the gates that a change affects are run.
+(`bonus/polyglot` first). During bonus work only the gates that a change affects are run. Changed 2026-12-17 (human): the
+mandatory part was validated on `main` at `31c9aae`, which closed MS8 on its own; bonus branches are rebased on `main` and
+merged after review, and MS14 repeats the fresh-VM run on the final revision.
 
 | Rule | Reason |
 |---|---|
