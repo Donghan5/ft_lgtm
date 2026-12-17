@@ -1,5 +1,5 @@
 {
   "ksv0125": {
-    "trusted_registries": ["docker.io", "ft-lgtm.local"]
+    "trusted_registries": ["docker.io", "ft-lgtm.local", "registry.k8s.io"]
   }
 }

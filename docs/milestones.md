@@ -17,9 +17,9 @@ Completion criteria are owned by [`rules/testing.md`](../rules/testing.md) §4; 
 | MS6 | Observability | Both dashboards, logs for a span and exemplars work (M3–M6) | Done (2026-12-17, with MS8; M3–M6 pass) |
 | MS7 | Deployment | `make` installs and deploys everything; `make check` passes | Done (2026-12-17, with MS8; M1 pass) |
 | MS8 | Mandatory validated (TS8) | Fresh VM: `make`, `make check`, M1–M10 all pass | Done (2026-12-17; fresh VM on `main` revision `31c9aae`: `make`, `make check` with 0 failures, M1–M10 and N1–N3 pass, `validation.md`) |
-| MS9 | Polyglot Platform (bonus) | C, Rust, Go and AssemblyScript run under the same limits, each with examples and telemetry | Implemented (2026-12-16, `bonus/polyglot`): `make check` passes with every language on the development VM; validated with the final run |
+| MS9 | Polyglot Platform (bonus) | C, Rust, Go and AssemblyScript run under the same limits, each with examples and telemetry | Done (2026-12-17): merged into `main` after review; every gate passes on the development VM; one review finding carried over (§3) |
 | MS10 | Social Sharing (bonus) | A persistent short URL opens the IPFS directory of a run | Done (2026-12-17): merged into `main`; share panel checked in a browser by the human; one review finding carried over (§3) |
-| MS11 | Infrastructure Observability (bonus) | The five panels of `observability.md` §5.3 show live data | Not started |
+| MS11 | Infrastructure Observability (bonus) | The five panels of `observability.md` §5.3 show live data | In progress (2026-12-17, `bonus/infra-observability`): plan approved (§5.3); PoC next |
 | MS12 | Deep IPFS Integration (bonus) | DI1-DI5 pass, then Kubo spans join the application trace | Not started; needs its PoC |
 | MS13 | Performance Profiling (bonus) | PF1-PF6 pass | Deferred |
 | MS14 | Pre-evaluation (TS8) | Fresh VM: TS8 and every included bonus pass on the submitted revision | Not started |
@@ -199,3 +199,34 @@ Gemini); every `high` and `med` finding is fixed. Open:
 | CVE-2026-150246 (HIGH, `login.defs` and `passwd` 1:4.17.4-2, fixed in 1:4.17.5-0+deb13u1) in the backend runtime base | Resolved 2026-12-17 on `main` by option A (human decision, `infrastructure.md` §3.1). After the rebase, `make lint`, `make test`, `make deploy`, `make check` and `make scan` pass with 0 failures on the development VM |
 | Share panel | The short URL row and its copy button checked in a browser by the human (2026-12-17) |
 | Review | Rebased on `main` and reviewed again before the merge (2026-12-17): Codex and Gemini, then Codex on the fixes. Every finding but one is fixed; that one is carried over (§3) |
+
+### 5.3 MS11 plan and decisions
+
+Plan written by Codex, approved by the human on 2026-12-17. Work happens on `bonus/infra-observability`, branched from
+`main` at `ea3ab78`.
+
+| Decision | Value |
+|---|---|
+| DEC-01 | Start MS11 on its own branch |
+| DEC-02 | Infrastructure series allow-list: the fewest series the five panels and their checks need; **D** until the PoC shows the real metric names |
+| DEC-03 | Separate label policy for `source=infrastructure` (`observability.md` §2.3, human decision 2026-12-17) |
+| DEC-04 | Object health and restarts: pod Ready and phase first, Deployment conditions as a supplement; the restart count is kept apart from container recreation. Open |
+| DEC-05 | `prom/node-exporter` v1.13.1 (distroless) and `kube-state-metrics` v2.21.0, pinned by digest (`infrastructure.md` §3.1); `registry.k8s.io` added to the trusted registries (human decision 2026-12-17) |
+| DEC-06, DEC-07 | Kubelet 10250 over verified HTTPS with a dedicated ServiceAccount and read-only RBAC; ingress to the exporters from the Collector only; Node Exporter within the K2 exception. Open |
+| DEC-08 | Scrape interval: 15 s as the starting value, fixed after measurement. Open |
+| DEC-09 | Every source is verified in an isolated PoC (`poc/infra-observability/`, TS22) before the product changes: namespace `poc-infra` on the development VM, a PoC Collector, a temporary read-only ClusterRole (with `nodes/metrics`, no Secrets), Node Exporter within K2; everything removed afterwards (human decision 2026-12-17) |
+| DEC-10 | `make check` verifies real data, freshness and access limits; the human checks the five panels. Open |
+
+| Step | Owner | Task | Done when |
+|---|---|---|---|
+| A | Human, Claude | Approve the plan, create the branch, record the plan | Branch and plan exist |
+| B | Claude, human | Images, permissions and scrape contract: research, then approval | Every dependency and PoC permission is approved |
+| C | Claude, human | PoC C1–C6: Node Exporter, kube-state-metrics, Kubelet/cAdvisor, Prometheus receiver in Collector 0.167.0, Mimir series, cost | The human records a verdict per item (TS23, TS25) |
+| D | Human, Claude | Fix the series allow-list, panel meaning, interval, resources, probes, RBAC, TLS and NetworkPolicy | Every product decision has a value |
+| E | Claude | Exporters, RBAC, NetworkPolicy; `scripts/deploy.sh` applies cluster-scoped objects and waits for the DaemonSet | `make deploy` succeeds and the new workloads are Ready |
+| F | Claude | Infrastructure metrics pipeline in the Collector with `source=infrastructure` and the allow-list | The approved series are in Mimir; application series keep `source=application` |
+| G | Claude | `dashboards/infrastructure.json` with the five panels | Grafana has 7, 4 and 5 panels |
+| H | Claude | `make check` and `make check-failures` extended | Missing data or workloads fail the gate |
+| I | Claude | Every gate on the development VM | All exit 0; no unapproved exception |
+| J | Human, Claude | README and specifications; manual checks MS11-M1 to M5 | The human records the results |
+| K | Claude, human | Codex and Gemini reviews; merge | The human approves the merge |
