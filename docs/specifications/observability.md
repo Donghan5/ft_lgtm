@@ -91,8 +91,9 @@ Duration aggregation:
 
 | Rule | Status |
 |---|---|
-| Allowed metric labels: `language`, `status`, `result`, `reason`, `source` (bounded value sets only) | C |
-| Never a metric label: source code, source hash, CID, trace ID, short ID, execution ID | C |
+| Allowed metric labels of `source=application` series: `language`, `status`, `result`, `reason`, `source` (bounded value sets only) | C (scoped to `source=application` on 2026-12-17) |
+| Allowed metric labels of `source=infrastructure` series: `source`; object identity `namespace`, `pod`, `container`, `node`, `deployment`; only where a series needs them, `cpu`, `mode`, `phase`, `condition`. Every other source label is dropped before storage, including arbitrary Kubernetes labels and annotations, UIDs, container IDs and image IDs. A `pod` name changes with each replacement, so these series grow with the number of deployments within the retention period | C (human decision 2026-12-17) |
+| Never a metric label, whatever the source: source code, source hash, CID, trace ID, short ID, execution ID | C |
 | Never a Loki indexed label: source code, source hash, CID, trace ID | C |
 | `source` label added by the collector: `application` or `infrastructure` | C |
 | Infrastructure series pass an allow-list before storage | C; allow-list contents **D** |
