@@ -88,7 +88,8 @@ counters() {
 counters_sampled_after() {
   jq -se --argjson since "$1" '(map(select(.kind == "sampled_at")) | first
     | (.body.data.result[0].value[1] // "0" | tonumber) > $since)
-    and (map(select(.kind == "executions" or .kind == "uploads")) | length == 2 and all(.body.status == "success"))' \
+    and (map(select(.kind == "executions" or .kind == "uploads" or .kind == "short_urls")) | length == 3
+      and all(.body.status == "success"))' \
     "$work/telemetry.jsonl" >/dev/null
 }
 

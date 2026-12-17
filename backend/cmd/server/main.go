@@ -68,7 +68,7 @@ func serve(logger *slog.Logger) (err error) {
 	if err != nil {
 		return err
 	}
-	shortURLs := openShortURLs(ctx, env, telemetry.logger)
+	shortURLs := openShortURLs(ctx, env, telemetry)
 	defer func() {
 		if closeErr := shortURLs.Close(); closeErr != nil {
 			closing := context.WithoutCancel(ctx)
@@ -85,8 +85,10 @@ func serve(logger *slog.Logger) (err error) {
 
 // openShortURLs never fails: without the store only short URLs are unavailable, and the store opens its file again on
 // the next use (application.md §9.2).
-func openShortURLs(ctx context.Context, env environment, logger *slog.Logger) *shorturl.Store {
-	store := shorturl.New(env.shortURLDatabase, shortURLBusyTimeout)
+func openShortURLs(ctx context.Context, env environment, telemetry *telemetry) *shorturl.Store {
+	logger, cleanup := telemetry.logger, telemetry.run.CleanupFailures
+	store := shorturl.New(env.shortURLDatabase, shortURLBusyTimeout,
+		func(ctx context.Context) { cleanup.Count(ctx, run.CleanupShortURLStore) }, logger)
 	ctx, cancel := context.WithTimeout(ctx, shortURLTimeout)
 	defer cancel()
 	if err := store.Open(ctx); err != nil {

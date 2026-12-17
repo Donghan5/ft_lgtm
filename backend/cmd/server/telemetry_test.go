@@ -56,7 +56,7 @@ func TestShortURLsRecoverAfterAFailedStart(t *testing.T) {
 	volume := filepath.Join(t.TempDir(), "volume")
 	logs := &bytes.Buffer{}
 	store := openShortURLs(t.Context(), environment{shortURLDatabase: filepath.Join(volume, "short-urls.db")},
-		slog.New(slog.NewTextHandler(logs, nil)))
+		&telemetry{logger: slog.New(slog.NewTextHandler(logs, nil))})
 	defer func() {
 		if err := store.Close(); err != nil {
 			t.Error(err)

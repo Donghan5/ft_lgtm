@@ -187,8 +187,9 @@ telemetry_arrived() {
 # A replaced backend pod still knows the short URLs of the previous one, and the same source gets a new one. It comes
 # last: the counters start again from 0.
 check_short_url_persistence() {
-  local deadline=$((SECONDS + INGRESS_WAIT))
+  local deadline
   step "backend pod replaced" replace_backend_pod || return
+  deadline=$((SECONDS + INGRESS_WAIT))
   until short_url_redirects success >/dev/null 2>&1 || ((SECONDS >= deadline)); do
     sleep 2
   done

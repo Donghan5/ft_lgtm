@@ -98,7 +98,7 @@ func (i integration) compilers(t *testing.T) map[run.Language]run.Compiler {
 func (i integration) pipelineWith(t *testing.T, runtime wasm.Config, compilers map[run.Language]run.Compiler) *run.Pipeline {
 	t.Helper()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	shortURLs := shorturl.New(filepath.Join(t.TempDir(), "short-urls.db"), shortURLBusyTimeout)
+	shortURLs := shorturl.New(filepath.Join(t.TempDir(), "short-urls.db"), shortURLBusyTimeout, nil, logger)
 	t.Cleanup(func() {
 		if err := shortURLs.Close(); err != nil {
 			t.Error(err)

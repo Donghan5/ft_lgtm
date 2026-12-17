@@ -27,7 +27,12 @@ print_metric() {
 # When the oldest counter sample of this backend pod was taken: the counters read after this include every run that ended
 # before it. A previous pod's series stays in the lookback window after its last sample and is left out, as above.
 # timestamp() returns the time of a sample only for a plain selector, and the evaluation time for any other expression.
-print_metric sampled_at "min((timestamp(code_executions_total) > $BACKEND_START) or (timestamp(ipfs_uploads_total) > $BACKEND_START))"
+# It drops the metric name, so each counter gets a label of its own: or would drop an upload series whose result label
+# equals that of a short URL series.
+sampled() {
+  printf 'label_replace(timestamp(%s) > %s, "counter", "%s", "", "")' "$1" "$BACKEND_START" "$1"
+}
+print_metric sampled_at "min($(sampled code_executions_total) or $(sampled ipfs_uploads_total) or $(sampled short_url_generations_total))"
 print_metric executions "sum by (status) (last_over_time(code_executions_total[${window}s]))"
 print_metric languages "sum by (language) (last_over_time(code_executions_total[${window}s]))"
 print_metric uploads "sum by (result) (last_over_time(ipfs_uploads_total[${window}s]))"

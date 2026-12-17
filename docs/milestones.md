@@ -163,7 +163,7 @@ Plan written by Codex, approved by the human on 2026-12-16.
 ### 5.2 MS10 plan and decisions
 
 Plan written by Codex, approved by the human on 2026-12-16. Work happens on `bonus/social-share`, branched from
-`bonus/polyglot` at `92cb687`, which is not merged into `main`.
+`bonus/polyglot` at `92cb687` and rebased on `main` (`83eb8d4`, with Polyglot merged) on 2026-12-17.
 
 | Decision | Value |
 |---|---|
@@ -194,6 +194,6 @@ Gemini); every `high` and `med` finding is fixed. Open:
 
 | Item | State |
 |---|---|
-| CVE-2026-150246 (HIGH, `login.defs` and `passwd` 1:4.17.4-2, fixed in 1:4.17.5-0+deb13u1) in the backend runtime base | `make scan` fails. Decision needed: (A, recommended) add both packages to the `--only-upgrade` list of `backend/Dockerfile`, as decided on 2026-12-13 for glibc, OpenSSL and zstd (`infrastructure.md` §3.1), then run `make scan`, `make deploy` and `make check`; (B) wait for a Debian base build that includes the fix, with `make scan` failing meanwhile |
+| CVE-2026-150246 (HIGH, `login.defs` and `passwd` 1:4.17.4-2, fixed in 1:4.17.5-0+deb13u1) in the backend runtime base | Resolved 2026-12-17 on `main` by option A (human decision, `infrastructure.md` §3.1). After the rebase, `make lint`, `make test`, `make deploy`, `make check` and `make scan` pass with 0 failures on the development VM |
 | Share panel | The short URL row and its copy button are not yet checked in a browser (`make browser`) |
 | Review | The fixes of the second cycle passed the tests but were not reviewed again (two-cycle limit) |

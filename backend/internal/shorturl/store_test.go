@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"sync"
@@ -20,6 +21,8 @@ func TestMain(m *testing.M) {
 	goleak.VerifyTestMain(m)
 }
 
+var discard = slog.New(slog.DiscardHandler)
+
 const (
 	busyTimeout = 50 * time.Millisecond
 	firstCID    = "bafyfirst"
@@ -28,7 +31,7 @@ const (
 
 func newStore(t *testing.T, path string) *Store {
 	t.Helper()
-	store := New(path, busyTimeout)
+	store := New(path, busyTimeout, nil, discard)
 	t.Cleanup(func() {
 		if err := store.Close(); err != nil {
 			t.Error(err)
@@ -107,7 +110,7 @@ func TestLookupOfAnUnknownShortID(t *testing.T) {
 // lockDatabase holds the write lock through a second connection, as another process would.
 func lockDatabase(t *testing.T, path string) {
 	t.Helper()
-	other, err := openDatabase(t.Context(), path, 0)
+	other, err := New(path, 0, nil, discard).openDatabase(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,7 +144,7 @@ func TestALockedDatabaseFailsAfterTheBusyTimeout(t *testing.T) {
 // TestTheContextEndsAWaitForTheLock keeps the stage timeout above the driver's own wait (docs/milestones.md DEC-05).
 func TestTheContextEndsAWaitForTheLock(t *testing.T) {
 	path := databasePath(t)
-	store := New(path, time.Minute)
+	store := New(path, time.Minute, nil, discard)
 	t.Cleanup(func() {
 		if err := store.Close(); err != nil {
 			t.Error(err)
@@ -213,7 +216,7 @@ func TestOpenRefusesAFIFOWithoutBlocking(t *testing.T) {
 		t.Fatal(err)
 	}
 	opened := make(chan error, 1)
-	go func() { opened <- New(path, time.Second).Open(t.Context()) }()
+	go func() { opened <- New(path, time.Second, nil, discard).Open(t.Context()) }()
 	select {
 	case err := <-opened:
 		if err == nil {
