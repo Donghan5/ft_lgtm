@@ -1,5 +1,8 @@
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { cpp } from "@codemirror/lang-cpp";
+import { go } from "@codemirror/lang-go";
+import { javascript } from "@codemirror/lang-javascript";
+import { rust } from "@codemirror/lang-rust";
 import { bracketMatching, indentOnInput, syntaxHighlighting } from "@codemirror/language";
 import { EditorState, Prec, type Extension } from "@codemirror/state";
 import { EditorView, highlightActiveLineGutter, keymap, lineNumbers } from "@codemirror/view";
@@ -13,6 +16,14 @@ import { replaceDocument } from "./replaceDocument";
 const DESCRIPTION_ID = "editor-description";
 const DESCRIPTION =
   "Tab indents. Press Escape, then Tab, to move focus out of the editor. Ctrl or Cmd + Enter runs the program.";
+
+// AssemblyScript is a subset of TypeScript syntax, so the TypeScript grammar highlights it.
+const LANGUAGE_SUPPORT: Readonly<Record<Language, () => Extension>> = {
+  c: cpp,
+  rust,
+  go,
+  assemblyscript: () => javascript({ typescript: true }),
+};
 
 interface CodeEditorProps {
   readonly language: Language;
@@ -39,7 +50,7 @@ function editorExtensions(language: Language, onRun: () => void, onChange: (sour
     history(),
     indentOnInput(),
     bracketMatching(),
-    language === "c" ? cpp() : [],
+    LANGUAGE_SUPPORT[language](),
     syntaxHighlighting(editorHighlightStyle),
     keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
     editorTheme,

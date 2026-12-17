@@ -18,7 +18,7 @@ Completion criteria are owned by [`rules/testing.md`](../rules/testing.md) §4; 
 | MS7 | Deployment | `make` installs and deploys everything; `make check` passes | Done (2026-12-17, with MS8; M1 pass) |
 | MS8 | Mandatory validated (TS8) | Fresh VM: `make`, `make check`, M1–M10 all pass | Done (2026-12-17; fresh VM on `main` revision `31c9aae`: `make`, `make check` with 0 failures, M1–M10 and N1–N3 pass, `validation.md`) |
 | MS9 | Polyglot Platform (bonus) | C, Rust, Go and AssemblyScript run under the same limits, each with examples and telemetry | Implemented (2026-12-16, `bonus/polyglot`): `make check` passes with every language on the development VM; validated with the final run |
-| MS10 | Social Sharing (bonus) | A persistent short URL opens the IPFS directory of a run | In progress (2026-12-16, `bonus/social-share`): plan approved (§5.2); implemented and validated on a fresh VM; open items in §5.2 |
+| MS10 | Social Sharing (bonus) | A persistent short URL opens the IPFS directory of a run | Done (2026-12-17): merged into `main`; share panel checked in a browser by the human; one review finding carried over (§3) |
 | MS11 | Infrastructure Observability (bonus) | The five panels of `observability.md` §5.3 show live data | Not started |
 | MS12 | Deep IPFS Integration (bonus) | DI1-DI5 pass, then Kubo spans join the application trace | Not started; needs its PoC |
 | MS13 | Performance Profiling (bonus) | PF1-PF6 pass | Deferred |
@@ -160,7 +160,7 @@ Plan written by Codex, approved by the human on 2026-12-16.
 | Wasm child memory | Stays 256 MB: the approved raise to 384 MB is not needed with Winch |
 | Rules | B3 and S3 generalised to four languages; I1 and the guest limits unchanged |
 | Telemetry | `language` on the execution counter; two panels by language from existing metrics |
-| Editor | Highlighting for C only; other CodeMirror packages would need approval |
+| Editor | Highlighting for C only; other CodeMirror packages would need approval. Changed 2026-12-17 (human): every language is highlighted (`infrastructure.md` §3.2) |
 
 ### 5.2 MS10 plan and decisions
 
@@ -197,5 +197,5 @@ Gemini); every `high` and `med` finding is fixed. Open:
 | Item | State |
 |---|---|
 | CVE-2026-150246 (HIGH, `login.defs` and `passwd` 1:4.17.4-2, fixed in 1:4.17.5-0+deb13u1) in the backend runtime base | Resolved 2026-12-17 on `main` by option A (human decision, `infrastructure.md` §3.1). After the rebase, `make lint`, `make test`, `make deploy`, `make check` and `make scan` pass with 0 failures on the development VM |
-| Share panel | The short URL row and its copy button are not yet checked in a browser (`make browser`) |
+| Share panel | The short URL row and its copy button checked in a browser by the human (2026-12-17) |
 | Review | Rebased on `main` and reviewed again before the merge (2026-12-17): Codex and Gemini, then Codex on the fixes. Every finding but one is fixed; that one is carried over (§3) |

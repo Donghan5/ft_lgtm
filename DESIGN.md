@@ -123,7 +123,8 @@ Contrast ratios are WCAG 2.x, computed against each background.
   "edited since run".
 - MUST: the client request timeout exceeds the HTTP request timeout (`application.md` §6.1); on expiry show a failure state.
 - Language selector: always present in the toolbar. Each language keeps its own edited source while the page is open.
-  Only C is highlighted; the other languages use the plain editor (2026-12-16).
+  Every language is highlighted with the same `--color-syntax-*` tokens; AssemblyScript uses the TypeScript grammar
+  (2026-12-17).
 
 ## 6. Result panel
 

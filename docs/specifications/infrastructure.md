@@ -105,6 +105,7 @@ Approved 2026-12-14 (C). Exact versions in `frontend/package.json`, the lockfile
 | Runtime | `react`, `react-dom` | 19.3.1 | MIT |
 | Runtime: editor, individual CodeMirror modules instead of the `codemirror` meta package (`basicSetup` brings autocompletion, search and lint UI that are not needed) | `@codemirror/state`, `@codemirror/view`, `@codemirror/commands`, `@codemirror/language`, `@codemirror/lang-cpp` | 6.7.6, 6.44.3, 6.11.2, 6.13.1, 6.0.3 | MIT |
 | Runtime: highlight tags for the token-based editor highlight style; already a dependency of `@codemirror/language` (approved 2026-12-14) | `@lezer/highlight` | 1.2.5 | MIT |
+| Runtime: editor highlighting of the Polyglot languages, AssemblyScript through the TypeScript grammar (approved 2026-12-17 over `@codemirror/legacy-modes`, whose stream tokenizers tell fewer tokens apart). They bring `@codemirror/autocomplete` 6.20.4, `@codemirror/lint` 6.9.8 and `@lezer/rust`, `@lezer/go`, `@lezer/javascript`; the editor enables neither autocompletion nor linting | `@codemirror/lang-rust`, `@codemirror/lang-go`, `@codemirror/lang-javascript` | 6.0.2, 6.0.1, 6.2.5 | MIT |
 | Build | `vite`, `@vitejs/plugin-react` (optional peer dependencies not installed) | 8.4.2, 6.3.1 | MIT |
 | Build: TypeScript held at 6.0.3, not 7, because `typescript-eslint` 8.75.0 supports `typescript` `<6.1.0` only; move up when it supports 7 | `typescript` | 6.0.3 | Apache-2.0 |
 | Build: types | `@types/react`, `@types/react-dom` | 19.3.3, 19.3.0 | MIT |
