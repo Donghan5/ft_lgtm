@@ -68,6 +68,8 @@ Runtime dependencies and base images also need approval before use (`AGENTS.md` 
 | Wasmtime must be pinned to 51.0.1: the bindings v51.0.0 ship two critical vulnerabilities (`poc/wasmtime-go/RESULTS.md` §6). Pinned by `backend/wasmtime-binding.sh`; `TestPatchedRuntimeIsLinked` checks the linked version | MS3 |
 | `LGTM_WORKSPACE_ROOT` must name a subdirectory of the workspace emptyDir, not its mount point: the backend refuses an existing root whose mode is not `0700`, and kubelet creates emptyDir mounts `0777` (`infrastructure.md` §5) | MS7 |
 | Frontend runtime image `nginx:1.30.9-alpine`: the 3 fixable HIGH (busybox) are fixed by upgrading only those packages in the runtime stage (2026-12-14, `infrastructure.md` §3.1); drop the upgrade when a newer stable base build is pinned | MS7 |
+| Review finding left after two cycles (Codex, 2026-12-17; deferred by the human): `make check` compares each language's execution delta with the runs posted, so two languages with the same number of runs still pass when their metric labels are swapped. The `language` attribute of every span is checked, which covers a mapping error in the pipeline but not one in the counter alone | MS9 |
+| Review finding left after two cycles (Codex, 2026-12-17; deferred by the human): `make check-failures` accepts an empty but successful `short_urls` query, and `sampled_at` leaves out a counter without a series. No series means no short URL was generated, so 0 is right, but a series that reaches Mimir later than the other counters is not waited for | MS10 |
 | Public gateway: `make check` confirms the run's CID on `ipfs.lgtm.local`; resolution from another network is M2 | MS8 |
 
 Resolved 2026-12-14: trace context into the Kubo RPC request and the `ipfs.cid` span attribute, counted cleanup
@@ -196,4 +198,4 @@ Gemini); every `high` and `med` finding is fixed. Open:
 |---|---|
 | CVE-2026-150246 (HIGH, `login.defs` and `passwd` 1:4.17.4-2, fixed in 1:4.17.5-0+deb13u1) in the backend runtime base | Resolved 2026-12-17 on `main` by option A (human decision, `infrastructure.md` §3.1). After the rebase, `make lint`, `make test`, `make deploy`, `make check` and `make scan` pass with 0 failures on the development VM |
 | Share panel | The short URL row and its copy button are not yet checked in a browser (`make browser`) |
-| Review | The fixes of the second cycle passed the tests but were not reviewed again (two-cycle limit) |
+| Review | Rebased on `main` and reviewed again before the merge (2026-12-17): Codex and Gemini, then Codex on the fixes. Every finding but one is fixed; that one is carried over (§3) |
