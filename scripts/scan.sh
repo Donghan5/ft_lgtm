@@ -94,6 +94,10 @@ main() {
   if has_frontend_project "npm audit"; then
     step "npm audit --omit=dev (high or above)" bash -c "cd frontend && npm audit --omit=dev --audit-level=high"
   fi
+  if has_npm_project backend/toolchains/assemblyscript "npm audit (AssemblyScript toolchain)"; then
+    step "npm audit --omit=dev of the AssemblyScript toolchain (high or above)" \
+      bash -c "cd backend/toolchains/assemblyscript && npm audit --omit=dev --audit-level=high"
+  fi
   scan_images
   step "Trivy scan of the backend image (fails on fixable HIGH / CRITICAL)" scan_built_image backend
   step "Trivy scan of the frontend image (fails on fixable HIGH / CRITICAL)" scan_built_image frontend

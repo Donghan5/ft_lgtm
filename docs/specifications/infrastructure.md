@@ -88,7 +88,9 @@ and the same counts. Both runtime images are built from this repository, so thei
 runtime's 7 (glibc, OpenSSL, zstd) were reproduced by `make scan` on the built backend image (2026-12-13). Decided
 2026-12-13: the backend runtime stage upgrades only the affected packages (`libc6`, `libc-bin`, `libssl3t64`,
 `openssl-provider-legacy`, `libzstd1`) with `apt-get install --only-upgrade` until a base build includes the fixes;
-the image contents then depend on the build date. Remove the upgrade when the base pin moves past it. Frontend image (2026-12-14): the runtime's 3 (`busybox`, `busybox-binsh`, `ssl_client` 1.37.0-r31, fixed in r32) were
+the image contents then depend on the build date. Remove the upgrade when the base pin moves past it. 2026-12-17:
+`login.defs` and `passwd` (CVE-2026-150246, HIGH, fixed in 1:4.17.5-0+deb13u1) were added to that list, since no base
+build newer than `trixie-20261123` exists yet (human decision 2026-12-17). Frontend image (2026-12-14): the runtime's 3 (`busybox`, `busybox-binsh`, `ssl_client` 1.37.0-r31, fixed in r32) were
 reproduced on the built image; `nginx:1.30.9-alpine` is still the newest stable build, so the runtime stage runs
 `apk upgrade --no-cache` on those 3 packages only (human decision 2026-12-14). Remove it when the base pin moves past it.
 

@@ -82,9 +82,12 @@ counters() {
     "$work/telemetry.jsonl"
 }
 
+# The counter queries answered too: a query that failed leaves its counters out of counters.
 counters_sampled_after() {
-  jq -se --argjson since "$1" 'map(select(.kind == "sampled_at")) | first
-    | (.body.data.result[0].value[1] // "0" | tonumber) > $since' "$work/telemetry.jsonl" >/dev/null
+  jq -se --argjson since "$1" '(map(select(.kind == "sampled_at")) | first
+    | (.body.data.result[0].value[1] // "0" | tonumber) > $since)
+    and (map(select(.kind == "executions" or .kind == "uploads")) | length == 2 and all(.body.status == "success"))' \
+    "$work/telemetry.jsonl" >/dev/null
 }
 
 signals_arrived() {

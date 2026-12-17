@@ -24,9 +24,10 @@ print_metric() {
   printf '{"kind":"%s","body":%s}\n' "$1" "$(query -G "$grafana/api/datasources/proxy/uid/mimir/api/v1/query" \
     --data-urlencode "query=$2" || echo null)"
 }
-# When the oldest counter sample was taken: the counters read after this include every run that ended before it.
+# When the oldest counter sample of this backend pod was taken: the counters read after this include every run that ended
+# before it. A previous pod's series stays in the lookback window after its last sample and is left out, as above.
 # timestamp() returns the time of a sample only for a plain selector, and the evaluation time for any other expression.
-print_metric sampled_at "min(timestamp(code_executions_total) or timestamp(ipfs_uploads_total))"
+print_metric sampled_at "min((timestamp(code_executions_total) > $BACKEND_START) or (timestamp(ipfs_uploads_total) > $BACKEND_START))"
 print_metric executions "sum by (status) (last_over_time(code_executions_total[${window}s]))"
 print_metric languages "sum by (language) (last_over_time(code_executions_total[${window}s]))"
 print_metric uploads "sum by (result) (last_over_time(ipfs_uploads_total[${window}s]))"

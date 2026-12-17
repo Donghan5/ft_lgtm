@@ -66,25 +66,29 @@ has_go_packages() {
   fi
 }
 
-# Returns 0 when frontend has a project whose lockfile is tracked by git, staged or committed (SC1). Otherwise records
-# the gate as not configured (no project) or as failed (lockfile missing or untracked) and returns 1.
+# Returns 0 when a directory has an npm project whose lockfile is tracked by git, staged or committed (SC1). Otherwise
+# records the gate as not configured (no project) or as failed (lockfile missing or untracked) and returns 1.
+has_npm_project() {
+  local directory=$1 label=$2
+  if [[ ! -f $directory/package.json ]]; then
+    not_configured "$label: no $directory project yet"
+    return 1
+  fi
+  if [[ ! -f $directory/package-lock.json ]] ||
+    ! git -c safe.directory="$PWD" ls-files --error-unmatch "$directory/package-lock.json" >/dev/null 2>&1; then
+    failures=$((failures + 1))
+    echo "FAIL  $label: $directory/package-lock.json is missing or not tracked by git (SC1)"
+    return 1
+  fi
+  if [[ -e $directory/npm-shrinkwrap.json ]]; then
+    failures=$((failures + 1))
+    echo "FAIL  $label: $directory/npm-shrinkwrap.json overrides package-lock.json; remove it (SC1)"
+    return 1
+  fi
+}
+
 has_frontend_project() {
-  local label=$1
-  if [[ ! -f frontend/package.json ]]; then
-    not_configured "$label: no frontend project yet"
-    return 1
-  fi
-  if [[ ! -f frontend/package-lock.json ]] ||
-    ! git -c safe.directory="$PWD" ls-files --error-unmatch frontend/package-lock.json >/dev/null 2>&1; then
-    failures=$((failures + 1))
-    echo "FAIL  $label: frontend/package-lock.json is missing or not tracked by git (SC1)"
-    return 1
-  fi
-  if [[ -e frontend/npm-shrinkwrap.json ]]; then
-    failures=$((failures + 1))
-    echo "FAIL  $label: frontend/npm-shrinkwrap.json overrides package-lock.json; remove it (SC1)"
-    return 1
-  fi
+  has_npm_project frontend "$1"
 }
 
 # Installs the locked frontend dependencies without running their install scripts. Runs once per gate.

@@ -61,7 +61,7 @@ FROM debian:trixie-20261123-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e7436
 # Fixed HIGH findings in the pinned base with no newer base build yet (infrastructure.md §3.1, 2026-12-13).
 RUN apt-get update --error-on=any -qq \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --only-upgrade --no-install-recommends \
-    libc6 libc-bin libssl3t64 openssl-provider-legacy libzstd1 \
+    libc6 libc-bin libssl3t64 openssl-provider-legacy libzstd1 login.defs passwd \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends libatomic1 \
  && rm -rf /var/lib/apt/lists/*
 COPY --from=toolchain /opt/wasi-sdk /opt/wasi-sdk

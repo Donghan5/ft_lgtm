@@ -151,6 +151,21 @@ executions_by_status() {
     | map({key: .metric.status, value: (.value[1] | tonumber)}) | from_entries' "$work/telemetry.jsonl"
 }
 
+# Fails when the query failed, so a failed query never reads as a counter of 0.
+executions_by_language() {
+  jq -se 'map(select(.kind == "languages")) | first | select(.body.status == "success") | .body.data.result
+    | map({key: .metric.language, value: (.value[1] | tonumber)}) | from_entries' "$work/telemetry.jsonl"
+}
+
+# The runs posted so far by language: every response in $work answered HTTP 200 for a run with a source file there.
+runs_by_language() {
+  local response file
+  for response in "$work"/*.json; do
+    file=$(source_file "$(basename "$response" .json)" 2>/dev/null) || continue
+    echo "${LANGUAGES[${file##*.}]}"
+  done | jq -Rn '[inputs] | group_by(.) | map({key: .[0], value: length}) | from_entries'
+}
+
 # The spans of the trace found for a source hash, as [{name, error, attributes}].
 trace_spans() {
   jq -s --arg hash "$1" 'map(select(.kind == "trace" and .hash == $hash)) | first | .body
@@ -160,17 +175,20 @@ trace_spans() {
     "$work/telemetry.jsonl"
 }
 
-# The trace holds the root span and exactly the expected stage spans, each carrying source.hash; only the failing stage
-# has the error status; ipfs.cid only after an upload.
+# The trace holds the root span and exactly the expected stage spans, each carrying source.hash; every span carries the
+# language of the run; only the failing stage has the error status; ipfs.cid only after an upload.
 trace_matches() {
-  local name=$1 stages=$2 failing=$3 hash cid
+  local name=$1 stages=$2 failing=$3 hash cid file
   hash=$(source_hash "$name")
   cid=$(jq -r '.share.cid // ""' "$work/$name.json")
-  trace_spans "$hash" | jq -e --arg hash "$hash" --arg stages "$stages" --arg failing "$failing" --arg cid "$cid" '
+  file=$(source_file "$name") || return 1
+  trace_spans "$hash" | jq -e --arg hash "$hash" --arg stages "$stages" --arg failing "$failing" --arg cid "$cid" \
+    --arg language "${LANGUAGES[${file##*.}]}" '
     ($stages | split(" ")) as $expected
     | (map(.name) | index("POST /api/run") != null)
     and ([.[] | select(.name != "POST /api/run") | .name] | sort == ($expected | sort))
     and (map(select(.name != "POST /api/run")) | all(.attributes["source.hash"] == $hash))
+    and all(.attributes.language == $language)
     and ([.[] | select(.error) | .name] == (if $failing == "" then [] else [$failing] end))
     and (if $cid == "" then all(.attributes["ipfs.cid"] == null)
          else (map(select(.name == "ipfs.upload")) | first | .attributes["ipfs.cid"] == $cid) end)' >/dev/null

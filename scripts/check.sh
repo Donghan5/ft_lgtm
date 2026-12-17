@@ -76,31 +76,34 @@ check_examples() {
   done <<<"$listing"
 }
 
-# The language tours of the polyglot bonus reached Mimir, Tempo and Loki, each under its own language.
+# Every run posted since the counters before the smoke runs is counted under its own language, and the language tours of
+# the polyglot bonus reached Tempo and Loki.
 language_telemetry_arrived() {
-  local hashes=$1 attempt name
+  local before=$1 hashes=$2 attempt name sent after
+  [[ $before != null ]] || { echo "      the language counters before the smoke runs could not be read"; return 1; }
+  sent=$(runs_by_language)
   for ((attempt = 1; attempt <= TELEMETRY_ATTEMPTS; attempt++)); do
     sleep "$TELEMETRY_PAUSE"
     query_telemetry "$hashes" || continue
-    jq -se 'map(select(.kind == "languages")) | first | .body.data.result // []
-      | map({key: .metric.language, value: (.value[1] | tonumber)}) | from_entries
-      | (keys == ["assemblyscript", "c", "go", "rust"]) and all(.[]; . >= 5)' "$work/telemetry.jsonl" >/dev/null || continue
+    after=$(executions_by_language) || continue
+    jq -ne --argjson b "$before" --argjson a "$after" --argjson s "$sent" \
+      '($a | keys) == ($b + $s | keys) and all($s | keys[]; ($a[.] // 0) - ($b[.] // 0) == $s[.])' >/dev/null || continue
     for name in "${LANGUAGE_TOURS[@]}"; do
       logs_match "$name" || continue 2
     done
     return 0
   done
-  jq -c 'select(.kind == "languages")' "$work/telemetry.jsonl"
+  echo "      executions by language before $before, after ${after:-unknown}, posted $sent"
   return 1
 }
 
 check_languages() {
-  local name hashes
+  local before=$1 name hashes
   hashes=$(source_hashes "${LANGUAGE_TOURS[@]}")
   for name in "${LANGUAGE_TOURS[@]}"; do
     step "IPFS: ${name#example-} directory holds its source, stdout and stderr" gateway_holds_the_run "$name"
   done
-  step "executions counted by language, traces and logs found for each" language_telemetry_arrived "$hashes"
+  step "executions counted by language, traces and logs found for each" language_telemetry_arrived "$before" "$hashes"
   for name in "${LANGUAGE_TOURS[@]}"; do
     step "trace: ${name#example-} has every stage, source.hash and ipfs.cid" trace_matches "$name" \
       "compilation execution ipfs.upload" ""
@@ -236,7 +239,7 @@ probe_is_not_an_endpoint() {
 }
 
 main() {
-  local name hashes before
+  local name hashes before languages_before
   step "node Ready" node_is_ready
   step "Traefik rolled out" traefik_is_ready
   for name in "${NAMESPACES[@]}"; do
@@ -263,6 +266,7 @@ main() {
   hashes=$(source_hashes "${SMOKE_RUNS[@]}")
   step "TS16 Job: counters before the smoke runs" query_telemetry "$hashes"
   before=$(executions_by_status 2>/dev/null || echo '{}')
+  languages_before=$(executions_by_language 2>/dev/null) || languages_before=null
   step "smoke: success" run_returns success '.outcome == "success" and .run.stdout == "hello from ft_lgtm\n"'
   step "smoke: compile error" run_returns compile_error '.outcome == "compile_error" and (.compile.diagnostics | length > 0)'
   step "smoke: runtime trap" run_returns trap '.outcome == "runtime_error" and .run.trap == "unreachable"'
@@ -295,7 +299,7 @@ main() {
   step "dashboards provisioned: 5 and 4 panels" dashboards_are_provisioned
   deny_tests
   check_examples
-  check_languages
+  check_languages "$languages_before"
   finish
 }
 
