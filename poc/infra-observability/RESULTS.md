@@ -42,13 +42,14 @@ interval 15 s, 180 s of collection per run.
 
 ## Verdicts
 
-Recorded by the human (`rules/testing.md` TS2, TS23).
+Recorded by the human (`rules/testing.md` TS2, TS23). C1–C6 approved by the human after reviewing the observations above;
+recorded by the agent on the human's explicit delegation (2026-12-18).
 
 | Item | Verdict | Date |
 |---|---|---|
-| C1 | | |
-| C2 | | |
-| C3 | | |
-| C4 | | |
-| C5 | | |
-| C6 | | |
+| C1 | pass | 2026-12-18 |
+| C2 | pass | 2026-12-18 |
+| C3 | pass | 2026-12-18 |
+| C4 | pass | 2026-12-18 |
+| C5 | pass | 2026-12-18 |
+| C6 | pass | 2026-12-18 |

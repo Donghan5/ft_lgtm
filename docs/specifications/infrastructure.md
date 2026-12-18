@@ -262,6 +262,9 @@ Third workloads keep upstream security defaults; deviations from K1 are listed i
 | Kubelet / cAdvisor | 10250 HTTPS, certificate verified with the cluster CA | Container CPU and memory | C (2026-12-18) |
 | Metrics Server | — | Resource Metrics API only, if installed; **not** part of the monitoring pipeline | C |
 
+PoC C1–C6 pass (human, 2026-12-18): versions, observations and the NetworkPolicy probe in
+[`poc/infra-observability/RESULTS.md`](../../poc/infra-observability/RESULTS.md); summary in `docs/validation.md` §3.
+
 All three sources are scraped by the collector's Prometheus receiver; pipeline and series policy:
 [observability.md §4](observability.md#4-collector-pipelines-and-transport).
 

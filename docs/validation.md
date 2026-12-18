@@ -38,7 +38,8 @@ Details live in the owning specification section; this table is the summary.
 A2, A9 and R4 were recorded by the agent on the human's explicit delegation after reviewing the results (2026-12-11).
 N1–N3 pass in `make check` on a new VM (revision `31c9aae`, 2026-12-17), recorded by the agent on the human's explicit
 delegation. The A2 row for Rust, Go and AssemblyScript was recorded by the agent on the human's explicit delegation
-(2026-12-17) from the Polyglot PoC results.
+(2026-12-17) from the Polyglot PoC results. MS11 C1–C6 were recorded by the agent on the human's explicit delegation
+after the human reviewed the PoC observations (2026-12-18).
 
 | Item | Specification | Result | Date |
 |---|---|---|---|
@@ -52,5 +53,6 @@ delegation. The A2 row for Rust, Go and AssemblyScript was recorded by the agent
 | O4 end-to-end exemplar path | `observability.md` §9 | pass | 2026-12-11 |
 | K1 Kubo image under the security context | `rules/security.md` §4 | pass | 2026-12-10 |
 | NetworkPolicy enforcement (N1–N3) | `infrastructure.md` §7 | pass | 2026-12-17 |
+| MS11 infrastructure metric sources C1–C6 (Node Exporter, kube-state-metrics, Kubelet/cAdvisor, Prometheus receiver, Mimir series, cost) | `infrastructure.md` §8, [`poc/infra-observability/RESULTS.md`](../poc/infra-observability/RESULTS.md) | pass | 2026-12-18 |
 | Deep IPFS DI1–DI5 | `observability.md` §3.3 | not run | — |
 | Profiling PF1–PF6 | `observability.md` §7 | not run | — |
