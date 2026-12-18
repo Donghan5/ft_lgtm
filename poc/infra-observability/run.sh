@@ -27,7 +27,9 @@ kube apply -f query-job.yaml >/dev/null
 kube -n poc-infra wait --for=condition=Complete --timeout=180s job/query >/dev/null
 kube -n poc-infra logs job/query | grep "^{" >"$out/query.jsonl"
 kube -n poc-infra top pod --no-headers >"$out/top.txt" || true
-kube -n poc-infra logs deployment/collector --since="$(( $(date +%s) - started + 30 ))s" >"$out/collector.log" 2>&1 || true
+# The Collector was restarted at the start of this run, so its whole log belongs to it.
+kube -n poc-infra logs deployment/collector >"$out/collector.log" 2>&1
+./probe.sh >"$out/probe.txt"
 kube -n poc-infra get pods -o wide >"$out/pods.txt"
 kube -n poc-infra exec deployment/mimir -- du -s /data 2>/dev/null >"$out/mimir-du.txt" || true
 echo "results in $out"

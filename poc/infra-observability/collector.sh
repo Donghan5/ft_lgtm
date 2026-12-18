@@ -54,6 +54,12 @@ $(filter | sed 's/^/    /')
                 - {source_labels: [__meta_kubernetes_node_name], target_label: node}
 $(filter | sed 's/^/    /')
     processors:
+      # The scrape_* series of each target are added after metric_relabel_configs, so the allow-list does not reach them.
+      filter/scrape:
+        error_mode: propagate
+        metrics:
+          metric:
+            - 'IsMatch(name, "^scrape_")'
       transform/scope:
         metric_statements:
           - context: scope
@@ -83,6 +89,6 @@ $(filter | sed 's/^/    /')
       pipelines:
         metrics:
           receivers: [prometheus]
-          processors: [memory_limiter, $( [[ $phase == filtered ]] && echo 'transform/scope, resource/identity, ' )attributes/source, batch]
+          processors: [memory_limiter, $( [[ $phase == filtered ]] && echo 'filter/scrape, transform/scope, resource/identity, ' )attributes/source, batch]
           exporters: [prometheusremotewrite]
 YAML

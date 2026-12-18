@@ -1,0 +1,42 @@
+apiVersion: v1
+kind: Pod
+metadata: {name: probe-LABEL, namespace: poc-infra, labels: {app: LABEL}}
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 10052
+    runAsGroup: 10052
+    seccompProfile: {type: RuntimeDefault}
+  containers:
+    - name: probe
+      image: docker.io/curlimages/curl:8.24.0@sha256:7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c
+      command:
+        - /bin/sh
+        - -c
+        - |
+          # A new pod may be admitted only once the policy controller has seen it, so each target gets 60 s.
+          for target in NODE_EXPORTER:9100 KUBE_STATE_METRICS:8080; do
+            start=$(date +%s)
+            result="no answer in 60 s"
+            while [ $(( $(date +%s) - start )) -lt 60 ]; do
+              code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 "http://$target/metrics")
+              exit_code=$?
+              if [ "$exit_code" = 0 ]; then
+                result="http $code after $(( $(date +%s) - start )) s"
+                break
+              fi
+              last="curl exit $exit_code"
+              sleep 2
+            done
+            echo "$target -> $result (last failure: ${last:-none})"
+            last=
+          done
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities: {drop: [ALL]}
+      resources:
+        requests: {cpu: 50m, memory: 32Mi}
+        limits: {cpu: 200m, memory: 64Mi}

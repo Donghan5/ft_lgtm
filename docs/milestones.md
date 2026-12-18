@@ -208,14 +208,14 @@ Plan written by Codex, approved by the human on 2026-12-17. Work happens on `bon
 | Decision | Value |
 |---|---|
 | DEC-01 | Start MS11 on its own branch |
-| DEC-02 | Infrastructure series allow-list: the fewest series the five panels and their checks need; **D** until the PoC shows the real metric names |
+| DEC-02 | Infrastructure series allow-list (human decision 2026-12-18): the 13 metric names of `SERIES` in `poc/infra-observability/collector.sh`, nothing else; the `scrape_*` series of each target are dropped too. `job` is allowed; of `kube_deployment_status_condition` only the `status="true"` series are stored |
 | DEC-03 | Separate label policy for `source=infrastructure` (`observability.md` §2.3, human decision 2026-12-17) |
-| DEC-04 | Object health and restarts: pod Ready and phase first, Deployment conditions as a supplement; the restart count is kept apart from container recreation. Open |
+| DEC-04 | Object health and restarts: pod Ready and phase first, Deployment conditions as a supplement; restarts from `kube_pod_container_status_restarts_total` (human decision 2026-12-18) |
 | DEC-05 | `prom/node-exporter` v1.13.1 (distroless) and `kube-state-metrics` v2.21.0, pinned by digest (`infrastructure.md` §3.1); `registry.k8s.io` added to the trusted registries (human decision 2026-12-17) |
-| DEC-06, DEC-07 | Kubelet 10250 over verified HTTPS with a dedicated ServiceAccount and read-only RBAC; ingress to the exporters from the Collector only; Node Exporter within the K2 exception. Open |
-| DEC-08 | Scrape interval: 15 s as the starting value, fixed after measurement. Open |
+| DEC-06, DEC-07 | Kubelet 10250 over verified HTTPS with a dedicated ServiceAccount and read-only RBAC; ingress to the exporters from the Collector only; read-only ClusterRole: `nodes/metrics` get, pods and nodes list and watch, no Secrets; Node Exporter with host PID and read-only `/proc` and `/sys`, no host network, UID 65534 (human decision 2026-12-18). Resources and probes start from the PoC values |
+| DEC-08 | Scrape interval 15 s (human decision 2026-12-18, after 15 s and 30 s were measured) |
 | DEC-09 | Every source is verified in an isolated PoC (`poc/infra-observability/`, TS22) before the product changes: namespace `poc-infra` on the development VM, a PoC Collector, a temporary read-only ClusterRole (with `nodes/metrics`, no Secrets), Node Exporter within K2; everything removed afterwards (human decision 2026-12-17) |
-| DEC-10 | `make check` verifies real data, freshness and access limits; the human checks the five panels. Open |
+| DEC-10 | `make check` verifies real data, freshness and access limits; the human checks the five panels. Decided 2026-12-18 (human): `up` = 1 for all three sources with data newer than 60 s, every panel query returns data, the Collector cannot read Secrets |
 
 | Step | Owner | Task | Done when |
 |---|---|---|---|
@@ -237,6 +237,11 @@ Observations: `poc/infra-observability/RESULTS.md`. Open before step D:
 | Item | State |
 |---|---|
 | C1–C6 verdicts | Not recorded; the human records them (`rules/testing.md` TS2, TS23) |
-| `job` label | Outside the approved infrastructure labels (`observability.md` §2.3), but the only label that tells the three `up` series apart. Recommended: allow `job` (three fixed values); alternative: drop it and check freshness per metric name |
-| `status` of `kube_deployment_status_condition` | Recommended: store only the `status="true"` series, as in the PoC; alternative: allow `status` for this metric |
-| Scrape interval | 15 s measured; 30 s not measured |
+| `job` label, `status` of `kube_deployment_status_condition`, scrape interval | Decided 2026-12-18: DEC-02, DEC-08 |
+| NetworkPolicy evidence | Open: the PoC probe failed for the control too, while the running Collector reaches every exporter (`RESULTS.md`). Next: rerun the probe the `make check` way (`sleep`, Ready, `exec`), or leave it to step H; the human chooses |
+
+Work without further approval until the verdicts (Codex, 2026-12-18): NetworkPolicy diagnosis inside the PoC;
+observations in `RESULTS.md` with empty verdicts; syncing approved D values into the specifications (done 2026-12-18);
+PoC cleanup and the procedures for C1–C6 and MS11-M1 to M5. Blocked: steps E–H until the human records C1–C6;
+declaring the NetworkPolicy check passed or working around it; RBAC beyond DEC-06/07 (the PoC Collector's `get` on pods
+and nodes is not carried over); steps I–K, merge, commit and push without approval.

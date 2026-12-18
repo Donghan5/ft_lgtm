@@ -92,7 +92,9 @@ Duration aggregation:
 | Rule | Status |
 |---|---|
 | Allowed metric labels of `source=application` series: `language`, `status`, `result`, `reason`, `source` (bounded value sets only) | C (scoped to `source=application` on 2026-12-17) |
-| Allowed metric labels of `source=infrastructure` series: `source`; object identity `namespace`, `pod`, `container`, `node`, `deployment`; only where a series needs them, `cpu`, `mode`, `phase`, `condition`. Every other source label is dropped before storage, including arbitrary Kubernetes labels and annotations, UIDs, container IDs and image IDs. A `pod` name changes with each replacement, so these series grow with the number of deployments within the retention period | C (human decision 2026-12-17) |
+| Allowed metric labels of `source=infrastructure` series: `source`; object identity `namespace`, `pod`, `container`, `node`, `deployment`; only where a series needs them, `cpu`, `mode`, `phase`, `condition`; `job` with the three scrape job names `node-exporter`, `kube-state-metrics`,
+`kubelet-cadvisor` (2026-12-18). `kube_deployment_status_condition` keeps only its `status="true"` series, without the
+`status` label (2026-12-18). Every other source label is dropped before storage, including arbitrary Kubernetes labels and annotations, UIDs, container IDs and image IDs. A `pod` name changes with each replacement, so these series grow with the number of deployments within the retention period | C (human decision 2026-12-17) |
 | Never a metric label, whatever the source: source code, source hash, CID, trace ID, short ID, execution ID | C |
 | Never a Loki indexed label: source code, source hash, CID, trace ID | C |
 | `source` label added by the collector: `application` or `infrastructure` | C |
@@ -230,11 +232,11 @@ Tempo returns the first matches it finds, not the slowest, so both Tempo panels 
 
 | Panel | Source metrics |
 |---|---|
-| Pod and container restarts | Kubelet / cAdvisor, kube-state-metrics |
+| Pod and container restarts | kube-state-metrics (`kube_pod_container_status_restarts_total`, 2026-12-18) |
 | Node CPU and memory usage | Node Exporter |
 | Container resource usage | Kubelet / cAdvisor |
 | Deployment desired vs available replicas | kube-state-metrics |
-| Kubernetes object health | kube-state-metrics |
+| Kubernetes object health | kube-state-metrics: pod Ready and phase first, Deployment conditions as a supplement (2026-12-18) |
 
 Status: C.
 

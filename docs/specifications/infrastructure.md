@@ -224,7 +224,7 @@ short URL mapping 256Mi (2026-12-16), not bounded by retention: mappings never e
 | WASI limits | WASI sandbox | See [application.md §5](application.md#5-sandbox-restrictions-wasi-runtime) | — |
 | Network policy | Application namespace; backend egress; observability backends | Default-deny ingress with explicit allows; backend egress only to IPFS RPC, verification peer RPC (Deep IPFS bonus), Collector, DNS; Mimir / Loki / Tempo ingress only from Collector and Grafana ([`rules/security.md`](../../rules/security.md) §5) | C (2026-12-09); enforcement by the k3s network policy controller C (human decision 2026-12-15, `make check` deny tests) |
 | Grafana access | Grafana | Login required, anonymous access disabled, generated admin password | C (2026-12-09) |
-| ServiceAccount + ClusterRole | Collector (infrastructure scraping, bonus) | Read nodes, pods, endpoints and kubelet metrics | C |
+| ServiceAccount + ClusterRole | Collector (infrastructure scraping, bonus) | `nodes/metrics` get; pods and nodes list and watch; no Secrets | C (2026-12-18) |
 | ServiceAccount + ClusterRole | kube-state-metrics (bonus) | List and watch cluster objects | C |
 
 ### 7.1 Resource values and probes
@@ -258,8 +258,8 @@ Third workloads keep upstream security defaults; deviations from K1 are listed i
 | Source | Port | Provides | Status |
 |---|---|---|---|
 | Node Exporter (DaemonSet) | 9100 | Host CPU, memory, disk, network | C |
-| kube-state-metrics | 8080 | Deployment replicas, pod phase, object conditions | C |
-| Kubelet / cAdvisor | 10250 HTTPS | Container CPU, memory, restarts | C |
+| kube-state-metrics | 8080 | Deployment replicas, pod phase and Ready, Deployment conditions, container restarts | C (2026-12-18) |
+| Kubelet / cAdvisor | 10250 HTTPS, certificate verified with the cluster CA | Container CPU and memory | C (2026-12-18) |
 | Metrics Server | — | Resource Metrics API only, if installed; **not** part of the monitoring pipeline | C |
 
 All three sources are scraped by the collector's Prometheus receiver; pipeline and series policy:
