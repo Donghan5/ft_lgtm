@@ -22,11 +22,8 @@ echo "== from inside the Collector pod ($collector)"
 kube -n poc-infra debug "pod/$collector" --profile=restricted --image=docker.io/curlimages/curl:8.24.0@sha256:7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c \
   --attach --quiet -c diag -- sh -c "for t in $node_exporter:9100 $kube_state_metrics:8080 mimir:8080; do
     printf '%s -> ' \$t; curl -s -o /dev/null -w 'http %{http_code}\n' --max-time 5 http://\$t/metrics || echo \"curl exit \$?\"; done" 2>&1
-echo "== from a new pod labelled app=collector"
-sed -e "s/LABEL/collector/" -e "s/NODE_EXPORTER/$node_exporter/" -e "s/KUBE_STATE_METRICS/$kube_state_metrics/" \
-  probe-pod.yaml | kube apply -f - >/dev/null
-kube -n poc-infra wait --for=jsonpath='{.status.phase}'=Succeeded --timeout=180s pod/probe-collector >/dev/null
-kube -n poc-infra logs probe-collector
+echo "== from new pods (probe.sh: sleep, Ready, kubectl exec)"
+./probe.sh | grep "^as app="
 echo "== Collector up series at the same time"
 kube -n poc-infra logs "$collector" --tail=5 2>&1 | cut -c1-200
 echo "== k3s network policy controller"

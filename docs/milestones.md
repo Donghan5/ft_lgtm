@@ -19,7 +19,7 @@ Completion criteria are owned by [`rules/testing.md`](../rules/testing.md) §4; 
 | MS8 | Mandatory validated (TS8) | Fresh VM: `make`, `make check`, M1–M10 all pass | Done (2026-12-17; fresh VM on `main` revision `31c9aae`: `make`, `make check` with 0 failures, M1–M10 and N1–N3 pass, `validation.md`) |
 | MS9 | Polyglot Platform (bonus) | C, Rust, Go and AssemblyScript run under the same limits, each with examples and telemetry | Done (2026-12-17): merged into `main` after review; every gate passes on the development VM; one review finding carried over (§3) |
 | MS10 | Social Sharing (bonus) | A persistent short URL opens the IPFS directory of a run | Done (2026-12-17): merged into `main`; share panel checked in a browser by the human; one review finding carried over (§3) |
-| MS11 | Infrastructure Observability (bonus) | The five panels of `observability.md` §5.3 show live data | In progress (2026-12-17, `bonus/infra-observability`): plan approved (§5.3); PoC next |
+| MS11 | Infrastructure Observability (bonus) | The five panels of `observability.md` §5.3 show live data | In progress (2026-12-17, `bonus/infra-observability`): plan approved (§5.3); PoC run, C1–C6 verdicts pending |
 | MS12 | Deep IPFS Integration (bonus) | DI1-DI5 pass, then Kubo spans join the application trace | Not started; needs its PoC |
 | MS13 | Performance Profiling (bonus) | PF1-PF6 pass | Deferred |
 | MS14 | Pre-evaluation (TS8) | Fresh VM: TS8 and every included bonus pass on the submitted revision | Not started |
@@ -238,7 +238,7 @@ Observations: `poc/infra-observability/RESULTS.md`. Open before step D:
 |---|---|
 | C1–C6 verdicts | Not recorded; the human records them (`rules/testing.md` TS2, TS23) |
 | `job` label, `status` of `kube_deployment_status_condition`, scrape interval | Decided 2026-12-18: DEC-02, DEC-08 |
-| NetworkPolicy evidence | Open: the PoC probe failed for the control too, while the running Collector reaches every exporter (`RESULTS.md`). Next: rerun the probe the `make check` way (`sleep`, Ready, `exec`), or leave it to step H; the human chooses |
+| NetworkPolicy evidence | Re-run 2026-12-18 (human decision): the earlier failures came from a probe bug (`RESULTS.md`); the control reaches the exporters and `app=query` is refused. The deny test and its control go into `make check` in step H |
 
 Work without further approval until the verdicts (Codex, 2026-12-18): NetworkPolicy diagnosis inside the PoC;
 observations in `RESULTS.md` with empty verdicts; syncing approved D values into the specifications (done 2026-12-18);

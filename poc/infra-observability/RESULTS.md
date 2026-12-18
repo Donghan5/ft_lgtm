@@ -26,15 +26,16 @@ interval 15 s, 180 s of collection per run.
 | Access (`kubectl auth can-i`, all namespaces) | `collector`: get and list secrets no, get configmaps no, create pods no; get `nodes/metrics` yes, list pods yes. `kube-state-metrics`: everything no except list pods |
 | NetworkPolicy probe | Not established. A new pod labelled `app=collector` (control) and one labelled `app=query` both got `curl` exit 7 (failed to connect) from both exporters for 60 s, at 15 s and at 30 s. A failing control proves nothing about the deny |
 | NetworkPolicy diagnosis | Same moment, same targets. From an ephemeral container in the running Collector pod (`kubectl debug --profile=restricted`): Node Exporter 9100 http 200, kube-state-metrics 8080 http 200, Mimir 8080 http 200. From a new pod labelled `app=collector`: no answer in 60 s from either exporter (exit 7). Policy `exporters` admits `app=collector` on 9100 and 8080; the k3s journal holds no netpol line. Root cause unknown. Difference from the passing `make check` probes in namespace `app`: those start with `sleep`, wait for Ready, then `kubectl exec` curl; the PoC probe runs curl as its main command from container start |
+| NetworkPolicy root cause (2026-12-18) | A probe bug, not the policy. `probe-pod.yaml` holds `probe-LABEL` and `app: LABEL` on one line and `probe.sh` replaced only the first with `sed s/LABEL/…/` (no `g`), so every probe pod carried the label `app=LABEL` and was admitted nowhere. Seen in `iptables-save`: the probe's chain applied only `default-deny-ingress`, and `kubectl get pod --show-labels` showed `app=LABEL` |
+| NetworkPolicy re-run (2026-12-18) | `g` added; probe run the `make check` way (`sleep`, Ready, then `kubectl exec curl`), every target tried every 2 s for 30 s, control first. `app=collector`: Node Exporter 9100, kube-state-metrics 8080 and Mimir 8080 exit 0 on every attempt. `app=query`: both exporters exit 7 on every attempt, Mimir 8080 exit 0 on every attempt (so the probe pod itself has a working network). Same with the bug present: every target exit 7 for both labels, including the Mimir target the policy admits |
 | Cleanup | `cleanup.sh` removed the namespace, both ClusterRoles and both bindings; nothing named `poc-infra` is left |
 
 ## Open for the human
 
 - Decided 2026-12-18 (human): `job` is allowed, only true Deployment conditions are stored, and the interval is 15 s
   (`docs/milestones.md` §5.3 DEC-02, DEC-08).
-- NetworkPolicy evidence (C1–C3 ingress limit): proposed next step is to rerun the probe the `make check` way
-  (`sleep`, wait for Ready, `kubectl exec` curl, control first). Alternative: leave the check to `make check` in step H
-  (DEC-10). Passing it without evidence or relaxing the policy is not an option (TS25).
+- NetworkPolicy evidence (C1–C3 ingress limit): re-run done 2026-12-18 after the probe bug was fixed (Observations).
+  The deny test with its control also goes into `make check` in step H (human decision 2026-12-18).
 - The PoC Collector ClusterRole also grants `get` on pods and nodes; the approved product value (DEC-06/07) is list and
   watch only, so the product RBAC drops `get`.
 - `kube_pod_status_phase` keeps one series per pod and phase (110 for 22 pods); a pod name changes with each replacement.
