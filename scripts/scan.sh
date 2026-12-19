@@ -47,11 +47,14 @@ every_image_from_trusted_registry() {
   [[ -z $untrusted ]] || { echo "registry not in scripts/trivy-data/trusted-registries.json:$untrusted"; return 1; }
 }
 
+# Trivy's default 5 m timeout expires while it analyses the Grafana image's bundled plugin binaries on the VM.
+IMAGE_SCAN_TIMEOUT=15m
+
 # Third-party images are reported, not failed (rules/security.md 7); the step fails only when Trivy cannot scan.
 report_image_vulnerabilities() {
   local image=$1 count
-  count=$(trivy image --quiet --image-src remote --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed \
-    --format json "$image" | jq '[.Results[]?.Vulnerabilities[]?] | length') || return 1
+  count=$(trivy image --quiet --timeout "$IMAGE_SCAN_TIMEOUT" --image-src remote --scanners vuln \
+    --severity HIGH,CRITICAL --ignore-unfixed --format json "$image" | jq '[.Results[]?.Vulnerabilities[]?] | length') || return 1
   echo "REPORT  $image: $count HIGH/CRITICAL with a fix available"
 }
 
@@ -64,8 +67,8 @@ scan_built_image() (
   image=$(sudo docker build --quiet "$dockerfile_dir") || exit 1
   sudo docker save --output "$archive/image.tar" "$image" || exit 1
   sudo chmod a+r "$archive/image.tar" || exit 1
-  trivy image --quiet --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 \
-    --input "$archive/image.tar"
+  trivy image --quiet --timeout "$IMAGE_SCAN_TIMEOUT" --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed \
+    --exit-code 1 --input "$archive/image.tar"
 )
 
 scan_images() {
