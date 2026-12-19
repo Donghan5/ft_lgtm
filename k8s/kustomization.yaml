@@ -11,6 +11,9 @@ resources:
   - observability/namespace.yaml
   - observability/network-policy.yaml
   - observability/backends.yaml
+  - observability/rbac.yaml
+  - observability/node-exporter.yaml
+  - observability/kube-state-metrics.yaml
   - observability/collector.yaml
   - observability/grafana.yaml
 configMapGenerator:
@@ -23,4 +26,4 @@ configMapGenerator:
     files: [observability/config/datasources.yaml, observability/config/dashboards.yaml]
   - name: grafana-dashboards
     namespace: observability
-    files: [../dashboards/executions.json, ../dashboards/traces.json]
+    files: [../dashboards/executions.json, ../dashboards/traces.json, ../dashboards/infrastructure.json]

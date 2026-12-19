@@ -14,7 +14,7 @@ for uid in mimir loki tempo; do
   printf '{"kind":"health","uid":"%s","body":%s}\n' "$uid" \
     "$(query "$grafana/api/datasources/uid/$uid/health" || echo null)"
 done
-for uid in ft-lgtm-executions ft-lgtm-traces; do
+for uid in ft-lgtm-executions ft-lgtm-traces ft-lgtm-infrastructure; do
   printf '{"kind":"dashboard","uid":"%s","body":%s}\n' "$uid" "$(query "$grafana/api/dashboards/uid/$uid" || echo null)"
 done
 # Only samples since BACKEND_START, which excludes the previous backend pod: a restarted backend continues the same
@@ -38,6 +38,19 @@ print_metric languages "sum by (language) (last_over_time(code_executions_total[
 print_metric uploads "sum by (result) (last_over_time(ipfs_uploads_total[${window}s]))"
 print_metric short_urls "sum by (result) (last_over_time(short_url_generations_total[${window}s]))"
 print_metric resolutions "sum by (result) (last_over_time(short_url_resolutions_total[${window}s]))"
+# Infrastructure metrics (bonus, docs/milestones.md §5.3 DEC-10): each source's up, the age and time of its newest sample, the
+# stored metric names, and every query of the infrastructure dashboard, in panel order, by index.
+print_metric infrastructure_up 'max by (job) (up{source="infrastructure"})'
+print_metric infrastructure_age 'time() - max by (job) (timestamp(up{source="infrastructure"}))'
+print_metric infrastructure_sampled_at 'max by (job) (timestamp(up{source="infrastructure"}))'
+print_metric infrastructure_names 'count by (__name__) ({source="infrastructure"})'
+index=0
+while IFS= read -r expr; do
+  printf '{"kind":"panel_query","index":%s,"body":%s}\n' "$index" "$(query -G \
+    "$grafana/api/datasources/proxy/uid/mimir/api/v1/query" --data-urlencode "query=$expr" || echo null)"
+  index=$((index + 1))
+done </scripts/panel-queries.txt
+
 print_trace() {
   printf '{"kind":"%s","hash":"%s","body":%s}\n' "$1" "$2" \
     "$(query "$grafana/api/datasources/proxy/uid/tempo/api/traces/$3" || echo null)"

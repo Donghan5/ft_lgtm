@@ -9,7 +9,7 @@ readonly INGRESS_ADDRESS=192.168.56.10
 readonly HOSTNAMES=(lgtm.local grafana.lgtm.local ipfs.lgtm.local)
 readonly NAMESPACES=(app observability)
 readonly APP_WORKLOADS=(ipfs backend frontend)
-readonly OBSERVABILITY_WORKLOADS=(mimir loki tempo collector grafana)
+readonly OBSERVABILITY_WORKLOADS=(mimir loki tempo collector grafana kube-state-metrics daemonset/node-exporter)
 readonly EXAMPLES=frontend/src/examples
 # The eight runs of the TS16 counter delta by the stage that ends them. Every other run adds to the counters, so it
 # comes after the comparison.
@@ -154,10 +154,79 @@ resolutions_are_counted() {
     "$work/telemetry.jsonl" >/dev/null
 }
 
-# Both dashboards are provisioned with their panels (rules/testing.md §4, Dashboards row).
+# The three dashboards are provisioned with their panels (rules/testing.md §4, Dashboards row).
 dashboards_are_provisioned() {
   jq -se 'map(select(.kind == "dashboard")) | map({key: .uid, value: (.body.dashboard.panels // [] | length)})
-    | from_entries == {"ft-lgtm-executions": 7, "ft-lgtm-traces": 4}' "$work/telemetry.jsonl" >/dev/null
+    | from_entries == {"ft-lgtm-executions": 7, "ft-lgtm-traces": 4, "ft-lgtm-infrastructure": 5}' \
+    "$work/telemetry.jsonl" >/dev/null
+}
+
+# --- Infrastructure metrics (bonus, docs/milestones.md §5.3 DEC-02, DEC-10) ---
+
+# The metric names stored under source=infrastructure are exactly those of the Collector's allow-list.
+infrastructure_names_are_allowed() {
+  local allowed
+  allowed=$(grep -oP "regex: '\Kup\|[^']*" k8s/observability/config/collector.yaml | head -n 1) || return 1
+  jq -se --arg allowed "$allowed" '
+    ($allowed | split("|") | sort) as $want
+    | (map(select(.kind == "infrastructure_names")) | first | [.body.data.result[]?.metric.__name__] | sort) as $have
+    | if $have == $want then true else ("      stored \($have - $want), missing \($want - $have)" | stderr | false) end' \
+    "$work/telemetry.jsonl" >/dev/null
+}
+
+# Every query of the infrastructure dashboard answers with at least one series.
+panel_queries_return_data() {
+  local count
+  count=$(jq -r '[.panels[].targets[]] | length' "$INFRASTRUCTURE_DASHBOARD") || return 1
+  jq -se --argjson count "$count" '
+    map(select(.kind == "panel_query")) as $answers
+    | ($answers | length) == $count
+      and all($answers[]; .body.status == "success" and (.body.data.result | length > 0))' \
+    "$work/telemetry.jsonl" >/dev/null ||
+    { jq -sc '.[] | select(.kind == "panel_query" and (.body.data.result // [] | length == 0)) | .index' \
+      "$work/telemetry.jsonl" | sed 's/^/      empty panel query, index /'; return 1; }
+}
+
+# rules/security.md K4: no rule granted to a service account with a token names Secrets or every resource, in any
+# namespace, including rules limited to named Secrets. Only can-i --list shows those: can-i on the bare resource does not.
+cannot_read_secrets() {
+  local namespaces namespace rules
+  namespaces=$(kube get namespaces -o jsonpath='{.items[*].metadata.name}') || return 1
+  [[ -n $namespaces ]] || return 1
+  for namespace in $namespaces; do
+    rules=$(kube auth can-i --list -n "$namespace" --as="system:serviceaccount:observability:$1" --no-headers) ||
+      return 1
+    if awk '$1 ~ /^(secrets|\*)(\.|$)/ {found = 1} END {exit !found}' <<<"$rules"; then
+      echo "      $1 in $namespace:"
+      awk '$1 ~ /^(secrets|\*)(\.|$)/' <<<"$rules" | sed 's/^/        /'
+      return 1
+    fi
+  done
+}
+
+pod_address() {
+  local address
+  address=$(kube -n observability get pod -l "app=$1" --field-selector=status.phase=Running \
+    -o jsonpath='{.items[0].status.podIP}') || return 1
+  [[ -n $address ]] || return 1
+  echo "$address"
+}
+
+# DEC-07: the exporters accept their metrics port from the Collector only.
+exporter_deny_tests() {
+  local node_exporter kube_state_metrics
+  node_exporter=http://$(pod_address node-exporter):9100/ || { step "read the Node Exporter pod address" false; return; }
+  kube_state_metrics=http://$(pod_address kube-state-metrics):8080/ ||
+    { step "read the kube-state-metrics pod address" false; return; }
+  start_probe plain observability "role: probe" || { step "start the unlabeled probe in observability" false; return; }
+  start_probe as-collector observability "app: collector" || { step "start the Collector-labeled probe" false; return; }
+  step "DEC-07 deny: unlabeled probe -> Node Exporter" probe_blocked observability plain "$node_exporter"
+  step "DEC-07 control: Collector-labeled probe -> Node Exporter" probe_reaches observability as-collector "$node_exporter"
+  step "DEC-07 deny: unlabeled probe -> kube-state-metrics" probe_blocked observability plain "$kube_state_metrics"
+  step "DEC-07 control: Collector-labeled probe -> kube-state-metrics" probe_reaches observability as-collector \
+    "$kube_state_metrics"
+  step "TS19: the Collector-labeled probe is not a Collector Service endpoint" probe_is_not_an_endpoint observability \
+    as-collector collector
 }
 
 datasources_are_healthy() {
@@ -257,19 +326,21 @@ deny_tests() {
   step "N2 control: Grafana through the ingress" ingress_answers grafana.lgtm.local
   step "N2 control: backend-labeled probe -> Collector (gRPC), DNS" probe_reaches app as-backend "$collector" \
     --http2-prior-knowledge
-  step "TS19: the backend-labeled probe is not a backend Service endpoint" probe_is_not_an_endpoint
+  step "TS19: the backend-labeled probe is not a backend Service endpoint" probe_is_not_an_endpoint app as-backend backend
   for name in mimir:8080 loki:3100 tempo:3200; do
     step "N3 deny: unlabeled probe -> ${name%%:*}" probe_blocked app plain \
       "http://${name%%:*}.observability.svc.cluster.local:${name#*:}/"
   done
   step "N3 control: Grafana data source health for Mimir, Loki, Tempo (TS16 Job)" datasources_are_healthy
+  exporter_deny_tests
 }
 
+# Arguments: namespace, probe pod, Service.
 probe_is_not_an_endpoint() {
-  local address slices
-  address=$(kube -n app get pod as-backend -o jsonpath='{.status.podIP}') || return 1
+  local namespace=$1 probe=$2 service=$3 address slices
+  address=$(kube -n "$namespace" get pod "$probe" -o jsonpath='{.status.podIP}') || return 1
   [[ -n $address ]] || return 1
-  slices=$(kube -n app get endpointslices -l kubernetes.io/service-name=backend -o json) || return 1
+  slices=$(kube -n "$namespace" get endpointslices -l "kubernetes.io/service-name=$service" -o json) || return 1
   jq -e --arg address "$address" '[.items[].endpoints[]?.addresses[]] | length > 0 and index($address) == null' \
     <<<"$slices" >/dev/null
 }
@@ -338,7 +409,13 @@ main() {
   step "short URL: generation and resolutions are counted" resolutions_are_counted
   step "short URL: the resolution has its own trace and log record" resolution_is_traced
   step "TS16 exemplar: a duration exemplar leads to its trace" exemplar_opens_a_trace
-  step "dashboards provisioned: 7 and 4 panels" dashboards_are_provisioned
+  step "dashboards provisioned: 7, 4 and 5 panels" dashboards_are_provisioned
+  step "infrastructure: up = 1 for the three sources, newest sample under ${INFRASTRUCTURE_MAX_AGE} s" infrastructure_is_fresh
+  step "infrastructure: the stored metric names are the allow-list" infrastructure_names_are_allowed
+  step "infrastructure: every panel query of the dashboard returns data" panel_queries_return_data
+  for name in collector kube-state-metrics; do
+    step "K4: $name cannot read Secrets" cannot_read_secrets "$name"
+  done
   deny_tests
   check_examples
   check_languages "$languages_before"

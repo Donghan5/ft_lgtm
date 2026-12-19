@@ -4,3 +4,12 @@ misconfigurations:
   - id: KSV-0024
     paths: ["app/ipfs.yaml"]
     statement: "rules/security.md K6: swarm 4001 is exposed with hostPort on the Kubo pod (K2 table, IPFS node)"
+  - id: KSV-0010
+    paths: ["observability/node-exporter.yaml"]
+    statement: "rules/security.md K2 table, Node Exporter: host PID namespace for host metrics (docs/milestones.md §5.3 DEC-07)"
+  - id: KSV-0023
+    paths: ["observability/node-exporter.yaml"]
+    statement: "rules/security.md K2 table, Node Exporter: read-only /proc and /sys host mounts (DEC-07)"
+  - id: KSV-0121
+    paths: ["observability/node-exporter.yaml"]
+    statement: "rules/security.md K2 table, Node Exporter: read-only /proc and /sys host mounts (DEC-07)"

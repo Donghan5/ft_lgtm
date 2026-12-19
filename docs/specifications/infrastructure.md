@@ -244,6 +244,8 @@ before the cgroup limit.
 | Loki | 100m / 500m | 256Mi / 512Mi | `httpGet /ready` 3100 | `tcpSocket` 3100 |
 | Tempo | 100m / 500m | 256Mi / 1Gi | `httpGet /ready` 3200 | `tcpSocket` 3200 |
 | Grafana | 100m / 500m | 128Mi / 512Mi | `httpGet /api/health` 3000 | same |
+| Node Exporter (bonus; PoC values, DEC-06/07 in `docs/milestones.md` §5.3) | 20m / 200m | 32Mi / 64Mi | `httpGet /` 9100 | same |
+| kube-state-metrics (bonus; PoC values) | 20m / 200m | 64Mi / 128Mi | `httpGet /readyz` 8081 | `httpGet /livez` 8080 |
 
 The backend has no health endpoint; a `GET /healthz` is added only if a hang is observed.
 
@@ -263,7 +265,7 @@ Third workloads keep upstream security defaults; deviations from K1 are listed i
 | Metrics Server | — | Resource Metrics API only, if installed; **not** part of the monitoring pipeline | C |
 
 PoC C1–C6 pass (human, 2026-12-18): versions, observations and the NetworkPolicy probe in
-[`poc/infra-observability/RESULTS.md`](../../poc/infra-observability/RESULTS.md); summary in `docs/validation.md` §3.
+[`docs/poc/infra-observability.md`](../poc/infra-observability.md); summary in `docs/validation.md` §3.
 
 All three sources are scraped by the collector's Prometheus receiver; pipeline and series policy:
 [observability.md §4](observability.md#4-collector-pipelines-and-transport).
@@ -282,7 +284,8 @@ All three sources are scraped by the collector's Prometheus receiver; pipeline a
 | Ingress | Frontend, Backend, IPFS Gateway, Grafana Services; local DNS / hosts entries |
 
 Deployment order in the Makefile (C, 2026-12-12): packages → k3s → namespaces and network policies → Mimir, Loki,
-Tempo → Collector → Grafana → IPFS node → backend and frontend → ingress routes. The observability stack comes first
+Tempo → Collector → Grafana → kube-state-metrics and Node Exporter (bonus; their ClusterRoles and bindings are applied
+before the namespace) → IPFS node → backend and frontend → ingress routes. The observability stack comes first
 so the application records telemetry from its first start.
 
 ## 10. Delivery constraints (subject)

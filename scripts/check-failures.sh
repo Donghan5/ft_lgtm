@@ -114,6 +114,17 @@ wait_for_signals() {
   return 1
 }
 
+# The restored Collector scrapes the three sources again: each has a sample taken after the restore
+# (docs/milestones.md §5.3 DEC-10).
+infrastructure_recovers() {
+  local restored=$1 attempt
+  for ((attempt = 1; attempt <= TELEMETRY_ATTEMPTS; attempt++)); do
+    query_telemetry "" && infrastructure_is_fresh "$restored" >/dev/null && return 0
+    sleep "$TELEMETRY_PAUSE"
+  done
+  infrastructure_is_fresh "$restored"
+}
+
 now() {
   date +%s.%N
 }
@@ -167,7 +178,7 @@ kubo_stopped() {
 
 # Nothing is expected of the telemetry of the outage itself: it may be dropped (observability.md §8).
 collector_stopped() {
-  local before
+  local before restored
   step "F18 inject: Collector stopped" stop_workload observability collector collector || return 1
   name_run success collector_down
   name_run compile_error collector_down_error
@@ -177,7 +188,9 @@ collector_stopped() {
   step "F18: a compile error is reported" timed_run_returns collector_down_error "$RUN_DOES_NOT_COMPILE"
   step "F18: the Collector was stopped throughout" is_stopped observability collector collector
   step "F18 restore: Collector Ready" restore_stopped || return 1
+  restored=$(date +%s)
   step "F18 restore: metrics arrive again" wait_for_signals "$(now)" || return 1
+  step "F18 restore: the three infrastructure sources are scraped again" infrastructure_recovers "$restored"
   before=$(counters)
   name_run success collector_back
   step "F18 restore: a new run succeeds" run_returns collector_back "$RUN_SUCCEEDS"

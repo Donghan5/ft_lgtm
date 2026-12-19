@@ -18,6 +18,10 @@ readonly TELEMETRY_PAUSE=10
 # Seconds after the backend container start from which its samples are counted: after the final export of the previous
 # pod, which can fall in the same second as the start, and before its own first export at 10 s.
 readonly COUNTER_WINDOW_OFFSET=5
+readonly INFRASTRUCTURE_DASHBOARD=dashboards/infrastructure.json
+readonly INFRASTRUCTURE_JOBS='["kube-state-metrics", "kubelet-cadvisor", "node-exporter"]'
+# Newest sample of each infrastructure source (docs/milestones.md §5.3 DEC-10).
+readonly INFRASTRUCTURE_MAX_AGE=60
 
 kube() {
   sudo k3s kubectl "$@"
@@ -42,8 +46,11 @@ ingress_answers() {
   [[ $status == 200 ]]
 }
 
+# The workload is a Deployment unless its name says otherwise, as in daemonset/node-exporter.
 workload_is_ready() {
-  kube -n "$1" rollout status "deployment/$2" --timeout=60s >/dev/null
+  local workload=$2
+  [[ $workload == */* ]] || workload=deployment/$workload
+  kube -n "$1" rollout status "$workload" --timeout=60s >/dev/null
 }
 
 # The source file of a run.
@@ -140,7 +147,11 @@ RESOLVED_SHORT_ID=
 query_telemetry() {
   local hashes=$1
   delete_smoke_query
-  kube -n observability create configmap smoke-query --from-file=scripts/check/smoke-query.sh >/dev/null || return 1
+  # The dashboard's range queries are evaluated once, with the rate window Grafana uses at the 15 s scrape interval.
+  jq -r '.panels[].targets[].expr | gsub("\\$__rate_interval"; "1m")' "$INFRASTRUCTURE_DASHBOARD" \
+    >"$work/panel-queries.txt" || return 1
+  kube -n observability create configmap smoke-query --from-file=scripts/check/smoke-query.sh \
+    --from-file=panel-queries.txt="$work/panel-queries.txt" >/dev/null || return 1
   sed -e "s/SOURCE_HASHES_PLACEHOLDER/$hashes/" -e "s/SEARCH_START_PLACEHOLDER/$SEARCH_START/" \
     -e "s/BACKEND_START_PLACEHOLDER/$BACKEND_START/" -e "s/SHORT_ID_PLACEHOLDER/$RESOLVED_SHORT_ID/" \
     scripts/check/smoke-job.yaml | kube apply -f - >/dev/null || return 1
@@ -236,5 +247,22 @@ resolution_is_traced() {
   trace_spans "$RESOLVED_SHORT_ID" | jq -e 'length == 1 and (.[0] | .name == "GET /s/{short_id}" and (.error | not)
     and .attributes.result == "found")' >/dev/null &&
     jq -se --arg hash "$RESOLVED_SHORT_ID" "$SPAN_LOGS_MATCH" "$work/telemetry.jsonl" >/dev/null
+}
+
+# --- Infrastructure metrics (bonus, docs/milestones.md §5.3 DEC-10) ---
+
+# up = 1 for each of the three sources, and the newest sample of each is younger than INFRASTRUCTURE_MAX_AGE and, when
+# a Unix time is given, taken after it.
+infrastructure_is_fresh() {
+  local since=${1:-0}
+  jq -se --argjson jobs "$INFRASTRUCTURE_JOBS" --argjson max "$INFRASTRUCTURE_MAX_AGE" --argjson since "$since" '
+    def by_job($kind): map(select(.kind == $kind)) | first | .body.data.result // []
+      | map({key: .metric.job, value: (.value[1] | tonumber)}) | from_entries;
+    by_job("infrastructure_up") as $up | by_job("infrastructure_age") as $age
+    | by_job("infrastructure_sampled_at") as $sampled
+    | all($jobs[]; $up[.] == 1 and $age[.] != null and $age[.] < $max and $sampled[.] != null and $sampled[.] > $since)' \
+    "$work/telemetry.jsonl" >/dev/null ||
+    { jq -sc 'map(select(.kind | IN("infrastructure_up", "infrastructure_age", "infrastructure_sampled_at"))
+        | .body.data.result)' "$work/telemetry.jsonl" | sed 's/^/      /'; return 1; }
 }
 

@@ -1,0 +1,39 @@
+# The only two bindings of the cluster (rules/security.md K4; infrastructure.md §7): read-only, no Secrets.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: {name: ft-lgtm-kube-state-metrics}
+rules:
+  - apiGroups: [""]
+    resources: [pods, nodes]
+    verbs: [list, watch]
+  - apiGroups: [apps]
+    resources: [deployments, daemonsets]
+    verbs: [list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: {name: ft-lgtm-kube-state-metrics}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: ft-lgtm-kube-state-metrics}
+subjects: [{kind: ServiceAccount, name: kube-state-metrics, namespace: observability}]
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: collector, namespace: observability}
+---
+# Pod and node discovery for the scrape targets, and the Kubelet's cAdvisor endpoint (nodes/metrics).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: {name: ft-lgtm-collector}
+rules:
+  - apiGroups: [""]
+    resources: [pods, nodes]
+    verbs: [list, watch]
+  - apiGroups: [""]
+    resources: [nodes/metrics]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: {name: ft-lgtm-collector}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: ft-lgtm-collector}
+subjects: [{kind: ServiceAccount, name: collector, namespace: observability}]

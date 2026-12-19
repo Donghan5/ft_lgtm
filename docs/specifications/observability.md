@@ -98,7 +98,7 @@ Duration aggregation:
 | Never a metric label, whatever the source: source code, source hash, CID, trace ID, short ID, execution ID | C |
 | Never a Loki indexed label: source code, source hash, CID, trace ID | C |
 | `source` label added by the collector: `application` or `infrastructure` | C |
-| Infrastructure series pass an allow-list before storage | C; allow-list contents **D** |
+| Infrastructure series pass an allow-list before storage: `up`, `node_cpu_seconds_total`, `node_memory_MemTotal_bytes`, `node_memory_MemAvailable_bytes`, `container_cpu_usage_seconds_total`, `container_memory_working_set_bytes`, `container_start_time_seconds`, `kube_pod_container_status_restarts_total`, `kube_pod_status_phase`, `kube_pod_status_ready`, `kube_deployment_spec_replicas`, `kube_deployment_status_replicas_available`, `kube_deployment_status_condition`, nothing else. The `scrape_*` series of each target, the pod-level cAdvisor series (`container` empty or `POD`) and `target_info` are dropped too | C; contents C (human decision 2026-12-18, `docs/milestones.md` §5.3 DEC-02) |
 
 ## 3. Traces
 
@@ -174,7 +174,7 @@ Validation gate (PoC required): [`rules/testing.md` §6.1](../../rules/testing.m
 | Traces (Kubo) | Kubo, verification peer: OTLP | OTLP | Traces processor | OTLP → Tempo | **V** (§3.3) |
 | Logs | Backend SDK: OTLP | OTLP | Logs processor | OTLP HTTP → Loki | C |
 | Application metrics | Backend SDK: OTLP | OTLP | Metrics processor (`source=application`) | Remote write → Mimir | C |
-| Infrastructure metrics (bonus) | Node Exporter, kube-state-metrics, Kubelet / cAdvisor: scrape | Prometheus (Kubernetes service discovery, allow-listed series) | Metrics processor (`source=infrastructure`) | Remote write → Mimir | C |
+| Infrastructure metrics (bonus) | Node Exporter, kube-state-metrics, Kubelet / cAdvisor: scrape every 15 s (2026-12-18, DEC-08) | Prometheus (Kubernetes service discovery, allow-listed series) | Metrics processor (`source=infrastructure`) | Remote write → Mimir | C |
 | Exemplars | Attached to application histograms | OTLP | Metrics processor | Remote write → Mimir (exemplar storage) | C; end-to-end support confirmed (O4, 2026-12-11) |
 | Profiles | Profile exporter: push | — (bypasses collector) | — | Pyroscope | **P**; protocol **V** |
 
@@ -239,6 +239,11 @@ Tempo returns the first matches it finds, not the slowest, so both Tempo panels 
 | Kubernetes object health | kube-state-metrics: pod Ready and phase first, Deployment conditions as a supplement (2026-12-18) |
 
 Status: C.
+
+Implemented in `dashboards/infrastructure.json` (2026-12-18): node CPU and memory as a time series per node; object
+health as a stat panel with pods by phase, Running pods that are not Ready and Deployments whose `Available` condition
+does not hold; container usage, desired and available replicas, and restarts as tables at the end of the time range.
+`make check` evaluates every query of the dashboard and fails when one returns no series.
 
 ## 6. Logs and cross-signal correlation
 

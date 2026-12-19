@@ -1,0 +1,36 @@
+# kube-state-metrics (bonus; infrastructure.md §8, docs/milestones.md §5.3 DEC-05 to DEC-07). The Collector finds it
+# through Kubernetes pod discovery, so it has no Service.
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: kube-state-metrics, namespace: observability}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: kube-state-metrics, namespace: observability}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: kube-state-metrics}}
+  template:
+    metadata: {labels: {app: kube-state-metrics}}
+    spec:
+      serviceAccountName: kube-state-metrics
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: kube-state-metrics
+          image: registry.k8s.io/kube-state-metrics/kube-state-metrics:v2.21.0@sha256:f087de8d12aa88c73469aaec9e72371c299bab95ee662144ba7a31ce848b0b47
+          # One quoted argument: a YAML flow list would split the value at its commas.
+          args: ['--resources=pods,deployments,daemonsets,nodes', --port=8080, --telemetry-port=8081]
+          ports: [{name: metrics, containerPort: 8080}, {name: telemetry, containerPort: 8081}]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 20m, memory: 64Mi}
+            limits: {cpu: 200m, memory: 128Mi}
+          readinessProbe: {httpGet: {path: /readyz, port: 8081}, periodSeconds: 10}
+          livenessProbe: {httpGet: {path: /livez, port: 8080}, periodSeconds: 10, failureThreshold: 6}

@@ -8,7 +8,14 @@ cd "$(dirname "$0")/.."
 
 readonly URL=${1:-http://lgtm.local}
 readonly PROXY_PORT=${LGTM_PROXY_PORT:-1080}
-readonly PROFILE=${LGTM_FIREFOX_PROFILE:-/tmp/lgtm-firefox-$USER}
+# The Firefox snap (Ubuntu's /usr/bin/firefox is a wrapper around it) has a private /tmp and cannot read hidden
+# directories of $HOME, so its profile goes under the snap's own directory.
+if [[ -x /snap/bin/firefox ]]; then
+  readonly DEFAULT_PROFILE=$HOME/snap/firefox/common/lgtm-firefox
+else
+  readonly DEFAULT_PROFILE=/tmp/lgtm-firefox-$USER
+fi
+readonly PROFILE=${LGTM_FIREFOX_PROFILE:-$DEFAULT_PROFILE}
 readonly PROXY_WAIT=20
 
 proxy_listens() {

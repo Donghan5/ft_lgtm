@@ -1,5 +1,6 @@
 # rules/security.md N3: Mimir, Loki and Tempo accept only the Collector (write) and Grafana (query); the Collector
 # accepts OTLP only from in-cluster producers; Grafana only from the ingress controller and the TS16 smoke Job.
+# The infrastructure exporters (bonus) accept their metrics port only from the Collector (docs/milestones.md §5.3 DEC-07).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -71,3 +72,25 @@ spec:
           podSelector: {matchLabels: {app.kubernetes.io/name: traefik}}
         - podSelector: {matchLabels: {app: smoke-query}}
       ports: [{port: 3000}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: node-exporter, namespace: observability}
+spec:
+  podSelector: {matchLabels: {app: node-exporter}}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {matchLabels: {app: collector}}
+      ports: [{port: 9100}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: kube-state-metrics, namespace: observability}
+spec:
+  podSelector: {matchLabels: {app: kube-state-metrics}}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {matchLabels: {app: collector}}
+      ports: [{port: 8080}]

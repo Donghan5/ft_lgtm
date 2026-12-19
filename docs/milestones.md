@@ -19,7 +19,7 @@ Completion criteria are owned by [`rules/testing.md`](../rules/testing.md) §4; 
 | MS8 | Mandatory validated (TS8) | Fresh VM: `make`, `make check`, M1–M10 all pass | Done (2026-12-17; fresh VM on `main` revision `31c9aae`: `make`, `make check` with 0 failures, M1–M10 and N1–N3 pass, `validation.md`) |
 | MS9 | Polyglot Platform (bonus) | C, Rust, Go and AssemblyScript run under the same limits, each with examples and telemetry | Done (2026-12-17): merged into `main` after review; every gate passes on the development VM; one review finding carried over (§3) |
 | MS10 | Social Sharing (bonus) | A persistent short URL opens the IPFS directory of a run | Done (2026-12-17): merged into `main`; share panel checked in a browser by the human; one review finding carried over (§3) |
-| MS11 | Infrastructure Observability (bonus) | The five panels of `observability.md` §5.3 show live data | In progress (2026-12-17, `bonus/infra-observability`): plan approved (§5.3); PoC C1–C6 pass (2026-12-18); step E next |
+| MS11 | Infrastructure Observability (bonus) | The five panels of `observability.md` §5.3 show live data | Done (2026-12-19): merged into `main` after two review cycles (Codex and Gemini); every gate passes on the development VM; MS11-M1–M5 pass (`validation.md` §1.1) |
 | MS12 | Deep IPFS Integration (bonus) | DI1-DI5 pass, then Kubo spans join the application trace | Not started; needs its PoC |
 | MS13 | Performance Profiling (bonus) | PF1-PF6 pass | Deferred |
 | MS14 | Pre-evaluation (TS8) | Fresh VM: TS8 and every included bonus pass on the submitted revision | Not started |
@@ -208,7 +208,7 @@ Plan written by Codex, approved by the human on 2026-12-17. Work happens on `bon
 | Decision | Value |
 |---|---|
 | DEC-01 | Start MS11 on its own branch |
-| DEC-02 | Infrastructure series allow-list (human decision 2026-12-18): the 13 metric names of `SERIES` in `poc/infra-observability/collector.sh`, nothing else; the `scrape_*` series of each target are dropped too. `job` is allowed; of `kube_deployment_status_condition` only the `status="true"` series are stored |
+| DEC-02 | Infrastructure series allow-list (human decision 2026-12-18): the 13 metric names listed in `observability.md` §2.3, nothing else; the `scrape_*` series of each target are dropped too. `job` is allowed; of `kube_deployment_status_condition` only the `status="true"` series are stored |
 | DEC-03 | Separate label policy for `source=infrastructure` (`observability.md` §2.3, human decision 2026-12-17) |
 | DEC-04 | Object health and restarts: pod Ready and phase first, Deployment conditions as a supplement; restarts from `kube_pod_container_status_restarts_total` (human decision 2026-12-18) |
 | DEC-05 | `prom/node-exporter` v1.13.1 (distroless) and `kube-state-metrics` v2.21.0, pinned by digest (`infrastructure.md` §3.1); `registry.k8s.io` added to the trusted registries (human decision 2026-12-17) |
@@ -232,16 +232,38 @@ Plan written by Codex, approved by the human on 2026-12-17. Work happens on `bon
 | K | Claude, human | Codex and Gemini reviews; merge | The human approves the merge |
 
 State on 2026-12-17: steps A and B are done; the PoC (step C) ran on the development VM and was removed afterwards.
-Observations: `poc/infra-observability/RESULTS.md`. Open before step D:
+Observations: `docs/poc/infra-observability.md` (the PoC code was removed after step J, TS22). Open before step D:
 
 | Item | State |
 |---|---|
-| C1–C6 verdicts | Pass, approved by the human 2026-12-18 (`RESULTS.md`, `validation.md` §3); steps E–H unblocked |
+| C1–C6 verdicts | Pass, approved by the human 2026-12-18 (`docs/poc/infra-observability.md`, `validation.md` §3); steps E–H unblocked |
 | `job` label, `status` of `kube_deployment_status_condition`, scrape interval | Decided 2026-12-18: DEC-02, DEC-08 |
-| NetworkPolicy evidence | Re-run 2026-12-18 (human decision): the earlier failures came from a probe bug (`RESULTS.md`); the control reaches the exporters and `app=query` is refused. The deny test and its control go into `make check` in step H |
+| NetworkPolicy evidence | Re-run 2026-12-18 (human decision): the earlier failures came from a probe bug (`docs/poc/infra-observability.md`); the control reaches the exporters and `app=query` is refused. The deny test and its control go into `make check` in step H |
+
+Steps E–H (2026-12-18, uncommitted): exporters in namespace `observability` (`k8s/observability/node-exporter.yaml`, `kube-state-metrics.yaml`), the two
+ClusterRoles and bindings (`rbac.yaml`, Collector `get` dropped), NetworkPolicies `node-exporter` and `kube-state-metrics`;
+`scripts/deploy.sh` applies the cluster-scoped objects and waits for the DaemonSet; Collector pipeline
+`metrics/infrastructure` with its own remote write exporter (`target_info` off, the application pipeline unchanged);
+`dashboards/infrastructure.json`; `make check` checks DEC-10 (freshness, allow-list, panel queries, no Secrets for both
+service accounts, including rules limited to named Secrets) and the exporter deny tests with their controls; the
+Collector pods carry `role: server`, which its Service selects, so the Collector-labelled probe never becomes an
+endpoint (TS19, checked); `make check-failures` checks that infrastructure metrics return after the Collector restore. Trivy
+KSV-0010, KSV-0023 and KSV-0121 on Node Exporter are mirrored in `scripts/trivy-data/k2-exceptions.yaml` under the
+existing K2 row (`rules/security.md` §4, IDs added with human approval 2026-12-18).
+Step I (2026-12-18, development VM, uncommitted tree): `make lint`, `make test`, `make test-integration`, `make check`
+(0 failures) and `make check-failures` (0 failures) exit 0; `make scan` fails one step only, the report of the
+unchanged `grafana/grafana:13.4.0` image, where Trivy hit its analysis timeout. Step J: README, `observability.md` §5.3,
+`infrastructure.md` §9 and the MS11-M1 to M5 procedures in `docs/validation.md` §1.1.
+Step K (2026-12-19): Codex and Gemini, two cycles. Applied: the Node Exporter manifest split so its Trivy exceptions
+cover it alone; Secret rules checked per namespace, including rules limited to named Secrets; F18 recovery requires
+samples newer than the restore; `role: server` on the Collector (TS19); no zero fallback on the health panel, which also
+counts Ready `unknown` as not Ready; the allow-list and the interval in `observability.md`; the PoC removed (TS22). After
+the last fixes `make deploy` and `make check` pass (0 failures); `make check-failures` passed after the first cycle.
+Final run (2026-12-19, development VM): every gate exits 0, `make scan` included after the Trivy image timeout was
+raised to 15 minutes (`scripts/scan.sh`); an 8-hour soak kept the three sources up with samples under 16 s old.
 
 Work without further approval until the verdicts (Codex, 2026-12-18): NetworkPolicy diagnosis inside the PoC;
-observations in `RESULTS.md` with empty verdicts; syncing approved D values into the specifications (done 2026-12-18);
+observations in the PoC results with empty verdicts; syncing approved D values into the specifications (done 2026-12-18);
 PoC cleanup and the procedures for C1–C6 and MS11-M1 to M5. Blocked (C1–C6 recorded 2026-12-18, so steps E–H are open):
 declaring the NetworkPolicy check passed or working around it; RBAC beyond DEC-06/07 (the PoC Collector's `get` on pods
 and nodes is not carried over); steps I–K, merge, commit and push without approval.

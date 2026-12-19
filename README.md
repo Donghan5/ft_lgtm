@@ -12,11 +12,17 @@ or from a public gateway, and gives it a short URL such as `lgtm.local/s/0aB9zZ4
 Every request is instrumented with OpenTelemetry. The OpenTelemetry Collector sends the data to the LGTM stack:
 
 - **Loki**: logs, correlated with traces through the trace ID
-- **Grafana**: two provisioned dashboards. *Executions* shows successful, failed and total runs,
+- **Grafana**: three provisioned dashboards. *Executions* shows successful, failed and total runs,
   runs and duration by language, and short URLs created and opened. *Traces* shows duration
   over time, the mean, the longest and the slowest runs, and its exemplars open the matching trace.
+  *Infrastructure* shows node CPU and memory, container CPU and memory, Deployment replicas, pod and Deployment health,
+  and container restarts.
 - **Tempo**: traces of every run (HTTP request, compile, execute, IPFS upload, short URL)
 - **Mimir**: metrics, with exemplars
+
+The Collector also scrapes the cluster every 15 s: Node Exporter (host), kube-state-metrics (Kubernetes objects) and
+the Kubelet's cAdvisor endpoint (containers). Only an allow-list of 13 metrics with a few labels is stored, under
+`source="infrastructure"`; application metrics carry `source="application"`.
 
 Everything runs inside one VirtualBox VM on a k3s cluster. No cloud service is used; the only external connection is
 the IPFS node joining the public swarm.
@@ -78,8 +84,9 @@ To open the sites from the host machine, the three hostnames must resolve to `19
   make browser URL=http://grafana.lgtm.local        # or any other URL (same as scripts/browser.sh <url>)
   ```
 
-  It starts the proxy (`vagrant ssh -- -N -D 127.0.0.1:1080`), writes a separate Firefox profile under `/tmp` so
-  your usual browsing stays direct, and stops the proxy when Firefox closes. `LGTM_PROXY_PORT` and
+  It starts the proxy (`vagrant ssh -- -N -D 127.0.0.1:1080`), writes a separate Firefox profile so your usual
+  browsing stays direct, and stops the proxy when Firefox closes. The profile is under `/tmp`, or under
+  `~/snap/firefox/common` for the Firefox snap, which cannot see the host's `/tmp`. `LGTM_PROXY_PORT` and
   `LGTM_FIREFOX_PROFILE` change the port and the profile directory.
 
 Then open `http://lgtm.local`, run the example program, and follow the IPFS link in the result.
@@ -103,7 +110,10 @@ Development gates (from the host or inside the VM): `make tools` once (Go, Node.
   [Wasmtime](https://docs.wasmtime.dev/)
 - IPFS: [IPFS docs](https://docs.ipfs.tech/), [Kubo RPC API](https://docs.ipfs.tech/reference/kubo/rpc/)
 - Kubernetes: [k3s](https://docs.k3s.io/), [Kubernetes documentation](https://kubernetes.io/docs/home/),
-  [Network Policies](https://kubernetes.io/docs/concepts/services-networking/network-policies/)
+  [Network Policies](https://kubernetes.io/docs/concepts/services-networking/network-policies/),
+  [Node Exporter](https://github.com/prometheus/node_exporter),
+  [kube-state-metrics](https://github.com/kubernetes/kube-state-metrics),
+  [Prometheus receiver](https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/receiver/prometheusreceiver)
 - Google SRE book, [Monitoring Distributed Systems](https://sre.google/sre-book/monitoring-distributed-systems/)
 
 ### AI usage

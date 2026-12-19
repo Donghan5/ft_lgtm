@@ -69,7 +69,7 @@ K2 exceptions (filled in when manifests are written):
 
 | Workload | Setting weaker than K1 | Reason |
 |---|---|---|
-| Node Exporter | Host PID namespace, read-only host mounts | Host metrics (`infrastructure.md` §3) |
+| Node Exporter | Host PID namespace (Trivy KSV-0010), read-only `/proc` and `/sys` host mounts (Trivy KSV-0023, KSV-0121) | Host metrics (`infrastructure.md` §3, §8); approved values `docs/milestones.md` §5.3 DEC-06/07 |
 | IPFS node | `hostPort` 4001 TCP and UDP (Trivy KSV-0024) | K6: public swarm reachability without a NodePort (2026-12-13) |
 
 Every row with a Trivy ID is mirrored in `scripts/trivy-data/k2-exceptions.yaml`, the ignore file of `make scan`

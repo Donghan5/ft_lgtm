@@ -1,9 +1,45 @@
-# OTLP gRPC from the backend → Tempo, Loki, Mimir (observability.md §4).
+# OTLP gRPC from the backend → Tempo, Loki, Mimir; the infrastructure metric sources (bonus) → Mimir
+# (observability.md §4).
 receivers:
   otlp:
     protocols:
       grpc:
         endpoint: 0.0.0.0:4317
+  # Series and labels allowed by observability.md §2.3 (docs/milestones.md §5.3 DEC-02), every 15 s (DEC-08).
+  # Pod-level cAdvisor series (container "" or the pause container "POD") collide with the container series once id,
+  # name and image are dropped, so they go first. A Deployment condition keeps only its status="true" series, whose value
+  # then says whether the condition holds; the false and unknown series would collide with it without the status label.
+  prometheus:
+    config:
+      global: {scrape_interval: 15s}
+      scrape_configs:
+        - job_name: node-exporter
+          kubernetes_sd_configs: [{role: pod, namespaces: {names: [observability]}}]
+          relabel_configs:
+            - {source_labels: [__meta_kubernetes_pod_label_app], regex: node-exporter, action: keep}
+            - {source_labels: [__meta_kubernetes_pod_node_name], target_label: node}
+          metric_relabel_configs: &allow-list
+            - {source_labels: [__name__, container], regex: 'container_.*;(POD)?', action: drop}
+            - {source_labels: [__name__, status], regex: 'kube_deployment_status_condition;(false|unknown)', action: drop}
+            - source_labels: [__name__]
+              regex: 'up|node_cpu_seconds_total|node_memory_MemTotal_bytes|node_memory_MemAvailable_bytes|container_cpu_usage_seconds_total|container_memory_working_set_bytes|container_start_time_seconds|kube_pod_container_status_restarts_total|kube_pod_status_phase|kube_pod_status_ready|kube_deployment_spec_replicas|kube_deployment_status_replicas_available|kube_deployment_status_condition'
+              action: keep
+            - {regex: '__name__|namespace|pod|container|node|deployment|cpu|mode|phase|condition', action: labelkeep}
+        - job_name: kube-state-metrics
+          kubernetes_sd_configs: [{role: pod, namespaces: {names: [observability]}}]
+          relabel_configs:
+            - {source_labels: [__meta_kubernetes_pod_label_app], regex: kube-state-metrics, action: keep}
+            - {source_labels: [__meta_kubernetes_pod_container_port_number], regex: '8080', action: keep}
+          metric_relabel_configs: *allow-list
+        - job_name: kubelet-cadvisor
+          scheme: https
+          metrics_path: /metrics/cadvisor
+          kubernetes_sd_configs: [{role: node}]
+          authorization: {credentials_file: /var/run/secrets/kubernetes.io/serviceaccount/token}
+          tls_config: {ca_file: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt}
+          relabel_configs:
+            - {source_labels: [__meta_kubernetes_node_name], target_label: node}
+          metric_relabel_configs: *allow-list
 extensions:
   health_check:
     endpoint: 0.0.0.0:13133
@@ -17,6 +53,26 @@ processors:
   attributes/source:
     actions:
       - {key: source, value: application, action: upsert}
+  # The scrape_* series of each target are added after metric_relabel_configs, so the allow-list does not reach them.
+  filter/scrape:
+    error_mode: propagate
+    metrics:
+      metric:
+        - 'IsMatch(name, "^scrape_")'
+  # The receiver's scope name and version, and the target's instance, would otherwise reach Mimir as labels.
+  transform/scope:
+    metric_statements:
+      - context: scope
+        statements: ['set(name, "")', 'set(version, "")']
+  resource/identity:
+    attributes:
+      - {key: service.instance.id, action: delete}
+      - {key: server.address, action: delete}
+      - {key: server.port, action: delete}
+      - {key: url.scheme, action: delete}
+  attributes/infrastructure:
+    actions:
+      - {key: source, value: infrastructure, action: upsert}
 exporters:
   otlp/tempo:
     endpoint: tempo:4317
@@ -26,6 +82,10 @@ exporters:
   prometheusremotewrite:
     endpoint: http://mimir:8080/api/v1/push
     resource_to_telemetry_conversion: {enabled: false}
+  prometheusremotewrite/infrastructure:
+    endpoint: http://mimir:8080/api/v1/push
+    resource_to_telemetry_conversion: {enabled: false}
+    target_info: {enabled: false}
 service:
   extensions: [health_check]
   telemetry:
@@ -43,3 +103,7 @@ service:
       receivers: [otlp]
       processors: [memory_limiter, attributes/source, batch]
       exporters: [prometheusremotewrite]
+    metrics/infrastructure:
+      receivers: [prometheus]
+      processors: [memory_limiter, filter/scrape, transform/scope, resource/identity, attributes/infrastructure, batch]
+      exporters: [prometheusremotewrite/infrastructure]

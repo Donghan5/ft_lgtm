@@ -25,6 +25,21 @@ The human performs and records M1–M10 on a new VM.
 M1–M10 pass for revision `31c9aae` on a new VM (2026-12-17): the human checked M2–M7 manually; the agent checked M1
 (`make`, all pods Ready) and M8–M10 and recorded every result on the human's explicit delegation.
 
+## 1.1 Manual checklist — Infrastructure Observability (bonus, MS11)
+
+Procedure: after `make check`, open the *Infrastructure* dashboard at `grafana.lgtm.local` (last 1 hour)
+(`docs/milestones.md` §5.3 DEC-10).
+MS11-M1–M5 were recorded by the agent on the human's explicit delegation after the human checked the dashboard
+(2026-12-19); `make check` and `make check-failures` passed on the same tree.
+
+| # | Panel | Expected result | Result | Date |
+|---|---|---|---|---|
+| MS11-M1 | Node CPU and memory usage | One CPU and one memory line for node `ft-lgtm`, between 0 % and 100 %, moving over time | pass | 2026-12-19 |
+| MS11-M2 | Kubernetes object health | Pod counts by phase (Running above 0); 0 Running pods not Ready and 0 Deployments not Available, in green | pass | 2026-12-19 |
+| MS11-M3 | Container resource usage | One row per container of the `app` and `observability` namespaces with CPU cores and memory | pass | 2026-12-19 |
+| MS11-M4 | Deployment desired vs available replicas | Every Deployment listed; Desired equals Available | pass | 2026-12-19 |
+| MS11-M5 | Pod and container restarts | One row per container; after `make check-failures` the restored Kubo and Collector pods are new pods, not restarts | pass | 2026-12-19 |
+
 ## 2. Gate runs
 
 | Gate | Scope | Result | Date | Notes |
@@ -53,6 +68,6 @@ after the human reviewed the PoC observations (2026-12-18).
 | O4 end-to-end exemplar path | `observability.md` §9 | pass | 2026-12-11 |
 | K1 Kubo image under the security context | `rules/security.md` §4 | pass | 2026-12-10 |
 | NetworkPolicy enforcement (N1–N3) | `infrastructure.md` §7 | pass | 2026-12-17 |
-| MS11 infrastructure metric sources C1–C6 (Node Exporter, kube-state-metrics, Kubelet/cAdvisor, Prometheus receiver, Mimir series, cost) | `infrastructure.md` §8, [`poc/infra-observability/RESULTS.md`](../poc/infra-observability/RESULTS.md) | pass | 2026-12-18 |
+| MS11 infrastructure metric sources C1–C6 (Node Exporter, kube-state-metrics, Kubelet/cAdvisor, Prometheus receiver, Mimir series, cost) | `infrastructure.md` §8, [`poc/infra-observability.md`](poc/infra-observability.md) | pass | 2026-12-18 |
 | Deep IPFS DI1–DI5 | `observability.md` §3.3 | not run | — |
 | Profiling PF1–PF6 | `observability.md` §7 | not run | — |

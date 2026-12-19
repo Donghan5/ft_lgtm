@@ -1,7 +1,10 @@
 # MS11 PoC results (2026-12-17, agent run)
 
 Plan: `docs/milestones.md` §5.3 (DEC-09). Development VM, k3s v1.37.3+k3s1, single node `ft-lgtm`, namespace
-`poc-infra` with default-deny ingress. Raw query output stays in `results/` (not committed).
+`poc-infra` with default-deny ingress. Raw query output was kept out of Git. The PoC code (`poc/infra-observability/`)
+was removed after the implementation (TS22); its Collector configuration lives on in
+`k8s/observability/config/collector.yaml`, its exporter manifests in `k8s/observability/`, and its NetworkPolicy probe in
+`make check`.
 
 Versions: Node Exporter v1.13.1 (distroless), kube-state-metrics v2.21.0, Collector contrib 0.167.0 (Prometheus
 receiver, Kubernetes service discovery), Mimir 3.2.7, all pinned by digest as in `infrastructure.md` §3.1. Scrape

@@ -1,0 +1,39 @@
+# Node Exporter (bonus; infrastructure.md §8, docs/milestones.md §5.3 DEC-05 to DEC-07): host PID namespace and
+# read-only /proc and /sys only, no host network (rules/security.md K2 table). Alone in this file, so the Trivy
+# exceptions of its K2 row (scripts/trivy-data/k2-exceptions.yaml) cover no other workload. The Collector finds it
+# through Kubernetes pod discovery, so it has no Service.
+apiVersion: apps/v1
+kind: DaemonSet
+metadata: {name: node-exporter, namespace: observability}
+spec:
+  selector: {matchLabels: {app: node-exporter}}
+  template:
+    metadata: {labels: {app: node-exporter}}
+    spec:
+      automountServiceAccountToken: false
+      hostPID: true
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: node-exporter
+          image: docker.io/prom/node-exporter:v1.13.1-distroless@sha256:eff07245bb583af003f21fb238cea72480a0df30856f0d75337d8ca7ded1f9af
+          args: [--path.procfs=/host/proc, --path.sysfs=/host/sys, --web.listen-address=:9100]
+          ports: [{name: metrics, containerPort: 9100}]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 20m, memory: 32Mi}
+            limits: {cpu: 200m, memory: 64Mi}
+          readinessProbe: {httpGet: {path: /, port: 9100}, periodSeconds: 10}
+          livenessProbe: {httpGet: {path: /, port: 9100}, periodSeconds: 10, failureThreshold: 6}
+          volumeMounts:
+            - {name: proc, mountPath: /host/proc, readOnly: true}
+            - {name: sys, mountPath: /host/sys, readOnly: true}
+      volumes:
+        - {name: proc, hostPath: {path: /proc, type: Directory}}
+        - {name: sys, hostPath: {path: /sys, type: Directory}}

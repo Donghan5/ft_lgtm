@@ -11,8 +11,9 @@ readonly ESTABLISHED_TIMEOUT=60
 readonly GRAFANA_SECRET=grafana-admin
 # Deployment order (infrastructure.md §9): the observability stack first, so the application records telemetry from
 # its first start.
-readonly OBSERVABILITY_ROLLOUTS=(mimir loki tempo collector grafana)
-readonly APP_ROLLOUTS=(ipfs backend frontend)
+readonly OBSERVABILITY_ROLLOUTS=(deployment/mimir deployment/loki deployment/tempo deployment/collector deployment/grafana
+  deployment/kube-state-metrics daemonset/node-exporter)
+readonly APP_ROLLOUTS=(deployment/ipfs deployment/backend deployment/frontend)
 
 kube() {
   sudo k3s kubectl "$@"
@@ -56,6 +57,11 @@ apply_matching() {
     kube apply -f -
 }
 
+# Applies the cluster-scoped objects (the ClusterRoles and bindings of the metric sources) from the rendered List.
+apply_cluster_scoped() {
+  jq '.items |= map(select(.kind != "Namespace" and .metadata.namespace == null))' <<<"$1" | kube apply -f -
+}
+
 # The Grafana admin password is generated once and never printed (rules/security.md X3, X8). It passes through pipes
 # only, never a command line, and must be 48 hex digits.
 create_grafana_secret() {
@@ -74,7 +80,7 @@ roll_out() {
   local namespace=$1 name
   shift
   for name in "$@"; do
-    kube -n "$namespace" rollout status "deployment/$name" --timeout="$ROLLOUT_TIMEOUT"
+    kube -n "$namespace" rollout status "$name" --timeout="$ROLLOUT_TIMEOUT"
   done
 }
 
@@ -110,6 +116,7 @@ main() {
   rendered=$(render "$backend_tag" "$frontend_tag")
   kube apply -f k8s/observability/namespace.yaml
   create_grafana_secret
+  apply_cluster_scoped "$rendered"
   apply_matching "$rendered" observability
   roll_out observability "${OBSERVABILITY_ROLLOUTS[@]}"
   apply_matching "$rendered" app
