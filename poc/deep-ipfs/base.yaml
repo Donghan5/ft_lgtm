@@ -1,0 +1,346 @@
+# MS12 PoC DI1–DI5 (docs/milestones.md §5.4 DEC-02, DEC-03): isolated from the product, removed after the verdicts
+# (TS22). Images are the ones pinned in k8s/.
+apiVersion: v1
+kind: Namespace
+metadata: {name: poc-deep-ipfs}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: tempo, namespace: poc-deep-ipfs}
+data:
+  tempo.yaml: |
+    stream_over_http_enabled: true
+    server: {http_listen_port: 3200, grpc_listen_port: 9097, log_level: warn}
+    distributor:
+      receivers:
+        otlp:
+          protocols:
+            grpc: {endpoint: 0.0.0.0:4317}
+    storage:
+      trace:
+        backend: local
+        wal: {path: /var/tempo/wal}
+        local: {path: /var/tempo/blocks}
+    usage_report: {reporting_enabled: false}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: collector, namespace: poc-deep-ipfs}
+data:
+  collector.yaml: |
+    extensions:
+      health_check: {endpoint: 0.0.0.0:13133}
+    receivers:
+      otlp:
+        protocols:
+          grpc: {endpoint: 0.0.0.0:4317}
+    processors:
+      batch: {timeout: 1s}
+    exporters:
+      otlp/tempo:
+        endpoint: tempo:4317
+        tls: {insecure: true}
+    service:
+      extensions: [health_check]
+      pipelines:
+        traces: {receivers: [otlp], processors: [batch], exporters: [otlp/tempo]}
+---
+# The filtered verifier refuses every private and in-cluster address before the handshake and does not use mDNS, so it
+# can reach the source only through public addresses or relays (DI4).
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: kubo-filtered, namespace: poc-deep-ipfs}
+data:
+  filter.sh: |
+    ipfs config --json Swarm.AddrFilters '[
+      "/ip4/10.0.0.0/ipcidr/8", "/ip4/172.16.0.0/ipcidr/12", "/ip4/192.168.0.0/ipcidr/16",
+      "/ip4/100.64.0.0/ipcidr/10", "/ip4/169.254.0.0/ipcidr/16", "/ip4/127.0.0.0/ipcidr/8"
+    ]'
+    ipfs config --json Discovery.MDNS.Enabled false
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: kubo-plain, namespace: poc-deep-ipfs}
+data:
+  none.sh: |
+    true
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: tempo, namespace: poc-deep-ipfs}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: tempo}}
+  template:
+    metadata: {labels: {app: tempo}}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: tempo
+          image: docker.io/grafana/tempo:3.1.2@sha256:9864b014568ad47fb5e8aab0a7b177c93fd4c0de73d80b2d7375a17cf0b0a731
+          args: [-config.file=/etc/tempo/tempo.yaml]
+          workingDir: /var/tempo
+          ports: [{name: http, containerPort: 3200}, {name: otlp, containerPort: 4317}]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {cpu: 500m, memory: 512Mi}
+          readinessProbe: {httpGet: {path: /ready, port: 3200}, periodSeconds: 5}
+          volumeMounts:
+            - {name: config, mountPath: /etc/tempo, readOnly: true}
+            - {name: data, mountPath: /var/tempo}
+      volumes:
+        - name: config
+          configMap: {name: tempo}
+        - name: data
+          emptyDir: {sizeLimit: 512Mi}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: tempo, namespace: poc-deep-ipfs}
+spec:
+  selector: {app: tempo}
+  ports: [{name: http, port: 3200}, {name: otlp, port: 4317}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: collector, namespace: poc-deep-ipfs}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: collector}}
+  template:
+    metadata: {labels: {app: collector}}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: collector
+          image: docker.io/otel/opentelemetry-collector-contrib:0.167.0@sha256:f563e1c93442c64c14b6922c9ec92ef611b74af509987e17014e685d64f2b8d0
+          args: [--config=/etc/otelcol/collector.yaml]
+          ports: [{name: otlp, containerPort: 4317}]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {cpu: 300m, memory: 256Mi}
+          readinessProbe: {httpGet: {path: /, port: 13133}, periodSeconds: 5}
+          volumeMounts:
+            - {name: config, mountPath: /etc/otelcol, readOnly: true}
+      volumes:
+        - name: config
+          configMap: {name: collector}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: collector, namespace: poc-deep-ipfs}
+spec:
+  selector: {app: collector}
+  ports: [{name: otlp, port: 4317}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: source, namespace: poc-deep-ipfs}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: kubo, role: source}}
+  template:
+    metadata: {labels: {app: kubo, role: source}}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10100
+        runAsGroup: 10100
+        fsGroup: 10100
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: kubo
+          image: docker.io/ipfs/kubo:v0.43.2@sha256:31b965f24ee47e3cb3832a5e3973f5102dd643932a9621a8c2fd7dbe5a0a799b
+          env:
+            - {name: OTEL_TRACES_EXPORTER, value: otlp}
+            - {name: OTEL_EXPORTER_OTLP_PROTOCOL, value: grpc}
+            - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://collector:4317"}
+            - {name: OTEL_TRACES_SAMPLER, value: "${SAMPLER}"}
+          ports: [{name: swarm, containerPort: 4001}, {name: rpc, containerPort: 5001}]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {cpu: "1", memory: 1Gi}
+          readinessProbe: {tcpSocket: {port: 5001}, periodSeconds: 5}
+          volumeMounts:
+            - {name: repo, mountPath: /data/ipfs}
+            - {name: tmp, mountPath: /tmp}
+            - {name: init, mountPath: /container-init.d, readOnly: true}
+      volumes:
+        - name: repo
+          emptyDir: {sizeLimit: 1Gi}
+        - name: tmp
+          emptyDir: {sizeLimit: 64Mi}
+        - name: init
+          configMap: {name: kubo-plain}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: verifier-open, namespace: poc-deep-ipfs}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: kubo, role: verifier-open}}
+  template:
+    metadata: {labels: {app: kubo, role: verifier-open}}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10100
+        runAsGroup: 10100
+        fsGroup: 10100
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: kubo
+          image: docker.io/ipfs/kubo:v0.43.2@sha256:31b965f24ee47e3cb3832a5e3973f5102dd643932a9621a8c2fd7dbe5a0a799b
+          env:
+            - {name: OTEL_TRACES_EXPORTER, value: otlp}
+            - {name: OTEL_EXPORTER_OTLP_PROTOCOL, value: grpc}
+            - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://collector:4317"}
+            - {name: OTEL_TRACES_SAMPLER, value: "${SAMPLER}"}
+          ports: [{name: swarm, containerPort: 4001}, {name: rpc, containerPort: 5001}]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {cpu: "1", memory: 1Gi}
+          readinessProbe: {tcpSocket: {port: 5001}, periodSeconds: 5}
+          volumeMounts:
+            - {name: repo, mountPath: /data/ipfs}
+            - {name: tmp, mountPath: /tmp}
+            - {name: init, mountPath: /container-init.d, readOnly: true}
+      volumes:
+        - name: repo
+          emptyDir: {sizeLimit: 1Gi}
+        - name: tmp
+          emptyDir: {sizeLimit: 64Mi}
+        - name: init
+          configMap: {name: kubo-plain}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: verifier-filtered, namespace: poc-deep-ipfs}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: kubo, role: verifier-filtered}}
+  template:
+    metadata: {labels: {app: kubo, role: verifier-filtered}}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10100
+        runAsGroup: 10100
+        fsGroup: 10100
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: kubo
+          image: docker.io/ipfs/kubo:v0.43.2@sha256:31b965f24ee47e3cb3832a5e3973f5102dd643932a9621a8c2fd7dbe5a0a799b
+          env:
+            - {name: OTEL_TRACES_EXPORTER, value: otlp}
+            - {name: OTEL_EXPORTER_OTLP_PROTOCOL, value: grpc}
+            - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://collector:4317"}
+            - {name: OTEL_TRACES_SAMPLER, value: "${SAMPLER}"}
+          ports: [{name: swarm, containerPort: 4001}, {name: rpc, containerPort: 5001}]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {cpu: "1", memory: 1Gi}
+          readinessProbe: {tcpSocket: {port: 5001}, periodSeconds: 5}
+          volumeMounts:
+            - {name: repo, mountPath: /data/ipfs}
+            - {name: tmp, mountPath: /tmp}
+            - {name: init, mountPath: /container-init.d, readOnly: true}
+      volumes:
+        - name: repo
+          emptyDir: {sizeLimit: 1Gi}
+        - name: tmp
+          emptyDir: {sizeLimit: 64Mi}
+        - name: init
+          configMap: {name: kubo-filtered}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: default-deny-ingress, namespace: poc-deep-ipfs}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: collector, namespace: poc-deep-ipfs}
+spec:
+  podSelector: {matchLabels: {app: collector}}
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{podSelector: {matchLabels: {app: kubo}}}]
+      ports: [{port: 4317}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: tempo, namespace: poc-deep-ipfs}
+spec:
+  podSelector: {matchLabels: {app: tempo}}
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{podSelector: {matchLabels: {app: collector}}}]
+      ports: [{port: 4317}]
+---
+# Only the open verifier may reach the source's swarm port inside the cluster (the direct-connection control).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: source-swarm, namespace: poc-deep-ipfs}
+spec:
+  podSelector: {matchLabels: {role: source}}
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{podSelector: {matchLabels: {role: verifier-open}}}]
+      ports: [{port: 4001, protocol: TCP}, {port: 4001, protocol: UDP}]
+---
+# The filtered verifier reaches no in-cluster or node address except DNS and the PoC Collector.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: verifier-filtered-egress, namespace: poc-deep-ipfs}
+spec:
+  podSelector: {matchLabels: {role: verifier-filtered}}
+  policyTypes: [Egress]
+  egress:
+    - to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}, podSelector: {matchLabels: {k8s-app: kube-dns}}}]
+      ports: [{port: 53, protocol: UDP}, {port: 53, protocol: TCP}]
+    - to: [{podSelector: {matchLabels: {app: collector}}}]
+      ports: [{port: 4317}]
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16]

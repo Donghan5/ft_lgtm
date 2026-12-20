@@ -39,8 +39,8 @@ Status tags (**C** confirmed · **P** proposed · **V** requires technical valid
 |---|---|---|---|---|
 | Frontend | Deployment | Static web server | — | C |
 | Backend | Deployment, **single replica** | API server with execution semaphore; temporary workspace; isolated compiler process; WASI runtime; SQLite short URL store (bonus); availability verifier (bounded background worker, Deep IPFS bonus) | Single replica. Dependents: SQLite file on one PVC; process-local execution semaphore | C |
-| IPFS node | Kubo workload | IPFS repository on PVC; OTLP span export (**V**, [observability.md §3.3](observability.md#33-deep-ipfs-integration)) | — | C; Deployment, 1 replica, `Recreate` (2026-12-14) |
-| Verification peer | Kubo workload | Independent Kubo peer, ephemeral repository; OTLP span export (**V**) | See §6. Exists only for the Deep IPFS bonus (2026-12-09) | C; workload kind **D** |
+| IPFS node | Kubo workload | IPFS repository on PVC; OTLP span export ([observability.md §3.3](observability.md#33-deep-ipfs-integration)) | — | C; Deployment, 1 replica, `Recreate` (2026-12-14) |
+| Verification peer | Kubo workload | Independent Kubo peer, ephemeral repository; OTLP span export | See §6. Exists only for the Deep IPFS bonus (2026-12-09) | C; Deployment, 1 replica, requests 100m / 128 Mi, limits 500m / 512 Mi (human decision 2026-12-19, `docs/milestones.md` §5.4) |
 | OpenTelemetry Collector | Workload | OTLP receiver, Prometheus receiver | See [observability.md §4](observability.md#4-collector-pipelines-and-transport) | C; Deployment, 1 replica (2026-12-14) |
 | Mimir, Loki, Tempo | Workloads | Metrics, logs, traces backends | Monolithic single binary each (Mimir and Loki `-target=all`), filesystem storage, replication factor 1; retention 7 days (§5) | C; Deployment, 1 replica, `Recreate` (2026-12-14) |
 | Grafana | Workload | Dashboards and data sources | — | C; Deployment, 1 replica (2026-12-14) |
@@ -170,14 +170,14 @@ server in a scratch namespace: 44 s → 200, 50 s → 504 after 45 s; without th
 | IPFS Gateway | 8080 | Via ingress only (`ipfs.lgtm.local`) | Browsers, short URL redirects | C |
 | IPFS RPC | 5001 | ClusterIP only, never exposed | Backend | C |
 | IPFS Swarm | 4001 | Reachable by the external IPFS peer network | External peers | C; `hostPort` 4001 TCP and UDP on the Kubo pod, no Service of type NodePort or LoadBalancer (2026-12-13, `rules/security.md` K6) |
-| Verification peer RPC (Deep IPFS bonus) | — | ClusterIP only | Backend availability verifier (with trace context) | C; port **D** |
+| Verification peer RPC (Deep IPFS bonus) | 5001 | ClusterIP only | Backend availability verifier (with trace context) | C; 5001, Service `verification-peer-rpc` (human decision 2026-12-19, `docs/milestones.md` §5.4) |
 | Pyroscope | — | ClusterIP only | Profile exporter, Grafana | **P**; port **D** |
 | kube-state-metrics (bonus) | 8080 | Scrape target | Collector | C |
 | Node Exporter (bonus) | 9100 | Scrape target | Collector | C |
 | Kubelet / cAdvisor (bonus) | 10250 HTTPS | Scrape target (node agent) | Collector | C |
 | Frontend, Backend | 8080 | Via ingress (§4.1) | Ingress | C; ClusterIP (2026-12-14) |
 | Grafana | 3000 | Via ingress (§4.1) | Ingress, smoke Job | C; ClusterIP (2026-12-14) |
-| Collector | 4317 (OTLP gRPC) | In-cluster, ClusterIP | Backend (OTLP); Kubo peers (OTLP, **V**) | C; port and Service type C (2026-12-14) |
+| Collector | 4317 (OTLP gRPC); 4319 and 4320 (OTLP gRPC, traces only, Deep IPFS bonus) | In-cluster, ClusterIP | Backend on 4317; IPFS node on 4319; verification peer on 4320 | C; port and Service type C (2026-12-14); 4319 and 4320 C (human decision 2026-12-19, `docs/milestones.md` §5.4) |
 | Mimir | 8080 HTTP (remote write `/api/v1/push`, query `/prometheus`) | In-cluster, ClusterIP | Collector (write), Grafana (query) | C (2026-12-14) |
 | Loki | 3100 HTTP (OTLP `/otlp`, query) | In-cluster, ClusterIP | Collector (write), Grafana (query) | C (2026-12-14) |
 | Tempo | 3200 HTTP (query), 4317 OTLP gRPC (ingest) | In-cluster, ClusterIP | Grafana (3200), Collector (4317) | C (2026-12-14) |
@@ -206,11 +206,11 @@ short URL mapping 256Mi (2026-12-16), not bounded by retention: mappings never e
 | The IPFS node joins the public IPFS network through the swarm port so content is retrievable from public gateways by CID | C |
 | If the VM is behind NAT without UPnP / IPv6, the limitation must be explained at evaluation (subject suggests a mobile network or remote server) | C (subject) |
 | External check: open `<CID>` on a public gateway (`ipfs.orbitor.dev`, 2026-12-10; subject 1.2 suggests `inbrowser.link` and the public gateway checker list, which contains `ipfs.orbitor.dev`) from a different device or network; the in-cluster verification peer does not replace this check | C (subject) |
-| The verification peer must not peer directly with the IPFS node; it discovers providers and retrieves content through the external peer network | C |
+| The verification peer must not connect to the IPFS node; it discovers the IPFS node as a provider through the public network and retrieves no content | C (human decision 2026-12-19, MS12 PoC `docs/poc/deep-ipfs.md`) |
 | The verification peer uses an ephemeral repository | C |
 | Verification peer RPC is reachable only from inside the cluster | C |
-| How "no direct peering" is enforced (peering config, network policy, or both) | **D** |
-| Whether two peers in the same VM / NAT observe public-network propagation | **V** — [application.md A7](application.md#11-open-questions) |
+| How "no direct peering" is enforced: all three of a NetworkPolicy allowing egress only to DNS, the Collector and public addresses; `Swarm.AddrFilters` on every private range; mDNS off | C (human decision 2026-12-19, MS12 PoC `docs/poc/deep-ipfs.md`) |
+| Whether two peers in the same VM / NAT observe public-network propagation | Resolved: they observe public provider discovery, not retrieval — [application.md A7](application.md#11-open-questions) |
 
 ## 7. Resource limits, security, RBAC and network policies
 
@@ -239,6 +239,7 @@ before the cgroup limit.
 | Backend | 500m / 4 | 512Mi / 6Gi | `tcpSocket` 8080 | `tcpSocket` 8080 |
 | Frontend | 50m / 200m | 32Mi / 64Mi | `httpGet /` 8080 | same |
 | IPFS node | 200m / 1 | 256Mi / 1Gi | `httpGet /ipfs/bafkqaaa` 8080 (identity CID, no network) | `tcpSocket` 5001 |
+| Verification peer (bonus, DEC-05 in `docs/milestones.md` §5.4) | 100m / 500m | 128Mi / 512Mi | `tcpSocket` 5001 | same |
 | Collector | 100m / 500m | 128Mi / 512Mi | `health_check` extension, `httpGet /` 13133 | same |
 | Mimir | 200m / 1 | 512Mi / 1Gi | `httpGet /ready` 8080 | `tcpSocket` 8080 |
 | Loki | 100m / 500m | 256Mi / 512Mi | `httpGet /ready` 3100 | `tcpSocket` 3100 |
@@ -275,8 +276,8 @@ All three sources are scraped by the collector's Prometheus receiver; pipeline a
 | Component | Depends on |
 |---|---|
 | Backend | IPFS RPC Service, verification peer RPC Service (Deep IPFS bonus), Collector (OTLP); short URL PVC (bonus); Pyroscope if profiling is adopted |
-| IPFS node | IPFS PVC; swarm reachability for public retrieval; Collector if span export is validated |
-| Verification peer (Deep IPFS bonus) | External IPFS peer network; Collector if span export is validated |
+| IPFS node | IPFS PVC; swarm reachability for public retrieval; Collector (traces) |
+| Verification peer (Deep IPFS bonus) | External IPFS peer network; Collector (traces) |
 | Collector | Mimir, Loki, Tempo; RBAC for scraping and metric sources (bonus) |
 | kube-state-metrics (bonus) | Kubernetes API server, RBAC |
 | Grafana | Mimir, Loki, Tempo data sources (Pyroscope if profiling is adopted) |
@@ -285,7 +286,7 @@ All three sources are scraped by the collector's Prometheus receiver; pipeline a
 
 Deployment order in the Makefile (C, 2026-12-12): packages → k3s → namespaces and network policies → Mimir, Loki,
 Tempo → Collector → Grafana → kube-state-metrics and Node Exporter (bonus; their ClusterRoles and bindings are applied
-before the namespace) → IPFS node → backend and frontend → ingress routes. The observability stack comes first
+before the namespace) → IPFS node → verification peer (bonus) → backend and frontend → ingress routes. The observability stack comes first
 so the application records telemetry from its first start.
 
 ## 10. Delivery constraints (subject)

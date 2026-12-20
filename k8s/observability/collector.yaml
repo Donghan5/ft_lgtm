@@ -21,7 +21,11 @@ spec:
         - name: collector
           image: docker.io/otel/opentelemetry-collector-contrib:0.167.0@sha256:f563e1c93442c64c14b6922c9ec92ef611b74af509987e17014e685d64f2b8d0
           args: [--config=/etc/otelcol/collector.yaml]
-          ports: [{name: otlp, containerPort: 4317}, {name: health, containerPort: 13133}]
+          ports:
+            - {name: otlp, containerPort: 4317}
+            - {name: otlp-ipfs, containerPort: 4319}
+            - {name: otlp-peer, containerPort: 4320}
+            - {name: health, containerPort: 13133}
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -42,4 +46,4 @@ kind: Service
 metadata: {name: collector, namespace: observability}
 spec:
   selector: {app: collector, role: server}
-  ports: [{name: otlp, port: 4317}]
+  ports: [{name: otlp, port: 4317}, {name: otlp-ipfs, port: 4319}, {name: otlp-peer, port: 4320}]

@@ -20,7 +20,7 @@ Completion criteria are owned by [`rules/testing.md`](../rules/testing.md) §4; 
 | MS9 | Polyglot Platform (bonus) | C, Rust, Go and AssemblyScript run under the same limits, each with examples and telemetry | Done (2026-12-17): merged into `main` after review; every gate passes on the development VM; one review finding carried over (§3) |
 | MS10 | Social Sharing (bonus) | A persistent short URL opens the IPFS directory of a run | Done (2026-12-17): merged into `main`; share panel checked in a browser by the human; one review finding carried over (§3) |
 | MS11 | Infrastructure Observability (bonus) | The five panels of `observability.md` §5.3 show live data | Done (2026-12-19): merged into `main` after two review cycles (Codex and Gemini); every gate passes on the development VM; MS11-M1–M5 pass (`validation.md` §1.1) |
-| MS12 | Deep IPFS Integration (bonus) | DI1-DI5 pass, then Kubo spans join the application trace | Not started; needs its PoC |
+| MS12 | Deep IPFS Integration (bonus) | DI1-DI5 pass, then Kubo spans join the application trace | In progress (2026-12-20, `bonus/deep-ipfs`): steps A–C done; step D in progress (§5.4 status) |
 | MS13 | Performance Profiling (bonus) | PF1-PF6 pass | Deferred |
 | MS14 | Pre-evaluation (TS8) | Fresh VM: TS8 and every included bonus pass on the submitted revision | Not started |
 
@@ -267,3 +267,66 @@ observations in the PoC results with empty verdicts; syncing approved D values i
 PoC cleanup and the procedures for C1–C6 and MS11-M1 to M5. Blocked (C1–C6 recorded 2026-12-18, so steps E–H are open):
 declaring the NetworkPolicy check passed or working around it; RBAC beyond DEC-06/07 (the PoC Collector's `get` on pods
 and nodes is not carried over); steps I–K, merge, commit and push without approval.
+
+### 5.4 MS12 plan and decisions
+
+Plan written by Codex, approved by the human on 2026-12-19 (DEC-01). Work happens on `bonus/deep-ipfs`, branched from
+`main` at `f8fec8a`. No product change before DI1–DI5 pass and the human approves (TS25).
+
+| Decision | Value |
+|---|---|
+| DEC-01 | Start MS12 on its own branch, with an isolated PoC first (human decision 2026-12-19) |
+| DEC-02 | PoC environment (human decision 2026-12-19): namespace `poc-deep-ipfs` with its own Kubo peers, Collector and Tempo; the existing NetworkPolicies, the product Kubo, its data and hostPort 4001 stay unchanged; DI4 and DI5 run first |
+| DEC-03 | PoC dependencies (human decision 2026-12-19): only the images already pinned in `k8s/` (Kubo v0.43.2, Collector contrib 0.167.0, Tempo 3.1.2); temporary NetworkPolicies inside the PoC namespace; no RBAC; everything removed afterwards (TS22) |
+| DEC-04 | Preventing direct peering: both, a NetworkPolicy and `Swarm.AddrFilters` with mDNS off (human decision 2026-12-19, after DI4) |
+| DEC-05 | Verification peer: an always-on Deployment with an ephemeral repository, RPC 5001 inside the cluster only; requests 100m / 128 Mi, limits 500m / 512 Mi (human decision 2026-12-19) |
+| DEC-06 | Verification bound independent of the execution slots: at most 4 at once, a submission beyond that is not queued and is recorded as `skipped` (human decision 2026-12-19) |
+| DEC-07 | Trace context on every provider discovery RPC; no retrieval (human decision 2026-12-19, specification change) |
+| DEC-08 | Success: the IPFS node's peer ID among the providers within 180 s; every run has a fresh CID, so no cache control (human decision 2026-12-19) |
+| DEC-09 | The backend spans keep the exact list and the log pairing; Kubo spans are checked separately, at least one child of `ipfs.upload`, with no log pairing (human decision 2026-12-19) |
+| DEC-10 | Histogram `ipfs_provider_discovery_duration` in seconds, `result` = `success`, `timeout`, `error`, `skipped`; two Executions panels (p50 / p95 with exemplars, results); verification peer egress to DNS, the Collector and public addresses, ingress 5001 from the backend; Collector OTLP from both Kubo peers; `OTEL_TRACES_SAMPLER=parentbased_always_off` on both (human decision 2026-12-19) |
+
+| Step | Owner | Task | Done when |
+|---|---|---|---|
+| A | Human, Claude | A1–A4: approve the plan, create the branch, record the plan, check VM clock, disk and cluster, research Kubo tracing, peer isolation and Collector compatibility. A5: the human approves the PoC (DEC-02, DEC-03). A6–A9: PoC DI1–DI5 in `poc/deep-ipfs/` on the development VM, then removed, results in `docs/poc/deep-ipfs.md`. A10: the human records the verdicts | Each DI item has a verdict (TS23, TS25) |
+| B | Claude, human | Compare the PoC with `application.md` §8.2 and §11, `infrastructure.md` §6, `observability.md` §3.3; the human decides | DEC-04–10 decided and recorded |
+| C | Claude | Kubo tracing, verification peer and NetworkPolicy, Verifier port and bounded jobs, verification trace with span link, histogram and exemplar, panels, check extensions, README and procedures | `make check` and `make check-failures` cover the new behaviour |
+| D | Claude, human | Gates on the development VM, manual checks MS12-M1 to M5 by the human, Codex and Gemini reviews, PoC removal (TS22), commit, merge and push after approval | The human approves the merge |
+
+Status (2026-12-20), branch `bonus/deep-ipfs`:
+
+- Done: step C; gates on the development VM after the review fixes (`make lint`, `test`, `test-integration`, `deploy`,
+  `check`, `check-failures`, `scan`, all exit 0); Codex and Gemini review, one cycle, every high and med finding
+  applied except the diagram edits (MS14, decision above).
+- Overnight soak on the development network (2026-12-20, 48 fresh C runs, one every 10 min): every run answered
+  success; discovery 44 success, 4 timeout. Successes: median 1.5 s, p95 22 s, max 22 s. The 4 timeouts came in a row
+  in one window of about 30 minutes, with the pods up for over 2 hours and no restart; cause not known yet. No restart;
+  verification peer 90–110 Mi; IPFS node 151 → 238 Mi over 8 h (limit 1 Gi); Tempo storage flat; disk 45 %.
+- Open, at school: (1) the discovery run on the school network, `bash /vagrant/poc/deep-ipfs/discovery.sh 5` then
+  `cleanup.sh` (largest bonus risk); (2) the cause of the timeout window, from the verification traces in Tempo;
+  (3) the manual checks MS12-M1 to M5 (`docs/validation.md` §1.2); (4) PoC removal after (1) (TS22); (5) merge after
+  approval.
+
+Conflicts to settle before the product changes (Codex, 2026-12-19): the smoke check requires the trace's span list to
+equal the backend list and pairs every span with a Loki log (`scripts/check/cluster.sh`), and the application
+Collector receiver and the IPFS NetworkPolicies admit only the backend.
+
+Step A (2026-12-19). A3, development VM: the VM clock is within seconds of the host, but NTP is inactive and the clock is
+not synchronised (an offset of about 80 minutes was seen during the night, not reproduced); disk 13 of 31 GB used
+(44 %); every pod Running. A4, Kubo v0.43.2 at its tag (not yet observed on the VM): traces are off unless
+`OTEL_TRACES_EXPORTER=otlp`; the OTLP protocol defaults to `http/protobuf` in boxo v0.43.0 code (its doc says `grpc`), so
+the gRPC-only Collector receiver needs `OTEL_EXPORTER_OTLP_PROTOCOL=grpc`; the RPC API handler is wrapped by `otelhttp`
+and `cmd/ipfs/kubo/start.go` sets the `autoprop` propagator, so an incoming `traceparent` is expected to be extracted
+(DI2); span names follow `<Component>.<Span>` and are documented as experimental (DI3); `Swarm.AddrFilters` refuses
+connections by remote address before the handshake, while `Peering.Peers` does the opposite (DI4).
+A6–A9 (2026-12-19): PoC run four times on the development VM and removed; observations in `docs/poc/deep-ipfs.md`.
+A10: DI1–DI5 pass, recorded on the human's delegation (2026-12-19, `docs/validation.md` §3).
+Direction (human decision 2026-12-19, after the PoC): MS12 measures propagation as public DHT provider discovery
+latency, by an independent peer with no in-cluster path to the IPFS node (`docs/poc/deep-ipfs.md`).
+Specification change (human decision 2026-12-19): provider discovery only, bound 180 s, enforcement by NetworkPolicy,
+`Swarm.AddrFilters` and mDNS off, metric "public provider discovery latency" (`application.md` §6.1, §8.2, A7;
+`observability.md` §2.1, §3, §3.3, §5; `infrastructure.md` §6; `rules/testing.md` DI4–DI5). Priority for the
+remaining MS12 choices (human, 2026-12-19): whatever makes the bonus most certain to count.
+Diagrams (human decision 2026-12-20): the remaining `.mmd` edits (Kubo span export drawn as validated in
+`infrastructure-flow-chart.mmd` and `observability-flow-chart.mmd`, the panel renamed to public provider discovery latency)
+are made in MS14 together with the PNG regeneration.

@@ -82,11 +82,11 @@ Enforcement by the k3s network policy controller is **C** (human decision 2026-1
 
 | ID | Rule | Level |
 |---|---|---|
-| N1 | The application namespace has a default-deny ingress policy plus explicit allows (ingress controller → frontend / backend / IPFS gateway; backend → IPFS RPC, and verification peer RPC once Deep IPFS is implemented) | MUST |
-| N2 | Backend egress is limited to IPFS RPC, verification peer RPC (Deep IPFS bonus), the Collector and DNS. IPFS node egress is unrestricted (public swarm) | MUST |
-| N3 | Mimir, Loki and Tempo accept ingress only from the Collector (write) and Grafana (query); the Collector accepts OTLP only from in-cluster producers | MUST |
+| N1 | The application namespace has a default-deny ingress policy plus explicit allows (ingress controller → frontend / backend / IPFS gateway; backend → IPFS RPC and verification peer RPC) | MUST |
+| N2 | Backend egress is limited to IPFS RPC, verification peer RPC (Deep IPFS bonus), the Collector and DNS. IPFS node egress is unrestricted (public swarm). Verification peer egress is limited to DNS, its Collector traces receiver and public addresses (no private range) | MUST |
+| N3 | Mimir, Loki and Tempo accept ingress only from the Collector (write) and Grafana (query); the Collector accepts OTLP only from in-cluster producers: the backend on 4317, and each Kubo peer only on its own traces receiver (4319 IPFS node, 4320 verification peer) | MUST |
 
-How the verification peer is prevented from peering directly with the IPFS node remains **D** (`infrastructure.md` §6).
+The verification peer is kept from connecting to the IPFS node by its egress policy, `Swarm.AddrFilters` on every private range and mDNS off (`infrastructure.md` §6) (human decision 2026-12-19, `docs/milestones.md` §5.4).
 
 ## 6. Secrets, data and telemetry
 

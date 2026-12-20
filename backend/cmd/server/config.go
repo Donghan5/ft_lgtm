@@ -35,6 +35,13 @@ const (
 	shortIDRetries      = 3
 	shortURLBusyTimeout = 250 * time.Millisecond
 
+	// Availability verification (application.md §6.1, §8.2; docs/milestones.md §5.4 DEC-06). One provider query is
+	// bounded by discoveryAttempt and followed by discoveryPause.
+	verificationTimeout = 180 * time.Second
+	verificationLimit   = 4
+	discoveryAttempt    = 20 * time.Second
+	discoveryPause      = 2 * time.Second
+
 	readHeaderTimeout = 5 * time.Second
 	readTimeout       = 10 * time.Second
 	writeTimeout      = 40 * time.Second
@@ -66,6 +73,7 @@ type environment struct {
 	goDir             string
 	assemblyScriptDir string
 	ipfsRPCURL        string
+	verificationURL   string
 	shortURLDatabase  string
 	systemLibraryDirs []string
 }
@@ -80,14 +88,15 @@ func readEnvironment() (environment, error) {
 		goDir:             os.Getenv("LGTM_GO_DIR"),
 		assemblyScriptDir: os.Getenv("LGTM_ASSEMBLYSCRIPT_DIR"),
 		ipfsRPCURL:        os.Getenv("LGTM_IPFS_RPC_URL"),
+		verificationURL:   os.Getenv("LGTM_VERIFICATION_PEER_RPC_URL"),
 		shortURLDatabase:  os.Getenv("LGTM_SHORT_URL_DATABASE"),
 		systemLibraryDirs: []string{"/usr/lib", "/usr/lib64"},
 	}
 	if slices.Contains([]string{env.listenAddress, env.workspaceRoot, env.toolchainDir, env.linkCommandFile, env.rustDir,
-		env.goDir, env.assemblyScriptDir, env.ipfsRPCURL, env.shortURLDatabase}, "") {
+		env.goDir, env.assemblyScriptDir, env.ipfsRPCURL, env.verificationURL, env.shortURLDatabase}, "") {
 		return environment{}, errors.New("LGTM_LISTEN_ADDRESS, LGTM_WORKSPACE_ROOT, LGTM_TOOLCHAIN_DIR, " +
-			"LGTM_LINK_COMMAND_FILE, LGTM_RUST_DIR, LGTM_GO_DIR, LGTM_ASSEMBLYSCRIPT_DIR, LGTM_IPFS_RPC_URL and " +
-			"LGTM_SHORT_URL_DATABASE must be set")
+			"LGTM_LINK_COMMAND_FILE, LGTM_RUST_DIR, LGTM_GO_DIR, LGTM_ASSEMBLYSCRIPT_DIR, LGTM_IPFS_RPC_URL, " +
+			"LGTM_VERIFICATION_PEER_RPC_URL and LGTM_SHORT_URL_DATABASE must be set")
 	}
 	return env, nil
 }
@@ -101,6 +110,9 @@ func pipelineConfig(env environment) run.Config {
 		ShortURLTimeout: shortURLTimeout,
 		ShortIDRetries:  shortIDRetries,
 		WorkspaceRoot:   env.workspaceRoot,
+
+		VerificationTimeout: verificationTimeout,
+		VerificationLimit:   verificationLimit,
 	}
 }
 

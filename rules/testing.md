@@ -86,8 +86,8 @@ A requirement is complete (L3) only when every evidence item in its row is satis
 | Traces | Root, compilation, execution and IPFS upload spans; errors marked; code identifier | Tempo through Grafana (TS16): span names, error status on a failing run, `source.hash` on every run including failures, `ipfs.cid` on successful uploads | A |
 | Traces | An error of a failing service is marked too, e.g. IPFS being down (subject 1.2) | `make check-failures`: with Kubo stopped, only the `ipfs.upload` span has the error status | A |
 | Metrics | Successful, failed and total executions | Mimir through Grafana (TS16): values change by the expected delta across the smoke runs | A |
-| Dashboards | Dashboard 1 (3 panels, 2 by language, 2 for short URLs), Dashboard 2 (4 panels) | Dashboards provisioned (A); every panel shows data (M) | A + M |
-| Correlation | "Logs for this span"; exemplar on a duration graph opens the trace | Through Grafana (TS16): every span of the smoke traces has a log record with its span ID, and an exemplar of the duration histogram leads to its trace (A); both clicked in Grafana (M) | A + M |
+| Dashboards | Dashboard 1 (3 panels, 2 by language, 2 for short URLs, 2 for Deep IPFS verification), Dashboard 2 (4 panels) | Dashboards provisioned (A); every panel shows data (M) | A + M |
+| Correlation | "Logs for this span"; exemplar on a duration graph opens the trace | Through Grafana (TS16): every backend span of the smoke traces has a log record with its span ID (Kubo spans have no log record and are checked apart: at least one IPFS node span is a child of `ipfs.upload`, DEC-09, 2026-12-19), and an exemplar of the duration histogram leads to its trace (A); both clicked in Grafana (M) | A + M |
 | Stack | Grafana, Loki, Tempo, Mimir and OpenTelemetry Collector deployed | All five workloads Ready | A |
 | Constraints | No cloud services; everything runs inside the VM | Manual checklist | M |
 | Delivery | Repository contains Makefile, README, manifests and configuration, frontend and backend source, dashboards | Manual checklist (`infrastructure.md` §10) | M |
@@ -133,8 +133,8 @@ Integrations drawn in the Mermaid diagrams are not validated by being drawn.
 | DI1 | Kubo exports OTLP spans through the Collector; they are visible in Tempo |
 | DI2 | An add RPC carrying `traceparent` produces Kubo spans with the same trace ID, as children of the application `ipfs upload` span |
 | DI3 | Inventory of the Kubo spans that actually exist (add, pin, blockstore, routing, retrieval); documents and dashboards reference only observed spans |
-| DI4 | The verification peer is never directly connected to the IPFS node during measurement (peer list); the result decides the enforcement mechanism (`infrastructure.md` §6, **D**) |
-| DI5 | What same-VM / same-NAT peers measure is recorded (A7). The metric and panel are labelled "independent in-cluster peer retrieval latency", never "global propagation time" |
+| DI4 | The verification peer has no connection to the IPFS node before discovery completes (peer list) and no in-cluster path to it (`infrastructure.md` §6) |
+| DI5 | The verification peer finds the IPFS node as a provider through public routing within the bound (`application.md` §6.1). The metric and panel are labelled "public provider discovery latency", never retrieval or "global propagation time" |
 
 ### 6.2 Performance Profiling (pinned Wasmtime version)
 

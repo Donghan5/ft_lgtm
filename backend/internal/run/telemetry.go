@@ -46,9 +46,11 @@ const (
 type CleanupResource string
 
 const (
-	CleanupWorkspace     CleanupResource = "workspace"
-	CleanupKuboResponse  CleanupResource = "kubo_response"
-	CleanupShortURLStore CleanupResource = "short_url_store"
+	CleanupWorkspace    CleanupResource = "workspace"
+	CleanupKuboResponse CleanupResource = "kubo_response"
+	// CleanupVerificationResponse is a verification peer response that failed to close.
+	CleanupVerificationResponse CleanupResource = "verification_response"
+	CleanupShortURLStore        CleanupResource = "short_url_store"
 )
 
 const (
@@ -105,6 +107,7 @@ type instruments struct {
 	uploads         metric.Int64Counter
 	shortURLs       metric.Int64Counter
 	resolutions     metric.Int64Counter
+	discoveries     metric.Float64Histogram
 	cleanupFailures CleanupCounter
 }
 
@@ -128,7 +131,11 @@ func newInstruments(telemetry Telemetry) (instruments, error) {
 		metric.WithDescription("Short URL generations for uploaded runs"))
 	resolutions, resolutionsErr := meter.Int64Counter("short_url_resolutions", metric.WithUnit("{resolution}"),
 		metric.WithDescription("Resolutions of GET /s/<short_id>"))
-	if err := errors.Join(executionsErr, rejectionsErr, slotsErr, uploadsErr, shortURLsErr, resolutionsErr); err != nil {
+	discoveries, discoveriesErr := meter.Float64Histogram("ipfs_provider_discovery_duration", metric.WithUnit("s"),
+		metric.WithDescription("Public provider discovery latency of uploaded runs, by result"),
+		metric.WithExplicitBucketBoundaries(verificationBuckets...))
+	if err := errors.Join(executionsErr, rejectionsErr, slotsErr, uploadsErr, shortURLsErr, resolutionsErr,
+		discoveriesErr); err != nil {
 		return instruments{}, fmt.Errorf("create instruments: %w", err)
 	}
 	return instruments{
@@ -139,6 +146,7 @@ func newInstruments(telemetry Telemetry) (instruments, error) {
 		uploads:         uploads,
 		shortURLs:       shortURLs,
 		resolutions:     resolutions,
+		discoveries:     discoveries,
 		cleanupFailures: telemetry.CleanupFailures,
 	}, nil
 }

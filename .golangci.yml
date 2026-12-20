@@ -66,6 +66,7 @@ linters:
             - {pkg: ft_lgtm/backend/internal/wasm, desc: "core imports no adapter; wire adapters in cmd/server"}
             - {pkg: ft_lgtm/backend/internal/ipfs, desc: "core imports no adapter; wire adapters in cmd/server"}
             - {pkg: ft_lgtm/backend/internal/shorturl, desc: "core imports no adapter; wire adapters in cmd/server"}
+            - {pkg: ft_lgtm/backend/internal/verify, desc: "core imports no adapter; wire adapters in cmd/server"}
         httpapi:
           files: ["**/internal/httpapi/**"]
           deny:
@@ -73,12 +74,14 @@ linters:
             - {pkg: ft_lgtm/backend/internal/wasm, desc: "httpapi imports internal/run only, never adapters"}
             - {pkg: ft_lgtm/backend/internal/ipfs, desc: "httpapi imports internal/run only, never adapters"}
             - {pkg: ft_lgtm/backend/internal/shorturl, desc: "httpapi imports internal/run only, never adapters"}
+            - {pkg: ft_lgtm/backend/internal/verify, desc: "httpapi imports internal/run only, never adapters"}
         compiler:
           files: ["**/internal/compiler/**"]
           deny:
             - {pkg: ft_lgtm/backend/internal/wasm, desc: "adapters never import each other; connect them in cmd/server"}
             - {pkg: ft_lgtm/backend/internal/ipfs, desc: "adapters never import each other; connect them in cmd/server"}
             - {pkg: ft_lgtm/backend/internal/shorturl, desc: "adapters never import each other; connect them in cmd/server"}
+            - {pkg: ft_lgtm/backend/internal/verify, desc: "adapters never import each other; connect them in cmd/server"}
             - {pkg: ft_lgtm/backend/internal/httpapi, desc: "adapters never import the delivery package"}
         wasm:
           files: ["**/internal/wasm/**"]
@@ -86,6 +89,7 @@ linters:
             - {pkg: ft_lgtm/backend/internal/compiler, desc: "adapters never import each other; connect them in cmd/server"}
             - {pkg: ft_lgtm/backend/internal/ipfs, desc: "adapters never import each other; connect them in cmd/server"}
             - {pkg: ft_lgtm/backend/internal/shorturl, desc: "adapters never import each other; connect them in cmd/server"}
+            - {pkg: ft_lgtm/backend/internal/verify, desc: "adapters never import each other; connect them in cmd/server"}
             - {pkg: ft_lgtm/backend/internal/httpapi, desc: "adapters never import the delivery package"}
         ipfs:
           files: ["**/internal/ipfs/**"]
@@ -93,6 +97,7 @@ linters:
             - {pkg: ft_lgtm/backend/internal/compiler, desc: "adapters never import each other; connect them in cmd/server"}
             - {pkg: ft_lgtm/backend/internal/wasm, desc: "adapters never import each other; connect them in cmd/server"}
             - {pkg: ft_lgtm/backend/internal/shorturl, desc: "adapters never import each other; connect them in cmd/server"}
+            - {pkg: ft_lgtm/backend/internal/verify, desc: "adapters never import each other; connect them in cmd/server"}
             - {pkg: ft_lgtm/backend/internal/httpapi, desc: "adapters never import the delivery package"}
         shorturl:
           files: ["**/internal/shorturl/**"]
@@ -100,6 +105,15 @@ linters:
             - {pkg: ft_lgtm/backend/internal/compiler, desc: "adapters never import each other; connect them in cmd/server"}
             - {pkg: ft_lgtm/backend/internal/wasm, desc: "adapters never import each other; connect them in cmd/server"}
             - {pkg: ft_lgtm/backend/internal/ipfs, desc: "adapters never import each other; connect them in cmd/server"}
+            - {pkg: ft_lgtm/backend/internal/verify, desc: "adapters never import each other; connect them in cmd/server"}
+            - {pkg: ft_lgtm/backend/internal/httpapi, desc: "adapters never import the delivery package"}
+        verify:
+          files: ["**/internal/verify/**"]
+          deny:
+            - {pkg: ft_lgtm/backend/internal/compiler, desc: "adapters never import each other; connect them in cmd/server"}
+            - {pkg: ft_lgtm/backend/internal/wasm, desc: "adapters never import each other; connect them in cmd/server"}
+            - {pkg: ft_lgtm/backend/internal/ipfs, desc: "adapters never import each other; connect them in cmd/server"}
+            - {pkg: ft_lgtm/backend/internal/shorturl, desc: "adapters never import each other; connect them in cmd/server"}
             - {pkg: ft_lgtm/backend/internal/httpapi, desc: "adapters never import the delivery package"}
   exclusions:
     generated: strict

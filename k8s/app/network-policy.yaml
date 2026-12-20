@@ -1,5 +1,6 @@
 # rules/security.md N1, N2: default-deny ingress with explicit allows; backend egress only to the IPFS RPC, the
-# Collector and DNS. IPFS node egress stays open (public swarm).
+# verification peer RPC, the Collector and DNS. IPFS node egress stays open (public swarm); the verification peer's is
+# limited to DNS, its Collector receiver and public addresses (infrastructure.md §6).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -37,6 +38,9 @@ spec:
         - podSelector: {matchLabels: {app: ipfs}}
       ports: [{port: 5001}]
     - to:
+        - podSelector: {matchLabels: {app: verification-peer}}
+      ports: [{port: 5001}]
+    - to:
         - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: observability}}
           podSelector: {matchLabels: {app: collector}}
       ports: [{port: 4317}]
@@ -62,3 +66,27 @@ spec:
         - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}
           podSelector: {matchLabels: {app.kubernetes.io/name: traefik}}
       ports: [{port: 8080}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: verification-peer, namespace: app}
+spec:
+  podSelector: {matchLabels: {app: verification-peer}}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector: {matchLabels: {app: backend}}
+      ports: [{port: 5001}]
+  egress:
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}
+          podSelector: {matchLabels: {k8s-app: kube-dns}}
+      ports: [{port: 53, protocol: UDP}, {port: 53, protocol: TCP}]
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: observability}}
+          podSelector: {matchLabels: {app: collector}}
+      ports: [{port: 4320}]
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, 127.0.0.0/8]

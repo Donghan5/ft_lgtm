@@ -1,6 +1,6 @@
 #!/bin/bash
 # make check-failures: stops one dependency at a time in the cluster, checks the specified behaviour through the ingress
-# and Grafana, and restores it (docs/milestones.md §4, F17 and F18). Run it after make check, never at the same time.
+# and Grafana, and restores it (docs/milestones.md §4, F17 and F18; §5.4 for the verification peer). Run it after make check, never at the same time.
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 source scripts/gate.sh
@@ -174,6 +174,7 @@ kubo_stopped() {
   step "F17 restore: signals of the new run reach Grafana" wait_for_signals "$(now)" kubo_back
   step "F17 restore: counted as a successful execution, upload and short URL" counters_changed "$down" "$(counters)" \
     '$d == {"executions success": 1, "uploads success": 1, "short_urls success": 1}'
+  step "F17 restore: Kubo spans of the restarted node join its trace (DI2)" kubo_joins_the_upload kubo_back
 }
 
 # Nothing is expected of the telemetry of the outage itself: it may be dropped (observability.md §8).
@@ -199,18 +200,30 @@ collector_stopped() {
     '$d == {"executions success": 1, "uploads success": 1, "short_urls success": 1}'
   step "F18 restore: its trace has every stage" trace_matches collector_back "$SUCCESS_STAGES" ""
   step "F18 restore: every span has its log record" logs_match collector_back
+  step "F18 restore: Kubo spans join its trace again (DI2)" kubo_joins_the_upload collector_back
+}
+
+# The verification runs after the response and never changes it (application.md §8.2, DEC-06). Counting the outage as a
+# timeout takes the 180 s bound and is checked by hand (docs/validation.md MS12-M5) and by the backend tests.
+verification_peer_stopped() {
+  step "verification peer inject: stopped" stop_workload app verification-peer verification-peer-rpc || return 1
+  name_run success verifier_down
+  step "verification peer down: a run succeeds and is shared" timed_run_returns verifier_down "$RUN_SUCCEEDS"
+  step "verification peer down: its short URL redirects" short_url_redirects verifier_down
+  step "verification peer restore: Ready" restore_stopped
 }
 
 main() {
   step "app/ipfs has its one replica Ready" has_one_replica app ipfs || finish
   step "observability/collector has its one replica Ready" has_one_replica observability collector || finish
+  step "app/verification-peer has its one replica Ready" has_one_replica app verification-peer || finish
   SEARCH_START=$(date +%s)
   BACKEND_START=$(counter_window_start) || { step "read the backend container start time" false; finish; }
   wait_until_after "$BACKEND_START"
   name_run success baseline
   step "before any failure: a run succeeds" timed_run_returns baseline "$RUN_SUCCEEDS" || finish
   step "before any failure: its directory is on the gateway" gateway_holds_the_run baseline || finish
-  kubo_stopped && collector_stopped
+  kubo_stopped && collector_stopped && verification_peer_stopped
   finish
 }
 

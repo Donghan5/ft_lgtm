@@ -228,7 +228,7 @@ One sandbox configuration is shared by all languages. No capability is granted u
 | Busy | Timeout → "service busy" response; no slot held, no workspace created | C |
 | Workspace | Created after slot acquisition; holds source and build artifacts | C |
 | Cleanup | On every path after slot acquisition (compilation error, runtime error, IPFS failure, short URL success or failure): delete workspace and release slot **before** building the response | C |
-| Background work | Availability verification (§8.2, bonus) runs as a bounded background task outside the response path; profile export: §10 | C; relation to the execution slot **D** |
+| Background work | Availability verification (§8.2, bonus) runs as a bounded background task outside the response path; profile export: §10 | C; independent of the execution slots: at most 4 at once, a fifth is not queued and is recorded as `skipped` (human decision 2026-12-19, `docs/milestones.md` §5.4) |
 | Replicas | Single backend replica; the semaphore is process-local | C — see [infrastructure.md §3](infrastructure.md#3-workloads) |
 
 ### 6.1 Timeouts
@@ -246,7 +246,7 @@ Values are configuration with defaults, not hard-coded constants.
 | Short URL generation (bonus) | 1 s | Bound the whole stage, retries included (C, 2026-12-16) | Partial success (short URL unavailable) |
 | Short URL resolution (bonus) | 1 s | Bound the lookup of `GET /s/<short_id>` (C, 2026-12-16) | 503 (§9.3) |
 | HTTP request (`POST /api/run`) | 35 s | Bound the whole synchronous request | Internal error |
-| Availability verification (bonus) | 30 s | Bound the asynchronous availability check | Verification failure recorded |
+| Availability verification (bonus) | 180 s | Bound the asynchronous provider discovery (human decision 2026-12-19, MS12 PoC `docs/poc/deep-ipfs.md`) | Verification failure recorded |
 
 | Rule | Status |
 |---|---|
@@ -293,18 +293,19 @@ public-gateway requirement is validated by the manual external check ([infrastru
 | Item | Specification | Status |
 |---|---|---|
 | Trigger | Bounded background task started only after the directory upload and pin succeeded | C |
-| Steps | Record start time → provider discovery via independent peer → content retrieval via independent peer | C |
-| Trace context | Propagated with the content retrieval RPC; telemetry in [observability.md §3](observability.md#3-traces) | C; propagation on the discovery RPC **D** |
-| Result | Retrieved before timeout (§6.1) → record availability latency; timeout or failure → record verification failure | C |
+| Steps | Record start time → provider discovery via the independent peer, repeated until the IPFS node's peer ID is returned or the bound (§6.1) expires. No content retrieval: a fresh CID has no other holder, so retrieval needs a connection to the IPFS node | C (human decision 2026-12-19, MS12 PoC `docs/poc/deep-ipfs.md`) |
+| Trace context | Propagated with each provider discovery RPC; telemetry in [observability.md §3](observability.md#3-traces) | C (human decision 2026-12-19, MS12 PoC `docs/poc/deep-ipfs.md`) |
+| Result | IPFS node found as provider before timeout (§6.1) → record provider discovery latency; timeout or failure → record verification failure | C (human decision 2026-12-19, MS12 PoC `docs/poc/deep-ipfs.md`) |
 | Isolation | Never changes the execution result or the API response | C |
-| Bound | Background task is bounded | C; bound type and value **D** |
-| Peer | Independent Kubo peer without direct peering to the IPFS node | C — see [infrastructure.md §6](infrastructure.md#6-ipfs-network-exposure-and-verification-peer-isolation) |
-| Meaning of measured latency | Whether retrieval through the in-cluster peer represents propagation through the public network — single source for this question: A7 | **V** |
+| Bound | Background task is bounded: at most 4 at once, never queued, 180 s each | C (human decision 2026-12-19, `docs/milestones.md` §5.4) |
+| Peer | Independent Kubo peer with no connection to the IPFS node before discovery completes and no in-cluster path to it | C — see [infrastructure.md §6](infrastructure.md#6-ipfs-network-exposure-and-verification-peer-isolation) |
+| Meaning of measured latency | Public provider discovery latency: the time until an independent peer finds the IPFS node as a provider through public routing (the DHT and the delegated HTTP router). Not retrieval time, not global propagation time — single source for this question: A7 | C (human decision 2026-12-19, MS12 PoC `docs/poc/deep-ipfs.md`) |
 
 ### 8.3 Deep IPFS Integration (bonus)
 
 Linking Kubo internal spans to application traces relies on Kubo accepting propagated trace context and exporting
-its own spans. Both are version-specific and **V**. Telemetry details: [observability.md §3.3](observability.md#33-deep-ipfs-integration).
+its own spans. Both are version-specific: C for Kubo v0.43.2 (DI1–DI5 pass 2026-12-19, `docs/validation.md` §3); a Kubo
+upgrade repeats the check. Telemetry details: [observability.md §3.3](observability.md#33-deep-ipfs-integration).
 
 ## 9. Short URLs (bonus)
 
@@ -361,10 +362,10 @@ This table is the single source for profiling failure isolation.
 | A1 | Which WASI runtime is used | Resolved → Wasmtime (§1.1) |
 | A2 | Toolchains, WASM targets and versions per language, including AssemblyScript WASI bridging | C: resolved → §4, §4.1 (C, 2026-12-10), §4.3 (Rust, Go, AssemblyScript, 2026-12-16) |
 | A3 | `POST /api/run` schema and HTTP status mapping. Requirements from `DESIGN.md`: distinguish limit types (time, memory, output) and runtime exit code; stdout and stderr separately with a truncation flag; diagnostics in a form that does not preclude per-line editor markers | C: resolved → §3.2, §3.3 (2026-12-13) |
-| A4 | Slot count, verification bound, short ID length and retry limit (timeouts resolved → §6.1) | Slot count C: 4 (§6, 2026-12-13); short ID length and retry limit C: 10 characters, 3 retries (§9.1, 2026-12-16); verification bound **D** (bonus) |
+| A4 | Slot count, verification bound, short ID length and retry limit (timeouts resolved → §6.1) | Slot count C: 4 (§6, 2026-12-13); short ID length and retry limit C: 10 characters, 3 retries (§9.1, 2026-12-16); verification bound C: at most 4 at once, never queued; 180 s each (§6.1, human decision 2026-12-19) |
 | A5 | Code identifier in traces for executions that never produce a CID | Resolved → [observability.md §3.4](observability.md#34-source-code-identification) |
 | A6 | Guest profiling feasibility and overhead within the 5 s / 10 MB limits, including whether the Wasmtime Go bindings expose the guest profiler | **V** |
-| A7 | Whether availability latency measured from the in-cluster peer reflects public-network propagation | **V** |
+| A7 | Whether availability latency measured from the in-cluster peer reflects public-network propagation | C: resolved → the peer measures public provider discovery, not retrieval (§8.2) (human decision 2026-12-19, MS12 PoC `docs/poc/deep-ipfs.md`) |
 | A8 | How the Wasmtime Go bindings enforce the 10 kB output cap during writes | C: resolved → the host replaces `fd_write` with its own implementation, which counts bytes across stdout and stderr and traps beyond the cap (`poc/wasmtime-go/`, tested with 10 kB as 10,240 bytes; status approved 2026-12-11) |
 | A9 | Whether epoch interruption terminates a guest blocked in a host call; otherwise an outer wall-clock watchdog is required | C: resolved → epochs do not interrupt a blocked host call, but no tested call of the 14 imports allowed by [`rules/security.md`](../../rules/security.md) I1 blocked in the §5 configuration (stdin not inherited, `fd_write` replaced as in A8): every tested loop, 12 at a time included, ended within 5.3 s. No separate watchdog: the parent process kills a child that misses its deadline (§5). Re-test if I1, A8 or the stdin setting changes (`poc/wasmtime-go/`, not tested in the backend container; status approved 2026-12-11) |
 | A10 | How the runtime initialization timeout is enforced, since host-side module compilation is not covered by epoch interruption | C: resolved → run in a child process and kill it on expiry (§5, 2026-12-10) |

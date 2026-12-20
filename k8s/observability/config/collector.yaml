@@ -5,6 +5,16 @@ receivers:
     protocols:
       grpc:
         endpoint: 0.0.0.0:4317
+  # Kubo traces only (observability.md §3.3), one port per peer: both report service.name "Kubo", so the receiver tells
+  # them apart, and neither can send logs or metrics.
+  otlp/ipfs:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4319
+  otlp/verification-peer:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4320
   # Series and labels allowed by observability.md §2.3 (docs/milestones.md §5.3 DEC-02), every 15 s (DEC-08).
   # Pod-level cAdvisor series (container "" or the pause container "POD") collide with the container series once id,
   # name and image are dropped, so they go first. A Deployment condition keeps only its status="true" series, whose value
@@ -53,6 +63,12 @@ processors:
   attributes/source:
     actions:
       - {key: source, value: application, action: upsert}
+  resource/ipfs:
+    attributes:
+      - {key: service.name, value: ipfs, action: upsert}
+  resource/verification-peer:
+    attributes:
+      - {key: service.name, value: verification-peer, action: upsert}
   # The scrape_* series of each target are added after metric_relabel_configs, so the allow-list does not reach them.
   filter/scrape:
     error_mode: propagate
@@ -94,6 +110,14 @@ service:
     traces:
       receivers: [otlp]
       processors: [memory_limiter, batch]
+      exporters: [otlp/tempo]
+    traces/ipfs:
+      receivers: [otlp/ipfs]
+      processors: [memory_limiter, resource/ipfs, batch]
+      exporters: [otlp/tempo]
+    traces/verification-peer:
+      receivers: [otlp/verification-peer]
+      processors: [memory_limiter, resource/verification-peer, batch]
       exporters: [otlp/tempo]
     logs:
       receivers: [otlp]

@@ -42,6 +42,12 @@ spec:
       containers:
         - name: kubo
           image: docker.io/ipfs/kubo:v0.43.2@sha256:31b965f24ee47e3cb3832a5e3973f5102dd643932a9621a8c2fd7dbe5a0a799b
+          env:
+            # Kubo spans only under a sampled application parent (observability.md §3.3).
+            - {name: OTEL_TRACES_EXPORTER, value: otlp}
+            - {name: OTEL_EXPORTER_OTLP_PROTOCOL, value: grpc}
+            - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://collector.observability.svc.cluster.local:4319"}
+            - {name: OTEL_TRACES_SAMPLER, value: parentbased_always_off}
           ports:
             - {name: swarm-tcp, containerPort: 4001, hostPort: 4001, protocol: TCP}
             - {name: swarm-udp, containerPort: 4001, hostPort: 4001, protocol: UDP}

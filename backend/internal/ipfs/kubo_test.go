@@ -219,3 +219,69 @@ func TestUploadPropagatesTraceContext(t *testing.T) {
 		t.Fatalf("traceparent = %q, want %q", header, want)
 	}
 }
+
+func TestPeerIDIsReadOnceAndKept(t *testing.T) {
+	calls := 0
+	kubo := newTestKubo(t, func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		if r.Method != http.MethodPost || r.URL.Path != idPath {
+			t.Errorf("request %s %s; want POST %s", r.Method, r.URL.Path, idPath)
+		}
+		writeBody(t, w, `{"ID":"12D3KooWnode","Addresses":[]}`)
+	})
+	for range 2 {
+		id, err := kubo.PeerID(t.Context())
+		if err != nil || id != "12D3KooWnode" {
+			t.Fatalf("PeerID() = %q, %v; want 12D3KooWnode", id, err)
+		}
+	}
+	if calls != 1 {
+		t.Fatalf("id called %d times; want 1", calls)
+	}
+}
+
+func TestPeerIDWaitingForAnotherCallEndsWithItsContext(t *testing.T) {
+	arrived, release := make(chan struct{}), make(chan struct{})
+	kubo := newTestKubo(t, func(w http.ResponseWriter, _ *http.Request) {
+		close(arrived)
+		<-release
+		writeBody(t, w, `{"ID":"12D3KooWnode"}`)
+	})
+	first := make(chan error, 1)
+	go func() {
+		_, err := kubo.PeerID(context.Background())
+		first <- err
+	}()
+	<-arrived
+	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+	defer cancel()
+	if _, err := kubo.PeerID(ctx); !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("PeerID() while another call reads the ID = %v; want its own deadline", err)
+	}
+	close(release)
+	if err := <-first; err != nil {
+		t.Fatalf("first PeerID() = %v", err)
+	}
+}
+
+func TestPeerIDFailuresAreNotKept(t *testing.T) {
+	responses := []func(http.ResponseWriter){
+		func(w http.ResponseWriter) { w.WriteHeader(http.StatusInternalServerError) },
+		func(w http.ResponseWriter) { writeBody(t, w, `{"ID":""}`) },
+		func(w http.ResponseWriter) { writeBody(t, w, `not json`) },
+		func(w http.ResponseWriter) { writeBody(t, w, `{"ID":"12D3KooWnode"}`) },
+	}
+	calls := 0
+	kubo := newTestKubo(t, func(w http.ResponseWriter, _ *http.Request) {
+		responses[calls](w)
+		calls++
+	})
+	for range 3 {
+		if id, err := kubo.PeerID(t.Context()); err == nil {
+			t.Fatalf("PeerID() = %q; want an error", id)
+		}
+	}
+	if id, err := kubo.PeerID(t.Context()); err != nil || id != "12D3KooWnode" {
+		t.Fatalf("PeerID() = %q, %v; want 12D3KooWnode after the failures", id, err)
+	}
+}

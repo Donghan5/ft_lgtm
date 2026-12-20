@@ -41,9 +41,9 @@ flowchart TB
     Ingress -->|"grafana.lgtm.local"| Graf
 
     BE -->|"RPC + trace context"| Kubo
-    BE -->|"RPC: discover and retrieve by CID<br/>trace context on retrieval"| Peer
+    BE -->|"RPC: discover providers by CID<br/>trace context on discovery"| Peer
     Kubo <-->|"P2P swarm"| Ext
-    Peer <-->|"P2P discovery and retrieval"| Ext
+    Peer <-->|"P2P provider discovery (public routing only)"| Ext
 
     BE -->|OTLP| Col
     Kubo -.->|"OTLP spans,<br/>version-specific, to validate"| Col

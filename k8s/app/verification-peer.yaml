@@ -1,0 +1,72 @@
+# Verification peer (application.md §8.2; infrastructure.md §3, §6; docs/milestones.md §5.4 DEC-05): an independent Kubo
+# peer with an ephemeral repository. It finds the IPFS node as a provider through public routing only: every private
+# address is refused before the handshake and mDNS is off, and its NetworkPolicy allows no in-cluster egress except DNS
+# and the Collector. RPC 5001 is reachable from the backend only.
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: verification-peer-init, namespace: app}
+data:
+  isolate.sh: |
+    ipfs config --json Swarm.AddrFilters '[
+      "/ip4/10.0.0.0/ipcidr/8", "/ip4/172.16.0.0/ipcidr/12", "/ip4/192.168.0.0/ipcidr/16",
+      "/ip4/100.64.0.0/ipcidr/10", "/ip4/169.254.0.0/ipcidr/16", "/ip4/127.0.0.0/ipcidr/8"
+    ]'
+    ipfs config --json Discovery.MDNS.Enabled false
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: verification-peer, namespace: app}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: verification-peer}}
+  template:
+    # role: the Service selects one label beyond the NetworkPolicies' (rules/testing.md TS19).
+    metadata: {labels: {app: verification-peer, role: server}}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10100
+        runAsGroup: 10100
+        fsGroup: 10100
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: kubo
+          image: docker.io/ipfs/kubo:v0.43.2@sha256:31b965f24ee47e3cb3832a5e3973f5102dd643932a9621a8c2fd7dbe5a0a799b
+          env:
+            # Kubo spans only under a sampled application parent (observability.md §3.3).
+            - {name: OTEL_TRACES_EXPORTER, value: otlp}
+            - {name: OTEL_EXPORTER_OTLP_PROTOCOL, value: grpc}
+            - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://collector.observability.svc.cluster.local:4320"}
+            - {name: OTEL_TRACES_SAMPLER, value: parentbased_always_off}
+          ports:
+            - {name: swarm, containerPort: 4001}
+            - {name: rpc, containerPort: 5001}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: 500m, memory: 512Mi}
+          readinessProbe: {tcpSocket: {port: 5001}, periodSeconds: 5}
+          livenessProbe: {tcpSocket: {port: 5001}, periodSeconds: 10, failureThreshold: 6}
+          volumeMounts:
+            - {name: repo, mountPath: /data/ipfs}
+            - {name: tmp, mountPath: /tmp}
+            - {name: init, mountPath: /container-init.d, readOnly: true}
+      volumes:
+        - name: repo
+          emptyDir: {sizeLimit: 512Mi}
+        - name: tmp
+          emptyDir: {sizeLimit: 64Mi}
+        - name: init
+          configMap: {name: verification-peer-init}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: verification-peer-rpc, namespace: app}
+spec:
+  selector: {app: verification-peer, role: server}
+  ports: [{name: rpc, port: 5001}]

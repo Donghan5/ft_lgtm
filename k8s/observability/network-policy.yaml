@@ -21,6 +21,15 @@ spec:
         - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: app}}
           podSelector: {matchLabels: {app: backend}}
       ports: [{port: 4317}]
+    # Kubo traces (observability.md §3.3): each peer reaches only its own traces receiver.
+    - from:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: app}}
+          podSelector: {matchLabels: {app: ipfs}}
+      ports: [{port: 4319}]
+    - from:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: app}}
+          podSelector: {matchLabels: {app: verification-peer}}
+      ports: [{port: 4320}]
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy

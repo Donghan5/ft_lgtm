@@ -38,6 +38,7 @@ spec:
             - {name: LGTM_LISTEN_ADDRESS, value: ":8080"}
             - {name: LGTM_WORKSPACE_ROOT, value: /tmp/workspaces}
             - {name: LGTM_IPFS_RPC_URL, value: "http://ipfs-rpc:5001"}
+            - {name: LGTM_VERIFICATION_PEER_RPC_URL, value: "http://verification-peer-rpc:5001"}
             - {name: LGTM_SHORT_URL_DATABASE, value: /data/short-urls.db}
             - {name: OTEL_SERVICE_NAME, value: backend}
             - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://collector.observability.svc.cluster.local:4317"}

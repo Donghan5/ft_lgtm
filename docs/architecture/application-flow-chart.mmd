@@ -54,7 +54,7 @@ flowchart TD
     Short <-->|"insert, unique short ID"| DB
     Short -->|"short URL or unavailable"| Cleanup
     Upload -.->|"upload succeeded: CID,<br/>bounded background task"| Verify
-    Verify -.->|"RPC: discover and retrieve by CID<br/>trace context on retrieval"| Peer
+    Verify -.->|"RPC: discover providers by CID<br/>trace context on discovery"| Peer
     Cleanup --> Respond
     Respond -->|"success / partial success / failure"| View
 

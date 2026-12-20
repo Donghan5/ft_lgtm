@@ -117,6 +117,6 @@ Prose does not guarantee compliance. Current state of the main rules:
 | Tag | Content |
 |---|---|
 | `[DONE]` | Result / Verification / Remaining issues; also the final task summary (`agent-workflow.md` §8) |
-| `[DECISION]` | Issue / Options / Recommendation |
+| `[DECISION]` | Issue / Options, each with its trade-off (what it gains, what it costs) / Recommendation |
 | `[BLOCKER]` | Cause / Impact / Required action |
 | `[RISK]` | Risk / Impact / Mitigation |

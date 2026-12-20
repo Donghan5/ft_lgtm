@@ -8,7 +8,7 @@ source scripts/check/cluster.sh
 readonly INGRESS_ADDRESS=192.168.56.10
 readonly HOSTNAMES=(lgtm.local grafana.lgtm.local ipfs.lgtm.local)
 readonly NAMESPACES=(app observability)
-readonly APP_WORKLOADS=(ipfs backend frontend)
+readonly APP_WORKLOADS=(ipfs verification-peer backend frontend)
 readonly OBSERVABILITY_WORKLOADS=(mimir loki tempo collector grafana kube-state-metrics daemonset/node-exporter)
 readonly EXAMPLES=frontend/src/examples
 # The eight runs of the TS16 counter delta by the stage that ends them. Every other run adds to the counters, so it
@@ -157,7 +157,7 @@ resolutions_are_counted() {
 # The three dashboards are provisioned with their panels (rules/testing.md §4, Dashboards row).
 dashboards_are_provisioned() {
   jq -se 'map(select(.kind == "dashboard")) | map({key: .uid, value: (.body.dashboard.panels // [] | length)})
-    | from_entries == {"ft-lgtm-executions": 7, "ft-lgtm-traces": 4, "ft-lgtm-infrastructure": 5}' \
+    | from_entries == {"ft-lgtm-executions": 9, "ft-lgtm-traces": 4, "ft-lgtm-infrastructure": 5}' \
     "$work/telemetry.jsonl" >/dev/null
 }
 
@@ -327,12 +327,52 @@ deny_tests() {
   step "N2 control: backend-labeled probe -> Collector (gRPC), DNS" probe_reaches app as-backend "$collector" \
     --http2-prior-knowledge
   step "TS19: the backend-labeled probe is not a backend Service endpoint" probe_is_not_an_endpoint app as-backend backend
+  verification_peer_deny_tests "$rpc" "$collector"
   for name in mimir:8080 loki:3100 tempo:3200; do
     step "N3 deny: unlabeled probe -> ${name%%:*}" probe_blocked app plain \
       "http://${name%%:*}.observability.svc.cluster.local:${name#*:}/"
   done
   step "N3 control: Grafana data source health for Mimir, Loki, Tempo (TS16 Job)" datasources_are_healthy
   exporter_deny_tests
+}
+
+# curl reached a port that does not speak HTTP, such as the Kubo swarm port: an empty or broken reply, not a block.
+probe_connects() {
+  local status
+  status=$(probe_exit "$@")
+  [[ $status == 52 || $status == 56 || $status == 0 ]] || { echo "      $3: curl exit $status, want a connection"; return 1; }
+}
+
+# infrastructure.md §6 and rules/security.md N1/N2 for the verification peer (Deep IPFS bonus, DI4).
+verification_peer_deny_tests() {
+  local rpc=$1 collector=$2 swarm peer=http://verification-peer-rpc.app.svc.cluster.local:5001/api/v0/version
+  start_probe as-verifier app "app: verification-peer" || { step "start the verifier-labeled probe (TS18)" false; return; }
+  swarm=$(kube -n app get pod -l app=ipfs --field-selector=status.phase=Running -o jsonpath='{.items[0].status.podIP}')
+  [[ -n $swarm ]] || { step "read the IPFS node's pod address" false; return; }
+  swarm="http://$swarm:4001/"
+  step "DI4 deny: verifier-labeled probe -> IPFS node swarm port inside the cluster" probe_blocked app as-verifier "$swarm"
+  step "DI4 control: unlabeled probe -> IPFS node swarm port" probe_connects app plain "$swarm"
+  step "N2 deny: verifier-labeled probe -> Kubo RPC" probe_blocked app as-verifier "$rpc"
+  step "N2 control: verifier-labeled probe -> external IP" probe_reaches app as-verifier "$EXTERNAL_URL"
+  step "N2 deny: verifier-labeled probe -> Collector application receiver" probe_blocked app as-verifier "$collector" \
+    --http2-prior-knowledge
+  step "N2 control: verifier-labeled probe -> its Kubo traces receiver" probe_reaches app as-verifier \
+    "${collector%:4317/}:4320/" --http2-prior-knowledge
+  step "N1 deny: unlabeled probe -> verification peer RPC" probe_blocked app plain "$peer"
+  step "N1 control: backend-labeled probe -> verification peer RPC" probe_reaches app as-backend "$peer"
+  step "TS19: the verifier-labeled probe is not a verification peer Service endpoint" probe_is_not_an_endpoint app \
+    as-verifier verification-peer-rpc
+  step "DI4: the verification peer is not connected to the IPFS node" verification_peer_is_apart
+}
+
+verification_peer_is_apart() {
+  local node
+  local peers
+  node=$(kube -n app exec deploy/ipfs -- ipfs id -f '<id>') || return 1
+  [[ -n $node ]] || return 1
+  # A failed read proves nothing, so it fails the check instead of reading as "not connected".
+  peers=$(kube -n app exec deploy/verification-peer -- ipfs swarm peers) || return 1
+  [[ $peers != *"$node"* ]]
 }
 
 # Arguments: namespace, probe pod, Service.
@@ -409,7 +449,10 @@ main() {
   step "short URL: generation and resolutions are counted" resolutions_are_counted
   step "short URL: the resolution has its own trace and log record" resolution_is_traced
   step "TS16 exemplar: a duration exemplar leads to its trace" exemplar_opens_a_trace
-  step "dashboards provisioned: 7, 4 and 5 panels" dashboards_are_provisioned
+  step "DI2: Kubo spans of the IPFS node join the success trace under ipfs.upload" kubo_joins_the_upload success
+  step "verification: the success CID has its own trace linked to its upload, counted, with an exemplar (<= ${VERIFICATION_WAIT} s)" \
+    verification_arrived "$hashes"
+  step "dashboards provisioned: 9, 4 and 5 panels" dashboards_are_provisioned
   step "infrastructure: up = 1 for the three sources, newest sample under ${INFRASTRUCTURE_MAX_AGE} s" infrastructure_is_fresh
   step "infrastructure: the stored metric names are the allow-list" infrastructure_names_are_allowed
   step "infrastructure: every panel query of the dashboard returns data" panel_queries_return_data

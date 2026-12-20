@@ -427,6 +427,135 @@
           "legendFormat": "{{result}}"
         }
       ]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Public provider discovery latency",
+      "description": "Time until the verification peer finds the IPFS node as a provider through public routing (DHT and delegated HTTP router), with no connection to it (application.md \u00a78.2). Not retrieval time, not global propagation time. Successful verifications only; points open the verification trace (exemplars).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mimir"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 37,
+        "w": 12,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "decimals": 2,
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "lineWidth": 2,
+            "lineInterpolation": "linear",
+            "fillOpacity": 10,
+            "gradientMode": "none",
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi"
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mimir"
+          },
+          "expr": "(histogram_quantile(0.5, sum by (le) (rate(ipfs_provider_discovery_duration_seconds_bucket{result=\"success\"}[$__rate_interval]))) >= 0) or histogram_quantile(0.5, sum by (le) (ipfs_provider_discovery_duration_seconds_bucket{result=\"success\"}))",
+          "legendFormat": "p50",
+          "range": true,
+          "exemplar": true
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mimir"
+          },
+          "expr": "(histogram_quantile(0.95, sum by (le) (rate(ipfs_provider_discovery_duration_seconds_bucket{result=\"success\"}[$__rate_interval]))) >= 0) or histogram_quantile(0.95, sum by (le) (ipfs_provider_discovery_duration_seconds_bucket{result=\"success\"}))",
+          "legendFormat": "p95",
+          "range": true,
+          "exemplar": true
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Availability verifications by result",
+      "description": "Verifications of uploaded runs since the backend process started (ipfs_provider_discovery_duration_seconds_count, observability.md \u00a72.1): success, timeout (180 s), error, skipped (4 already running).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mimir"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 37,
+        "w": 12,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "lineWidth": 2,
+            "lineInterpolation": "linear",
+            "fillOpacity": 10,
+            "gradientMode": "none",
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi"
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mimir"
+          },
+          "expr": "sum by (result) (ipfs_provider_discovery_duration_seconds_count)",
+          "instant": false,
+          "range": true,
+          "legendFormat": "{{result}}"
+        }
+      ]
     }
   ]
 }

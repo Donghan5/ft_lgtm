@@ -22,6 +22,8 @@ readonly INFRASTRUCTURE_DASHBOARD=dashboards/infrastructure.json
 readonly INFRASTRUCTURE_JOBS='["kube-state-metrics", "kubelet-cadvisor", "node-exporter"]'
 # Newest sample of each infrastructure source (docs/milestones.md §5.3 DEC-10).
 readonly INFRASTRUCTURE_MAX_AGE=60
+# The verification bound (application.md §6.1) and a margin for the export and the Job.
+readonly VERIFICATION_WAIT=240
 
 kube() {
   sudo k3s kubectl "$@"
@@ -154,6 +156,7 @@ query_telemetry() {
     --from-file=panel-queries.txt="$work/panel-queries.txt" >/dev/null || return 1
   sed -e "s/SOURCE_HASHES_PLACEHOLDER/$hashes/" -e "s/SEARCH_START_PLACEHOLDER/$SEARCH_START/" \
     -e "s/BACKEND_START_PLACEHOLDER/$BACKEND_START/" -e "s/SHORT_ID_PLACEHOLDER/$RESOLVED_SHORT_ID/" \
+    -e "s/VERIFIED_CID_PLACEHOLDER/${VERIFIED_CID:-}/" \
     scripts/check/smoke-job.yaml | kube apply -f - >/dev/null || return 1
   kube -n observability wait --for=condition=Complete --timeout=90s job/smoke-query >/dev/null || return 1
   kube -n observability logs job/smoke-query >"$work/smoke-query.log" || return 1
@@ -198,13 +201,72 @@ runs_by_language() {
   done | jq -Rn '[inputs] | group_by(.) | map({key: .[0], value: length}) | from_entries'
 }
 
-# The spans of the trace found for a source hash, as [{name, error, attributes}].
+# Every span of a Tempo trace body with the service.name of its resource, as [{service, name, id, parent, error,
+# attributes, links}]; span IDs stay as Tempo returns them (base64).
+readonly TRACE_SPANS='
+  def service: [.resource.attributes[]? | select(.key == "service.name") | .value.stringValue] | first;
+  [(.batches // .resourceSpans // [])[] | service as $service | .. | objects | select(has("spanId") and has("name"))
+    | {service: $service, name, id: .spanId, parent: (.parentSpanId // ""),
+       error: ((.status.code // "") | tostring | test("ERROR|^2$")), links: (.links // []),
+       attributes: ((.attributes // []) | map({key: .key, value: (.value | to_entries | first | .value)}) | from_entries)}]'
+
+# The backend spans of the trace found for a key (DEC-09: Kubo spans are checked apart), as TRACE_SPANS objects.
 trace_spans() {
-  jq -s --arg hash "$1" 'map(select(.kind == "trace" and .hash == $hash)) | first | .body
-    | [.. | objects | select(has("spanId") and has("name"))
-       | {name, error: ((.status.code // "") | tostring | test("ERROR|^2$")),
-          attributes: ((.attributes // []) | map({key: .key, value: (.value | to_entries | first | .value)}) | from_entries)}]' \
+  all_trace_spans "$1" | jq 'map(select(.service == "backend"))'
+}
+
+all_trace_spans() {
+  jq -s --arg hash "$1" "map(select(.kind == \"trace\" and .hash == \$hash)) | first | .body | $TRACE_SPANS" \
     "$work/telemetry.jsonl"
+}
+
+# Kubo spans of the IPFS node join the trace of a run as children of its ipfs.upload span (observability.md §3.3, DI2).
+kubo_joins_the_upload() {
+  all_trace_spans "$(source_hash "$1")" | jq -e '
+    (map(select(.service == "backend" and .name == "ipfs.upload")) | first | .id) as $upload
+    | $upload != null and any(.[]; .service == "ipfs" and .parent == $upload)' >/dev/null
+}
+
+# The verification of the run's CID has its own trace (observability.md §3.1): the root links to the ipfs.upload span
+# of the success run, discovery succeeded, and the verification peer's Kubo spans are in it (DI2 for discovery).
+verification_matches() {
+  local upload
+  upload=$(trace_spans "$(source_hash success)" | jq -r 'map(select(.name == "ipfs.upload")) | first | .id // ""')
+  [[ -n $upload ]] || return 1
+  jq -s 'map(select(.kind == "verification")) | first | .body' "$work/telemetry.jsonl" | jq -e --arg cid "$VERIFIED_CID" \
+    --arg upload "$upload" "$TRACE_SPANS"' | (map(select(.name == "ipfs.verification")) | first) as $root
+    | $root != null and ($root.parent == "") and ($root.error | not)
+    and ([$root.links[].spanId] == [$upload])
+    and $root.attributes["ipfs.cid"] == $cid
+    and any(.[]; .name == "ipfs.provider_discovery" and .parent == $root.id and (.error | not))
+    and any(.[]; .service == "verification-peer")' >/dev/null
+}
+
+# Polls the TS16 Job until the verification of the success run arrived, within the 180 s bound and a margin.
+verification_arrived() {
+  local hashes=$1 deadline=$(($(date +%s) + VERIFICATION_WAIT))
+  VERIFIED_CID=$(jq -r '.share.cid // ""' "$work/success.json")
+  [[ -n $VERIFIED_CID ]] || return 1
+  while (($(date +%s) < deadline)); do
+    # Traces leave the backend every second, metrics every 10 s: wait for all three.
+    query_telemetry "$hashes" >/dev/null 2>&1 && verification_matches && discoveries_are_counted &&
+      discovery_exemplar_opens_a_trace && return 0
+    sleep 10
+  done
+  return 1
+}
+
+# A discovery exemplar opens the verification trace it was recorded in (observability.md §5).
+discovery_exemplar_opens_a_trace() {
+  jq -se 'map(select(.kind == "discovery_exemplar")) | first | .body
+    | [.. | objects | select(has("spanId") and has("name")) | .name] | index("ipfs.verification") != null' \
+    "$work/telemetry.jsonl" >/dev/null
+}
+
+# Successful verifications are counted (observability.md §2.1).
+discoveries_are_counted() {
+  jq -se 'map(select(.kind == "discoveries")) | first | .body.data.result // []
+    | any(.[]; .metric.result == "success" and (.value[1] | tonumber) >= 1)' "$work/telemetry.jsonl" >/dev/null
 }
 
 # The trace holds the root span and exactly the expected stage spans, each carrying source.hash; every span carries the
@@ -233,7 +295,9 @@ readonly SPAN_LOGS_MATCH='
   def bits($width): . as $n | [range($width - 1; -1; -1) | ($n / pow(2; .) | floor) % 2];
   def hex: [explode[] | select(. != 61) | digit | bits(6)[]] as $bits
     | [range(0; 16) | $bits[. * 4:. * 4 + 4] | reduce .[] as $bit (0; . * 2 + $bit) | "0123456789abcdef"[.:. + 1]] | add;
-  ([.[] | select(.kind == "trace" and .hash == $hash) | .body | .. | objects | select(has("spanId") and has("name"))
+  def backend: (.batches // .resourceSpans // [])[]
+    | select(any(.resource.attributes[]?; .key == "service.name" and .value.stringValue == "backend"));
+  ([.[] | select(.kind == "trace" and .hash == $hash) | .body | backend | .. | objects | select(has("spanId") and has("name"))
     | {event: ({"POST /api/run": "request", "GET /s/{short_id}": "resolution"}[.name] // .name), span_id: (.spanId | hex)}] | unique) as $spans
   | ([.[] | select(.kind == "logs" and .hash == $hash) | .body.data.result[]?.stream | {event, span_id}] | unique) as $logs
   | ($spans | length > 0) and $spans == $logs'

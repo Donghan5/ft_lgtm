@@ -23,6 +23,7 @@ const (
 	// directoryName prefixes every file so Kubo builds one directory and reports its CID (IPFS PoC).
 	directoryName    = "run"
 	addPath          = "/api/v0/add"
+	idPath           = "/api/v0/id"
 	maxResponseBytes = 64 << 10
 	maxErrorBytes    = 512
 )
@@ -37,9 +38,14 @@ var (
 // Kubo is the IPFS upload adapter.
 type Kubo struct {
 	addURL           string
+	idURL            string
 	client           *http.Client
 	onCleanupFailure func(context.Context)
 	logger           *slog.Logger
+
+	peerID string
+	// One ID request at a time; a caller waiting for it gives up with its own context.
+	peerIDTurn chan struct{}
 }
 
 type addEntry struct {
@@ -57,7 +63,44 @@ func NewKubo(rpcURL string, onCleanupFailure func(context.Context), logger *slog
 	add := base.JoinPath(addPath)
 	add.RawQuery = url.Values{"pin": {"true"}, "cid-version": {"1"}}.Encode()
 	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	return &Kubo{addURL: add.String(), client: client, onCleanupFailure: onCleanupFailure, logger: logger}, nil
+	return &Kubo{addURL: add.String(), idURL: base.JoinPath(idPath).String(), client: client,
+		onCleanupFailure: onCleanupFailure, logger: logger, peerIDTurn: make(chan struct{}, 1)}, nil
+}
+
+// PeerID returns the IPFS node's peer ID, which the availability verification looks for (application.md §8.2). The
+// node keeps its identity in its repository, so the first answer is kept.
+func (k *Kubo) PeerID(ctx context.Context) (string, error) {
+	select {
+	case k.peerIDTurn <- struct{}{}:
+	case <-ctx.Done():
+		return "", fmt.Errorf("wait for the id request: %w", context.Cause(ctx))
+	}
+	defer func() { <-k.peerIDTurn }()
+	if k.peerID != "" {
+		return k.peerID, nil
+	}
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, k.idURL, nil)
+	if err != nil {
+		return "", fmt.Errorf("build id request: %w", err)
+	}
+	response, err := k.client.Do(request)
+	if err != nil {
+		return "", fmt.Errorf("id: %w", err)
+	}
+	defer k.closeBody(ctx, response.Body)
+	if response.StatusCode != http.StatusOK {
+		detail, readErr := io.ReadAll(io.LimitReader(response.Body, maxErrorBytes))
+		return "", errors.Join(fmt.Errorf("id: status %d: %q", response.StatusCode, detail), readErr)
+	}
+	var identity struct{ ID string }
+	if err := json.NewDecoder(io.LimitReader(response.Body, maxResponseBytes)).Decode(&identity); err != nil {
+		return "", fmt.Errorf("read id response: %w", err)
+	}
+	if identity.ID == "" {
+		return "", errors.New("kubo id response names no peer ID")
+	}
+	k.peerID = identity.ID
+	return k.peerID, nil
 }
 
 // Upload implements run.Uploader. The deadline comes from ctx.
@@ -71,7 +114,7 @@ func (k *Kubo) Upload(ctx context.Context, files []run.File) (string, error) {
 		return "", fmt.Errorf("build add request: %w", err)
 	}
 	request.Header.Set("Content-Type", contentType)
-	// W3C trace context for the upload RPC (observability.md §3.3); whether Kubo uses it is V.
+	// W3C trace context for the upload RPC (observability.md §3.3).
 	propagation.TraceContext{}.Inject(ctx, propagation.HeaderCarrier(request.Header))
 	response, err := k.client.Do(request)
 	if err != nil {

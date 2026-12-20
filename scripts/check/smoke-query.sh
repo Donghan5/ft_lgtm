@@ -76,6 +76,22 @@ print_signals() {
 for hash in $SOURCE_HASHES; do
   print_signals "$hash" "{ span.source.hash = \"$hash\" }"
 done
+# The availability verification of the success run's CID, its counts and one discovery exemplar (Deep IPFS bonus).
+if [ -n "$VERIFIED_CID" ]; then
+  verification=$(query -G "$grafana/api/datasources/proxy/uid/tempo/api/search" --data-urlencode "limit=5" \
+    --data-urlencode "start=$SEARCH_START" --data-urlencode "end=$(($(date +%s) + 60))" \
+    --data-urlencode "q={ name = \"ipfs.verification\" && span.ipfs.cid = \"$VERIFIED_CID\" }" |
+    grep -o '"traceID":"[0-9a-f]*"' | head -n 1 | cut -d '"' -f 4)
+  if [ -n "$verification" ]; then
+    print_trace verification "$VERIFIED_CID" "$(printf '%32s' "$verification" | tr ' ' 0)"
+  fi
+  print_metric discoveries "sum by (result) (last_over_time(ipfs_provider_discovery_duration_seconds_count[${window}s]))"
+  discovery=$(query -G "$grafana/api/datasources/proxy/uid/mimir/api/v1/query_exemplars" \
+    --data-urlencode "start=$SEARCH_START" --data-urlencode "end=$(($(date +%s) + 60))" \
+    --data-urlencode 'query=ipfs_provider_discovery_duration_seconds_bucket{result="success"}' |
+    grep -o '"trace_id":"[0-9a-f]*"' | tail -n 1 | cut -d '"' -f 4)
+  [ -z "$discovery" ] || print_trace discovery_exemplar "$discovery" "$discovery"
+fi
 [ -z "$SHORT_ID" ] || print_signals "$SHORT_ID" "{ name = \"GET /s/{short_id}\" && span.short_url.id = \"$SHORT_ID\" }"
 # The trace of one exemplar recorded since SEARCH_START on the histogram of the duration graph.
 exemplars=$(query -G "$grafana/api/datasources/proxy/uid/mimir/api/v1/query_exemplars" \

@@ -13,19 +13,32 @@ Every request is instrumented with OpenTelemetry. The OpenTelemetry Collector se
 
 - **Loki**: logs, correlated with traces through the trace ID
 - **Grafana**: three provisioned dashboards. *Executions* shows successful, failed and total runs,
-  runs and duration by language, and short URLs created and opened. *Traces* shows duration
+  runs and duration by language, short URLs created and opened, and how long a new upload takes to become findable on
+  the public IPFS network (below). *Traces* shows duration
   over time, the mean, the longest and the slowest runs, and its exemplars open the matching trace.
   *Infrastructure* shows node CPU and memory, container CPU and memory, Deployment replicas, pod and Deployment health,
   and container restarts.
-- **Tempo**: traces of every run (HTTP request, compile, execute, IPFS upload, short URL)
+- **Tempo**: traces of every run (HTTP request, compile, execute, IPFS upload with the IPFS node's own spans inside it,
+  short URL)
 - **Mimir**: metrics, with exemplars
 
 The Collector also scrapes the cluster every 15 s: Node Exporter (host), kube-state-metrics (Kubernetes objects) and
 the Kubelet's cAdvisor endpoint (containers). Only an allow-list of 13 metrics with a few labels is stored, under
 `source="infrastructure"`; application metrics carry `source="application"`.
 
+**Deep IPFS integration.** The IPFS node (Kubo) exports its own spans, so the `ipfs.upload` span of a run contains
+Kubo's add, pin and blockstore work. After each upload, a second Kubo node, the *verification peer*, looks for our node
+as a provider of the new CID on the public IPFS network, in a trace of its own linked to the upload. The *Public
+provider discovery latency* panel shows how long that takes; each point opens its trace. The verification peer has no
+path to our node inside the cluster (network policy, address filters, no mDNS), so the time covers the announcement
+travelling through public routing (the DHT and the delegated HTTP router). It measures when the content becomes
+findable, not a download: a new CID exists only on our node, so downloading it would need a connection to our node,
+which would measure the cluster network instead. The measurements behind this choice are in `docs/poc/deep-ipfs.md`.
+Only Kubo spans under an application trace are kept (parent-based sampling); Kubo's own background traffic is not
+recorded.
+
 Everything runs inside one VirtualBox VM on a k3s cluster. No cloud service is used; the only external connection is
-the IPFS node joining the public swarm.
+the IPFS node and the verification peer joining the public IPFS network.
 
 | Hostname | Serves |
 |---|---|
@@ -108,7 +121,9 @@ Development gates (from the host or inside the VM): `make tools` once (Go, Node.
   [exemplars](https://grafana.com/docs/grafana/latest/fundamentals/exemplars/)
 - WebAssembly: [WASI](https://wasi.dev/), [wasi-sdk](https://github.com/WebAssembly/wasi-sdk),
   [Wasmtime](https://docs.wasmtime.dev/)
-- IPFS: [IPFS docs](https://docs.ipfs.tech/), [Kubo RPC API](https://docs.ipfs.tech/reference/kubo/rpc/)
+- IPFS: [IPFS docs](https://docs.ipfs.tech/), [Kubo RPC API](https://docs.ipfs.tech/reference/kubo/rpc/),
+  [Kubo tracing](https://github.com/ipfs/boxo/blob/main/docs/tracing.md),
+  [content routing](https://docs.ipfs.tech/concepts/how-ipfs-works/#how-content-routing-works-in-ipfs)
 - Kubernetes: [k3s](https://docs.k3s.io/), [Kubernetes documentation](https://kubernetes.io/docs/home/),
   [Network Policies](https://kubernetes.io/docs/concepts/services-networking/network-policies/),
   [Node Exporter](https://github.com/prometheus/node_exporter),

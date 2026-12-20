@@ -40,6 +40,19 @@ MS11-M1–M5 were recorded by the agent on the human's explicit delegation after
 | MS11-M4 | Deployment desired vs available replicas | Every Deployment listed; Desired equals Available | pass | 2026-12-19 |
 | MS11-M5 | Pod and container restarts | One row per container; after `make check-failures` the restored Kubo and Collector pods are new pods, not restarts | pass | 2026-12-19 |
 
+## 1.2 Manual checklist — Deep IPFS Integration (bonus, MS12)
+
+Procedure: after `make check`, run the C example in the editor, then open Grafana at `grafana.lgtm.local`
+(`docs/milestones.md` §5.4).
+
+| # | Check | Expected result | Result | Date |
+|---|---|---|---|---|
+| MS12-M1 | Open the run's trace in Tempo | Under `ipfs.upload`, Kubo spans of service `ipfs` (`POST /api/v0/`, `CoreAPI.UnixfsAPI.Add`, `CoreUnix.Adder.*`) | not run | — |
+| MS12-M2 | Find the `ipfs.verification` trace of the same CID (search by `ipfs.cid`) | A separate trace whose link opens the run's `ipfs.upload` span; `ipfs.provider_discovery` with spans of service `verification-peer` under it | not run | — |
+| MS12-M3 | *Executions* dashboard, last 1 hour | *Public provider discovery latency* shows p50 and p95; *Availability verifications by result* counts the run as `success` | not run | — |
+| MS12-M4 | Click a point of the latency panel | The exemplar opens the verification trace | not run | — |
+| MS12-M5 | Stop the verification peer (`kubectl -n app scale deploy/verification-peer --replicas=0`), run again, wait 3 minutes, scale back to 1 | The run succeeds with its CID and short URL; the verification is counted as `error` or `timeout`; the next run after the restore is counted as `success` | not run | — |
+
 ## 2. Gate runs
 
 | Gate | Scope | Result | Date | Notes |
@@ -54,7 +67,8 @@ A2, A9 and R4 were recorded by the agent on the human's explicit delegation afte
 N1–N3 pass in `make check` on a new VM (revision `31c9aae`, 2026-12-17), recorded by the agent on the human's explicit
 delegation. The A2 row for Rust, Go and AssemblyScript was recorded by the agent on the human's explicit delegation
 (2026-12-17) from the Polyglot PoC results. MS11 C1–C6 were recorded by the agent on the human's explicit delegation
-after the human reviewed the PoC observations (2026-12-18).
+after the human reviewed the PoC observations (2026-12-18). MS12 DI1–DI5 were recorded by the agent on the human's
+explicit delegation (2026-12-19); DI5 was measured on the development network only, the school network is not tested.
 
 | Item | Specification | Result | Date |
 |---|---|---|---|
@@ -69,5 +83,5 @@ after the human reviewed the PoC observations (2026-12-18).
 | K1 Kubo image under the security context | `rules/security.md` §4 | pass | 2026-12-10 |
 | NetworkPolicy enforcement (N1–N3) | `infrastructure.md` §7 | pass | 2026-12-17 |
 | MS11 infrastructure metric sources C1–C6 (Node Exporter, kube-state-metrics, Kubelet/cAdvisor, Prometheus receiver, Mimir series, cost) | `infrastructure.md` §8, [`poc/infra-observability.md`](poc/infra-observability.md) | pass | 2026-12-18 |
-| Deep IPFS DI1–DI5 | `observability.md` §3.3 | not run | — |
+| Deep IPFS DI1–DI5 (Kubo v0.43.2; DI4–DI5 against the 2026-12-19 criteria, development network only) | `observability.md` §3.3, `rules/testing.md` §6.1, [`poc/deep-ipfs.md`](poc/deep-ipfs.md) | pass | 2026-12-19 |
 | Profiling PF1–PF6 | `observability.md` §7 | not run | — |

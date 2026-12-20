@@ -18,6 +18,7 @@ import (
 	"ft_lgtm/backend/internal/ipfs"
 	"ft_lgtm/backend/internal/run"
 	"ft_lgtm/backend/internal/shorturl"
+	"ft_lgtm/backend/internal/verify"
 	"ft_lgtm/backend/internal/wasm"
 )
 
@@ -76,10 +77,12 @@ func serve(logger *slog.Logger) (err error) {
 			telemetry.run.CleanupFailures.Count(closing, run.CleanupShortURLStore)
 		}
 	}()
-	server, err := newServer(env, shortURLs, telemetry)
+	server, pipeline, err := newServer(env, shortURLs, telemetry)
 	if err != nil {
 		return err
 	}
+	// After listen: the server takes no more requests, so no verification starts once Close has begun.
+	defer pipeline.Close()
 	return listen(ctx, server)
 }
 
@@ -117,31 +120,40 @@ func listen(ctx context.Context, server *http.Server) error {
 	return nil
 }
 
-func newServer(env environment, shortURLs run.ShortURLStore, telemetry *telemetry) (*http.Server, error) {
+func newServer(env environment, shortURLs run.ShortURLStore, telemetry *telemetry) (*http.Server, *run.Pipeline,
+	error) {
 	logger := telemetry.logger
 	compilers, err := newCompilers(env)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	cleanup := telemetry.run.CleanupFailures
 	uploader, err := ipfs.NewKubo(env.ipfsRPCURL,
 		func(ctx context.Context) { cleanup.Count(ctx, run.CleanupKuboResponse) }, logger)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
+	}
+	verifier, err := verify.New(verify.Config{RPCURL: env.verificationURL, Attempt: discoveryAttempt,
+		Pause: discoveryPause}, uploader.PeerID,
+		func(ctx context.Context) { cleanup.Count(ctx, run.CleanupVerificationResponse) }, logger)
+	if err != nil {
+		return nil, nil, err
 	}
 	ports := run.Ports{
 		Compilers: compilers,
 		Runtime:   wasm.NewRuntime(runtimeConfig()),
 		Uploader:  uploader,
 		ShortURLs: shortURLs,
+		Verifier:  verifier,
 	}
 	pipeline, err := run.New(pipelineConfig(env), ports, telemetry.run, logger)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	handler, err := httpapi.NewHandler(httpConfig(), pipeline, telemetry.http, logger)
 	if err != nil {
-		return nil, err
+		pipeline.Close()
+		return nil, nil, err
 	}
 	return &http.Server{
 		Addr:              env.listenAddress,
@@ -150,5 +162,5 @@ func newServer(env environment, shortURLs run.ShortURLStore, telemetry *telemetr
 		ReadTimeout:       readTimeout,
 		WriteTimeout:      writeTimeout,
 		IdleTimeout:       idleTimeout,
-	}, nil
+	}, pipeline, nil
 }

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"sync"
 	"time"
 
 	"go.opentelemetry.io/otel/attribute"
@@ -56,6 +57,10 @@ type Config struct {
 	ShortURLTimeout time.Duration
 	ShortIDRetries  int
 	WorkspaceRoot   string
+	// VerificationTimeout bounds one availability verification and VerificationLimit the verifications at once
+	// (application.md §6.1, §8.2). Both are needed only with a Verifier.
+	VerificationTimeout time.Duration
+	VerificationLimit   int
 }
 
 // Pipeline runs POST /api/run requests: admission, slot, workspace, compilation, execution and sharing. It also
@@ -69,6 +74,12 @@ type Pipeline struct {
 	logger    *slog.Logger
 	metrics   instruments
 	slots     chan struct{}
+
+	verifier       Verifier
+	verifications  chan struct{}
+	verifying      sync.WaitGroup
+	background     context.Context
+	stopBackground context.CancelFunc
 }
 
 // Ports are the adapters the pipeline drives.
@@ -77,14 +88,15 @@ type Ports struct {
 	Runtime   Runtime
 	Uploader  Uploader
 	ShortURLs ShortURLStore
+	// Verifier is nil when availability verification is off.
+	Verifier Verifier
 }
 
 // New creates the workspace root with mode 0700, or refuses an existing root with any other mode (rules/security.md
 // B3).
 func New(config Config, ports Ports, telemetry Telemetry, logger *slog.Logger) (*Pipeline, error) {
-	if config.Slots <= 0 || config.SourceLimit <= 0 || config.UploadTimeout <= 0 || config.ShortURLTimeout <= 0 ||
-		config.WorkspaceRoot == "" {
-		return nil, fmt.Errorf("invalid pipeline configuration: %+v", config)
+	if err := config.validate(ports.Verifier); err != nil {
+		return nil, err
 	}
 	if err := prepareWorkspaceRoot(config.WorkspaceRoot); err != nil {
 		return nil, err
@@ -93,6 +105,7 @@ func New(config Config, ports Ports, telemetry Telemetry, logger *slog.Logger) (
 	if err != nil {
 		return nil, err
 	}
+	background, stopBackground := context.WithCancel(context.Background())
 	return &Pipeline{
 		metrics:   metrics,
 		config:    config,
@@ -102,7 +115,22 @@ func New(config Config, ports Ports, telemetry Telemetry, logger *slog.Logger) (
 		shortURLs: ports.ShortURLs,
 		logger:    logger,
 		slots:     make(chan struct{}, config.Slots),
+
+		verifier:       ports.Verifier,
+		verifications:  make(chan struct{}, config.VerificationLimit),
+		background:     background,
+		stopBackground: stopBackground,
 	}, nil
+}
+
+func (c Config) validate(verifier Verifier) error {
+	if c.Slots <= 0 || c.SourceLimit <= 0 || c.UploadTimeout <= 0 || c.ShortURLTimeout <= 0 || c.WorkspaceRoot == "" {
+		return fmt.Errorf("invalid pipeline configuration: %+v", c)
+	}
+	if c.VerificationLimit < 0 || (verifier != nil && (c.VerificationTimeout <= 0 || c.VerificationLimit == 0)) {
+		return fmt.Errorf("invalid verification configuration: %+v", c)
+	}
+	return nil
 }
 
 func prepareWorkspaceRoot(root string) error {
@@ -202,6 +230,7 @@ func (p *Pipeline) upload(ctx context.Context, code []attribute.KeyValue, files 
 	if err == nil && ctx.Err() == nil {
 		stage.span.SetAttributes(attribute.String(AttributeCID, cid))
 		p.endStage(ctx, stage, nil, slog.String(AttributeCID, cid))
+		p.startVerification(ctx, cid)
 		return cid, nil
 	}
 	if ctx.Err() != nil {

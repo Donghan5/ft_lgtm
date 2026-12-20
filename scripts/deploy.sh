@@ -13,7 +13,7 @@ readonly GRAFANA_SECRET=grafana-admin
 # its first start.
 readonly OBSERVABILITY_ROLLOUTS=(deployment/mimir deployment/loki deployment/tempo deployment/collector deployment/grafana
   deployment/kube-state-metrics daemonset/node-exporter)
-readonly APP_ROLLOUTS=(deployment/ipfs deployment/backend deployment/frontend)
+readonly APP_ROLLOUTS=(deployment/ipfs deployment/verification-peer deployment/backend deployment/frontend)
 
 kube() {
   sudo k3s kubectl "$@"

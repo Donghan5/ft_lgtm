@@ -40,10 +40,10 @@ are **P** (labels must come from the allowed set in §2.3). Instrument names and
 | Durations by language | Request duration histogram above | `language` | Bonus panel; measures the root span, so compilation and upload are included. No second histogram | C (2026-12-16) |
 | Short URL generation (bonus) | Counter | `result` (`success`, `collision`: retries exhausted, `timeout`, `error`) | One per generation; panel of Dashboard 1. Retried collisions are on the span | C (2026-12-16) |
 | Short URL resolution (bonus) | Counter | `result` (`found`, `not_found`, `invalid`, `error`) | Resolutions and redirect failures; panel of Dashboard 1 | C (2026-12-16) |
-| Independent in-cluster peer retrieval latency (content availability) | Histogram with exemplars | `result` | p50 / p95 latency, verification failures (Deep IPFS bonus) | C |
+| Public provider discovery latency (content availability): `ipfs_provider_discovery_duration`, seconds | Histogram with exemplars | `result` (`success`, `timeout`, `error`, `skipped`) | p50 / p95 latency of successes, verifications by result (Deep IPFS bonus) | C; meaning (human decision 2026-12-19, MS12 PoC `docs/poc/deep-ipfs.md`) |
 | Execution slots in use | Up-down counter | — | Concurrency visibility | C |
 | IPFS uploads | Counter | `result` (`success`, `failure`, `timeout`) | Upload failures, which never change the execution outcome (§2.2) | C (2026-12-14) |
-| Cleanup failures | Counter `cleanup_failures` (`{failure}`) | `reason` (`workspace`, `kubo_response`, `short_url_store`) | [`rules/clean-code.md`](../../rules/clean-code.md) R6: logged and counted; no panel | Implementation detail (2026-12-14) |
+| Cleanup failures | Counter `cleanup_failures` (`{failure}`) | `reason` (`workspace`, `kubo_response`, `short_url_store`, `verification_response`) | [`rules/clean-code.md`](../../rules/clean-code.md) R6: logged and counted; no panel | Implementation detail (2026-12-14) |
 
 #### 2.1.1 Instrument names and units
 
@@ -60,6 +60,7 @@ write adds the `_total` suffix to counters and the unit suffix to histograms. Th
 | IPFS uploads | Counter `ipfs_uploads` | `{upload}` | `ipfs_uploads_total` |
 | Short URL generations | Counter `short_url_generations` | `{generation}` | `short_url_generations_total` |
 | Short URL resolutions | Counter `short_url_resolutions` | `{resolution}` | `short_url_resolutions_total` |
+| Public provider discovery latency (bonus) | Histogram `ipfs_provider_discovery_duration`; bucket bounds 0.5, 1, 2, 5, 10, 20, 30, 60, 90, 120, 180 s | `s` | `ipfs_provider_discovery_duration_seconds_*` |
 
 ### 2.2 Execution counter policy
 
@@ -109,20 +110,20 @@ POST /api/run                       root span (HTTP request)
 ├── compilation                     child of root
 ├── execution (WASI)                child of root
 ├── ipfs upload                     child of root; context propagated to Kubo
-│   └── Kubo internal spans         add / pin / blockstore (V)
+│   └── Kubo internal spans         add / pin / blockstore (service ipfs)
 └── short url generation            child of root
 
 GET /s/<short_id>                   separate root span
 
 availability verification           separate trace, span link → ipfs upload span
-├── provider discovery              child
-└── content retrieval               child; context propagated to verification peer
-    └── verification peer spans     routing / retrieval (V)
+└── provider discovery              child; context propagated to verification peer
+    └── verification peer spans     routing (service verification-peer)
 ```
 
 The four mandatory spans (root, compilation, execution, IPFS upload) are **C**. Span names (C, 2026-12-14): `POST /api/run`
 (HTTP convention `{method} {route}`), `compilation`, `execution`, `ipfs.upload`; with short URLs `short_url.generation` and the
-root span `GET /s/{short_id}` (2026-12-16). The server span is created in
+root span `GET /s/{short_id}` (2026-12-16); with Deep IPFS the root `ipfs.verification` and its child
+`ipfs.provider_discovery` (human decision 2026-12-19, `docs/milestones.md` §5.4). The server span is created in
 `internal/httpapi` without `otelhttp`, so `client.address` and `user_agent.original` are never set (§3.4).
 
 ### 3.2 Span attributes
@@ -134,6 +135,7 @@ root span `GET /s/{short_id}` (2026-12-16). The server span is created in
 | Compilation | `language` | C |
 | Short URL generation | `result`, `short_url.collisions`; `short_url.id` after a success; `source.hash` and `language` as every stage | C (2026-12-16) |
 | `GET /s/<short_id>` | `result`: found / not_found / invalid / error; `short_url.id` unless invalid. One log record, event `resolution` | C (2026-12-16) |
+| `ipfs.verification`, `ipfs.provider_discovery` (bonus) | `ipfs.cid`; one span link from the root to the run's `ipfs.upload` span; error status on both on a timeout or an error. No log record (DEC-09) | C (human decision 2026-12-19, `docs/milestones.md` §5.4) |
 | Any failing span | Error status set on the span where the failure occurs. The root span follows the HTTP server convention: error status only for a 5xx response (internal error), as in [application.md §3.2](application.md#32-post-apirun-response-semantics); it carries `run.outcome` so every failing run is searchable (C, 2026-12-14) | C (subject) |
 
 Source hash, CID and short ID are allowed as span attributes; §2.3 restricts metric and Loki index labels only.
@@ -156,13 +158,14 @@ Status of every rule: **C** (decision approved 2026-12-09).
 | Item | Specification | Status |
 |---|---|---|
 | Propagation to IPFS node | W3C `traceparent` sent with the upload RPC | C (design) |
-| Propagation to verification peer | W3C `traceparent` from the content retrieval span sent with the retrieval RPC | C (design) |
-| Kubo accepts incoming trace context on RPC | Depends on Kubo version | **V** |
-| Kubo exports internal spans via OTLP | Depends on Kubo version and configuration | **V** |
-| Which Kubo spans exist (add, pin, blockstore, routing, retrieval) | — | **V** |
-| Independent in-cluster peer retrieval latency (not global propagation time: `rules/testing.md` DI5) | Measured by availability verification ([application.md §8.2](application.md#82-content-availability-verification)) | C; representativeness **V** ([application.md A7](application.md#11-open-questions)) |
+| Propagation to verification peer | W3C `traceparent` from the provider discovery span sent with each discovery RPC | C (design; human decision 2026-12-19) |
+| Kubo accepts incoming trace context on RPC | Kubo v0.43.2: the RPC handler is wrapped by `otelhttp` with the `autoprop` propagator | C (DI1–DI3 pass with Kubo v0.43.2, 2026-12-19; status approved by the human) |
+| Kubo exports internal spans via OTLP | Kubo v0.43.2 with the settings below | C (DI1–DI3 pass with Kubo v0.43.2, 2026-12-19; status approved by the human) |
+| Which Kubo spans exist (add, pin, blockstore, routing, retrieval) | Inventory in [`docs/poc/deep-ipfs.md`](../poc/deep-ipfs.md) (DI3); no span for providing a new CID | C (DI1–DI3 pass with Kubo v0.43.2, 2026-12-19; status approved by the human) |
+| Public provider discovery latency (not retrieval or global propagation time: `rules/testing.md` DI5) | Measured by availability verification ([application.md §8.2](application.md#82-content-availability-verification)) | C (human decision 2026-12-19, MS12 PoC `docs/poc/deep-ipfs.md`) |
+| Kubo trace settings | `OTEL_TRACES_EXPORTER=otlp`, `OTEL_EXPORTER_OTLP_PROTOCOL=grpc` (the Kubo default is `http/protobuf`), `OTEL_TRACES_SAMPLER=parentbased_always_off` (keeps spans under a sampled application parent and drops Kubo's own background traces) | C (2026-12-19) |
 
-Until validated, application traces show only application-side IPFS spans; Kubo spans must not be presented as a
+Validated 2026-12-19 (DI1–DI5, `docs/validation.md` §3). Before that, application traces showed only application-side IPFS spans; Kubo spans were not presented as a
 confirmed capability.
 Validation gate (PoC required): [`rules/testing.md` §6.1](../../rules/testing.md#61-deep-ipfs-integration-pinned-kubo-version-judged-from-tempo).
 
@@ -171,7 +174,7 @@ Validation gate (PoC required): [`rules/testing.md` §6.1](../../rules/testing.m
 | Signal | Producer → Collector | Receiver | Processor | Exporter → Backend | Status |
 |---|---|---|---|---|---|
 | Traces | Backend SDK: OTLP | OTLP | Traces processor | OTLP → Tempo | C |
-| Traces (Kubo) | Kubo, verification peer: OTLP | OTLP | Traces processor | OTLP → Tempo | **V** (§3.3) |
+| Traces (Kubo) | IPFS node and verification peer: OTLP gRPC, parent-based sampling | `otlp/ipfs` (4319), `otlp/verification-peer` (4320), traces only | `resource` sets `service.name` to `ipfs` or `verification-peer` (Kubo reports `Kubo` for both) | OTLP → Tempo | C (2026-12-19, §3.3) |
 | Logs | Backend SDK: OTLP | OTLP | Logs processor | OTLP HTTP → Loki | C |
 | Application metrics | Backend SDK: OTLP | OTLP | Metrics processor (`source=application`) | Remote write → Mimir | C |
 | Infrastructure metrics (bonus) | Node Exporter, kube-state-metrics, Kubelet / cAdvisor: scrape every 15 s (2026-12-18, DEC-08) | Prometheus (Kubernetes service discovery, allow-listed series) | Metrics processor (`source=infrastructure`) | Remote write → Mimir | C |
@@ -200,7 +203,7 @@ Pyroscope (**P**). Dashboard JSON lives in `dashboards/`; provisioning (C, 2026-
 | Total executions | Mimir | C |
 | Executions by language; mean request duration by language | Mimir | C (bonus; implemented 2026-12-16) |
 | Short URL generations; short URL resolutions (by `result`, two panels) | Mimir | C (bonus; implemented 2026-12-16) |
-| Independent in-cluster peer retrieval latency p50 / p95 and verification failures; exemplars → verification trace | Mimir | C (bonus) |
+| Public provider discovery latency p50 / p95 of successes, exemplars → verification trace; verifications by result (`success`, `timeout`, `error`, `skipped`) | Mimir | C (bonus; two panels, human decision 2026-12-19, `docs/milestones.md` §5.4) |
 
 The three mandatory panels are time series of the cumulative counters since the backend started: green, red and purple,
 as in the subject's reference image (C, 2026-12-15).
@@ -252,7 +255,7 @@ does not hold; container usage, desired and available replicas, and restarts as 
 | Link | Mechanism | Status |
 |---|---|---|
 | Duration graph point → trace | Exemplar carrying trace ID on the request duration histogram | C; end-to-end path confirmed (O4, 2026-12-11) |
-| Availability latency point → verification trace (Deep IPFS bonus) | Exemplar on the availability latency histogram | C |
+| Discovery latency point → verification trace (Deep IPFS bonus) | Exemplar on the provider discovery latency histogram | C |
 
 #### 6.1.1 O4 PoC observations (2026-12-11)
 
@@ -328,7 +331,7 @@ Validation questions:
 |---|---|---|
 | O1 | Outcome classification for successful / failed / total counters | Resolved → §2.2 |
 | O2 | Code identifier for executions without a CID (same as [application.md A5](application.md#11-open-questions)) | Resolved → §3.4 |
-| O3 | Kubo trace-context acceptance and span export | **V** |
+| O3 | Kubo trace-context acceptance and span export | Resolved → §3.3 (DI1–DI5 pass with Kubo v0.43.2, 2026-12-19) |
 | O4 | End-to-end exemplar path (SDK → collector → Mimir → Grafana) | C: resolved → works as designed (§6.1, 2026-12-11) |
 | O5 | Profiling format, push protocol, span-ID tagging and Grafana linkage | **V** |
 | O6 | Telemetry export failure policy for traces, metrics, logs | C: resolved → §8 (2026-12-14) |

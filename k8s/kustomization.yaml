@@ -5,6 +5,7 @@ resources:
   - app/network-policy.yaml
   - app/servers-transport.yaml
   - app/ipfs.yaml
+  - app/verification-peer.yaml
   - app/backend.yaml
   - app/frontend.yaml
   - app/ingress.yaml
