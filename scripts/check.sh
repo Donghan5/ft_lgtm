@@ -366,12 +366,14 @@ verification_peer_deny_tests() {
 }
 
 verification_peer_is_apart() {
-  local node
-  local peers
+  local node peer peers
   node=$(kube -n app exec deploy/ipfs -- ipfs id -f '<id>') || return 1
   [[ -n $node ]] || return 1
   # A failed read proves nothing, so it fails the check instead of reading as "not connected".
-  peers=$(kube -n app exec deploy/verification-peer -- ipfs swarm peers) || return 1
+  # By role: the verifier-labeled probe also matches the Deployment's selector.
+  peer=$(kube -n app get pod -l app=verification-peer,role=server --field-selector=status.phase=Running \
+    -o jsonpath='{.items[0].metadata.name}') || return 1
+  peers=$(kube -n app exec "$peer" -- ipfs swarm peers) || return 1
   [[ $peers != *"$node"* ]]
 }
 

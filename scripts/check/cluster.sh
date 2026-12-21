@@ -289,7 +289,8 @@ trace_matches() {
 }
 
 # Every span of the trace found for a source hash has the log record of its own stage with its span ID, so the log link
-# of each span finds it. Tempo returns span IDs in base64, Loki in hex.
+# of each span finds it. A record without an event, such as a skipped verification, belongs to no stage. Tempo returns
+# span IDs in base64, Loki in hex.
 readonly SPAN_LOGS_MATCH='
   def digit: if . >= 97 then . - 71 elif . >= 65 then . - 65 elif . >= 48 then . + 4 elif . == 43 then 62 else 63 end;
   def bits($width): . as $n | [range($width - 1; -1; -1) | ($n / pow(2; .) | floor) % 2];
@@ -299,7 +300,7 @@ readonly SPAN_LOGS_MATCH='
     | select(any(.resource.attributes[]?; .key == "service.name" and .value.stringValue == "backend"));
   ([.[] | select(.kind == "trace" and .hash == $hash) | .body | backend | .. | objects | select(has("spanId") and has("name"))
     | {event: ({"POST /api/run": "request", "GET /s/{short_id}": "resolution"}[.name] // .name), span_id: (.spanId | hex)}] | unique) as $spans
-  | ([.[] | select(.kind == "logs" and .hash == $hash) | .body.data.result[]?.stream | {event, span_id}] | unique) as $logs
+  | ([.[] | select(.kind == "logs" and .hash == $hash) | .body.data.result[]?.stream | select(.event != null) | {event, span_id}] | unique) as $logs
   | ($spans | length > 0) and $spans == $logs'
 
 logs_match() {

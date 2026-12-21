@@ -67,15 +67,21 @@ func (p *Pipeline) verify(background context.Context, link trace.Link, cid strin
 	started := time.Now()
 	discovery, stage := p.startStage(ctx, SpanProviderDiscovery, code)
 	err := p.verifier.Discover(discovery, cid)
-	// A provider found after the bound is still a timeout (DEC-08); one found before Close stays a success.
-	if (err != nil && ctx.Err() != nil) || errors.Is(ctx.Err(), context.DeadlineExceeded) {
-		err = fmt.Errorf("discover: %w", errors.Join(err, context.Cause(ctx)))
+	// A provider found after the bound is still a timeout (DEC-08); one found before Close stays a success. Only the end
+	// of ctx is wrapped: the deadline of one RPC inside err is not the bound.
+	ended := ctx.Err()
+	timedOut := errors.Is(ended, context.DeadlineExceeded)
+	switch {
+	case err != nil && ended != nil:
+		err = fmt.Errorf("discover: %s: %w", err.Error(), context.Cause(ctx))
+	case timedOut:
+		err = fmt.Errorf("discover: found after the bound: %w", context.Cause(ctx))
 	}
 	p.endStage(discovery, stage, err)
 	stage.end()
 	result := verificationSuccess
 	switch {
-	case errors.Is(err, context.DeadlineExceeded):
+	case timedOut:
 		result = verificationTimeout
 	case err != nil:
 		result = verificationError

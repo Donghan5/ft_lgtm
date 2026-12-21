@@ -324,7 +324,7 @@ connection to the source, otherwise stop and ask (TS25); the timeouts are explai
 accepted, never attributed to the outside network without it; the `ipfs.provider_discovery` stage log stays and
 `observability.md` §3.2 is corrected in D6.
 
-State on 2026-12-21: D1, D2 and D4–D9 done (D5: DI4–DI5 pass on the school network,
+State on 2026-12-21: D1, D2 and D4–D10 done (D5: DI4–DI5 pass on the school network,
 recorded on the human's delegation, `validation.md` §3); D3 not possible on this VM.
 
 - D3: the VM of the school computer was off from 2026-12-18 15:53 UTC to 2026-12-21 and holds no telemetry of the soak,
@@ -335,8 +335,12 @@ recorded on the human's delegation, `validation.md` §3); D3 not possible on thi
 - D8: `make deploy`, `lint`, `test`, `check`, `check-failures`, `scan` exit 0. `make test-integration` failed twice with
   the VM disk on the network storage (`/sgoinfre`): slow synchronous writes pushed short URL creation over its 1 s limit.
   With the disk on the local storage (`/goinfre`) `make check` and `make test-integration` exit 0; product limit and tests
-  unchanged. The other gates were not rerun after the move.
-- D9: MS12-M1 to M5 pass, reported by the human (`validation.md` §1.2).
+  unchanged. Every gate was rerun there in D10.
+- D9: MS12-M1 to M5 pass, reported by the human (`validation.md` §1.2), before the D10 fixes.
+- D10: second and last review cycle. Fixed: only the 180 s bound counts as `timeout`, not the deadline of one RPC; a
+  skipped verification no longer breaks the span and log pairing of `make check`; the DI4 check selects the peer by role.
+  Not applied: limiting the image cleanup of `make clean` (high, Codex), because the VM serves this project only and
+  `make deploy` already does the same cleanup. Every gate exits 0 after the fixes.
 - The PoC namespace was removed.
 
 Conflicts to settle before the product changes (Codex, 2026-12-19): the smoke check requires the trace's span list to

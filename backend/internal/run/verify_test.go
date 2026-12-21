@@ -164,6 +164,39 @@ func TestVerificationTimeoutAndFailureAreRecorded(t *testing.T) {
 	}
 }
 
+// TestAttemptTimeoutIsNotTheBound covers DEC-08: only the verification's own bound counts as a timeout, not a deadline of
+// one RPC inside it.
+func TestAttemptTimeoutIsNotTheBound(t *testing.T) {
+	for name, test := range map[string]struct {
+		closes bool
+		kind   string
+	}{
+		"closed after an attempt timed out": {true, "canceled"},
+		"an attempt timed out":              {false, "deadline_exceeded"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			started := make(chan struct{})
+			o := newVerifyingPipeline(t, Config{}, fakeVerifier(func(ctx context.Context, _ string) error {
+				close(started)
+				if test.closes {
+					<-ctx.Done()
+				}
+				return errors.Join(context.DeadlineExceeded, ctx.Err())
+			}))
+			runSuccessfully(t, o)
+			<-started
+			o.pipeline.Close()
+			if want := map[string]uint64{verificationError: 1}; !equalCounts(o.discoveries(t), want) {
+				t.Fatalf("discoveries = %v; want %v", o.discoveries(t), want)
+			}
+			got := logRecords(t, o, "event", SpanProviderDiscovery)
+			if len(got) != 1 || got[0]["error_kind"] != test.kind {
+				t.Fatalf("discovery records = %v; want one with error_kind %s", got, test.kind)
+			}
+		})
+	}
+}
+
 // TestVerificationLogs covers observability.md §3.2 and §6.2: one record per discovery and none for its root span.
 func TestVerificationLogs(t *testing.T) {
 	for name, test := range map[string]struct {
