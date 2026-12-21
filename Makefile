@@ -2,7 +2,7 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := all
 .NOTPARALLEL:
 
-VM_TARGETS := all install deploy tools lint test test-integration scan check check-failures
+VM_TARGETS := all clean re install deploy tools lint test test-integration scan check check-failures
 
 .PHONY: $(VM_TARGETS) browser
 
@@ -11,6 +11,13 @@ VM_TARGETS := all install deploy tools lint test test-integration scan check che
 ifeq ($(CURDIR),/vagrant)
 
 all: install deploy
+
+# Removes build output and caches only: the cluster, its data and what make tools installed stay.
+clean:
+	scripts/clean.sh
+
+# .NOTPARALLEL keeps the order.
+re: clean all
 
 install:
 	scripts/install.sh

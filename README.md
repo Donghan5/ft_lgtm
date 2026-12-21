@@ -68,6 +68,8 @@ make          # start the VM, then inside it: install packages, Docker Engine an
               # /etc/hosts, build and deploy
 make check    # smoke runs, telemetry and network policy checks against the cluster
 make check-failures   # after make check: stops Kubo, then the OpenTelemetry Collector, checks the behaviour and restores each
+make clean    # remove build output and build caches; the cluster, its data and the installed tools stay
+make re       # make clean, then make: rebuild both images from scratch and deploy them
 ```
 
 Run on the host, every target except `make browser` starts the VM with `vagrant up` and runs inside it through
