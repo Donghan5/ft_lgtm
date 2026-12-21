@@ -20,7 +20,7 @@ Completion criteria are owned by [`rules/testing.md`](../rules/testing.md) §4; 
 | MS9 | Polyglot Platform (bonus) | C, Rust, Go and AssemblyScript run under the same limits, each with examples and telemetry | Done (2026-12-17): merged into `main` after review; every gate passes on the development VM; one review finding carried over (§3) |
 | MS10 | Social Sharing (bonus) | A persistent short URL opens the IPFS directory of a run | Done (2026-12-17): merged into `main`; share panel checked in a browser by the human; one review finding carried over (§3) |
 | MS11 | Infrastructure Observability (bonus) | The five panels of `observability.md` §5.3 show live data | Done (2026-12-19): merged into `main` after two review cycles (Codex and Gemini); every gate passes on the development VM; MS11-M1–M5 pass (`validation.md` §1.1) |
-| MS12 | Deep IPFS Integration (bonus) | DI1-DI5 pass, then Kubo spans join the application trace | In progress (2026-12-20, `bonus/deep-ipfs`): steps A–C done; step D in progress (§5.4 status) |
+| MS12 | Deep IPFS Integration (bonus) | DI1-DI5 pass, then Kubo spans join the application trace | Done (2026-12-21): merged into `main` after two review cycles (Codex and Gemini); every gate passes on the development VM; MS12-M1–M5 pass (`validation.md` §1.2); cause of the 4 discovery timeouts of 2026-12-20 still open (§5.4, D3) |
 | MS13 | Performance Profiling (bonus) | PF1-PF6 pass | Deferred |
 | MS14 | Pre-evaluation (TS8) | Fresh VM: TS8 and every included bonus pass on the submitted revision | Not started |
 
@@ -324,7 +324,7 @@ connection to the source, otherwise stop and ask (TS25); the timeouts are explai
 accepted, never attributed to the outside network without it; the `ipfs.provider_discovery` stage log stays and
 `observability.md` §3.2 is corrected in D6.
 
-State on 2026-12-21: D1, D2 and D4–D10 done (D5: DI4–DI5 pass on the school network,
+State on 2026-12-21: D1, D2 and D4–D11 done (D5: DI4–DI5 pass on the school network,
 recorded on the human's delegation, `validation.md` §3); D3 not possible on this VM.
 
 - D3: the VM of the school computer was off from 2026-12-18 15:53 UTC to 2026-12-21 and holds no telemetry of the soak,
@@ -341,6 +341,7 @@ recorded on the human's delegation, `validation.md` §3); D3 not possible on thi
   skipped verification no longer breaks the span and log pairing of `make check`; the DI4 check selects the peer by role.
   Not applied: limiting the image cleanup of `make clean` (high, Codex), because the VM serves this project only and
   `make deploy` already does the same cleanup. Every gate exits 0 after the fixes.
+- D11: merged into `main` with the human's approval, D3 still open.
 - The PoC namespace was removed.
 
 Conflicts to settle before the product changes (Codex, 2026-12-19): the smoke check requires the trace's span list to
