@@ -44,14 +44,16 @@ MS11-M1–M5 were recorded by the agent on the human's explicit delegation after
 
 Procedure: after `make check`, run the C example in the editor, then open Grafana at `grafana.lgtm.local`
 (`docs/milestones.md` §5.4).
+MS12-M1–M5 were recorded by the agent after the human reported that all of them had passed in an earlier test. The date
+is the day of that report; the day of the test was not stated.
 
 | # | Check | Expected result | Result | Date |
 |---|---|---|---|---|
-| MS12-M1 | Open the run's trace in Tempo | Under `ipfs.upload`, Kubo spans of service `ipfs` (`POST /api/v0/`, `CoreAPI.UnixfsAPI.Add`, `CoreUnix.Adder.*`) | not run | — |
-| MS12-M2 | Find the `ipfs.verification` trace of the same CID (search by `ipfs.cid`) | A separate trace whose link opens the run's `ipfs.upload` span; `ipfs.provider_discovery` with spans of service `verification-peer` under it | not run | — |
-| MS12-M3 | *Executions* dashboard, last 1 hour | *Public provider discovery latency* shows p50 and p95; *Availability verifications by result* counts the run as `success` | not run | — |
-| MS12-M4 | Click a point of the latency panel | The exemplar opens the verification trace | not run | — |
-| MS12-M5 | Stop the verification peer (`kubectl -n app scale deploy/verification-peer --replicas=0`), run again, wait 3 minutes, scale back to 1 | The run succeeds with its CID and short URL; the verification is counted as `error` or `timeout`; the next run after the restore is counted as `success` | not run | — |
+| MS12-M1 | Open the run's trace in Tempo | Under `ipfs.upload`, Kubo spans of service `ipfs` (`POST /api/v0/`, `CoreAPI.UnixfsAPI.Add`, `CoreUnix.Adder.*`) | pass | 2026-12-21 |
+| MS12-M2 | Find the `ipfs.verification` trace of the same CID (search by `ipfs.cid`) | A separate trace whose link opens the run's `ipfs.upload` span; `ipfs.provider_discovery` with spans of service `verification-peer` under it | pass | 2026-12-21 |
+| MS12-M3 | *Executions* dashboard, last 1 hour | *Public provider discovery latency* shows p50 and p95; *Availability verifications by result* counts the run as `success` | pass | 2026-12-21 |
+| MS12-M4 | Click a point of the latency panel | The exemplar opens the verification trace | pass | 2026-12-21 |
+| MS12-M5 | Stop the verification peer (`kubectl -n app scale deploy/verification-peer --replicas=0`), run again, wait 3 minutes, scale back to 1 | The run succeeds with its CID and short URL; the verification is counted as `error` or `timeout`; the next run after the restore is counted as `success` | pass | 2026-12-21 |
 
 ## 2. Gate runs
 

@@ -324,7 +324,7 @@ connection to the source, otherwise stop and ask (TS25); the timeouts are explai
 accepted, never attributed to the outside network without it; the `ipfs.provider_discovery` stage log stays and
 `observability.md` §3.2 is corrected in D6.
 
-State on 2026-12-21: D1, D2 and D4–D7 done (D5: DI4–DI5 pass on the school network,
+State on 2026-12-21: D1, D2 and D4–D9 done (D5: DI4–DI5 pass on the school network,
 recorded on the human's delegation, `validation.md` §3); D3 not possible on this VM.
 
 - D3: the VM of the school computer was off from 2026-12-18 15:53 UTC to 2026-12-21 and holds no telemetry of the soak,
@@ -332,7 +332,12 @@ recorded on the human's delegation, `validation.md` §3); D3 not possible on thi
 - D4: 5 of 5 fresh CIDs found within 180 s, with controls; observations in `docs/poc/deep-ipfs.md`.
 - D6: `observability.md` §3.2 and §6.2 corrected, log records tested; `make lint` and `make test` exit 0.
 - D7: observations in the documents, the timeout risk in the README, `poc/deep-ipfs/` removed (TS22).
-- The namespace was removed. The deployed product on this VM predates MS11 and MS12: `make deploy` before D8.
+- D8: `make deploy`, `lint`, `test`, `check`, `check-failures`, `scan` exit 0. `make test-integration` failed twice with
+  the VM disk on the network storage (`/sgoinfre`): slow synchronous writes pushed short URL creation over its 1 s limit.
+  With the disk on the local storage (`/goinfre`) `make check` and `make test-integration` exit 0; product limit and tests
+  unchanged. The other gates were not rerun after the move.
+- D9: MS12-M1 to M5 pass, reported by the human (`validation.md` §1.2).
+- The PoC namespace was removed.
 
 Conflicts to settle before the product changes (Codex, 2026-12-19): the smoke check requires the trace's span list to
 equal the backend list and pairs every span with a Loki log (`scripts/check/cluster.sh`), and the application
