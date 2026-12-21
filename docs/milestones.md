@@ -302,10 +302,7 @@ Status (2026-12-20), branch `bonus/deep-ipfs`:
   success; discovery 44 success, 4 timeout. Successes: median 1.5 s, p95 22 s, max 22 s. The 4 timeouts came in a row
   in one window of about 30 minutes, with the pods up for over 2 hours and no restart; cause not known yet. No restart;
   verification peer 90–110 Mi; IPFS node 151 → 238 Mi over 8 h (limit 1 Gi); Tempo storage flat; disk 45 %.
-- Open, at school: (1) the discovery run on the school network, `bash /vagrant/poc/deep-ipfs/discovery.sh 5` then
-  `cleanup.sh` (largest bonus risk); (2) the cause of the timeout window, from the verification traces in Tempo;
-  (3) the manual checks MS12-M1 to M5 (`docs/validation.md` §1.2); (4) PoC removal after (1) (TS22); (5) merge after
-  approval.
+- What was open then is planned in the table below.
 
 Remaining work of step D, plan written by Codex, approved by the human on 2026-12-21:
 
@@ -327,17 +324,14 @@ connection to the source, otherwise stop and ask (TS25); the timeouts are explai
 accepted, never attributed to the outside network without it; the `ipfs.provider_discovery` stage log stays and
 `observability.md` §3.2 is corrected in D6.
 
-State on 2026-12-21: D1, D2, D4 and D5 done (D5: DI4–DI5 pass on the school network,
+State on 2026-12-21: D1, D2 and D4–D7 done (D5: DI4–DI5 pass on the school network,
 recorded on the human's delegation, `validation.md` §3); D3 not possible on this VM.
 
 - D3: the VM of the school computer was off from 2026-12-18 15:53 UTC to 2026-12-21 and holds no telemetry of the soak,
   so the timeouts can only be examined on the VM that ran it, before its 7-day retention ends (about 2026-12-27).
-- D4, school network, `discovery.sh 5`: 5 of 5 fresh CIDs found, 63.4 s for the first after start, then 0.29–0.44 s; the
-  source was in none of the 17 peer-list samples before discovery. 19 spans in the traced add.
-- D4 controls: 2 never-announced CIDs were not found; the verifier could not open TCP 4001 or 5001 on the source's pod
-  address. An explicit `swarm connect` by peer ID succeeded, through a public relay only. 5 more fresh CIDs, with that
-  connection closed and both peer lists checked, were found in 0.14–0.25 s. 3 CIDs added while it was open are not
-  counted. Why discovery is faster than on the development network was not investigated.
+- D4: 5 of 5 fresh CIDs found within 180 s, with controls; observations in `docs/poc/deep-ipfs.md`.
+- D6: `observability.md` §3.2 and §6.2 corrected, log records tested; `make lint` and `make test` exit 0.
+- D7: observations in the documents, the timeout risk in the README, `poc/deep-ipfs/` removed (TS22).
 - The namespace was removed. The deployed product on this VM predates MS11 and MS12: `make deploy` before D8.
 
 Conflicts to settle before the product changes (Codex, 2026-12-19): the smoke check requires the trace's span list to

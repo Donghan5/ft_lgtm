@@ -85,5 +85,5 @@ school-network verdict on DI4–DI5 was recorded the same way (2026-12-21).
 | NetworkPolicy enforcement (N1–N3) | `infrastructure.md` §7 | pass | 2026-12-17 |
 | MS11 infrastructure metric sources C1–C6 (Node Exporter, kube-state-metrics, Kubelet/cAdvisor, Prometheus receiver, Mimir series, cost) | `infrastructure.md` §8, [`poc/infra-observability.md`](poc/infra-observability.md) | pass | 2026-12-18 |
 | Deep IPFS DI1–DI5 (Kubo v0.43.2; DI4–DI5 against the 2026-12-19 criteria, development network only) | `observability.md` §3.3, `rules/testing.md` §6.1, [`poc/deep-ipfs.md`](poc/deep-ipfs.md) | pass | 2026-12-19 |
-| Deep IPFS DI4–DI5 on the school network (Kubo v0.43.2, 5 of 5 CIDs within 180 s) | `rules/testing.md` §6.1, [`milestones.md`](milestones.md) §5.4 | pass | 2026-12-21 |
+| Deep IPFS DI4–DI5 on the school network (Kubo v0.43.2, 5 of 5 CIDs within 180 s) | `observability.md` §3.3, `rules/testing.md` §6.1, [`poc/deep-ipfs.md`](poc/deep-ipfs.md) | pass | 2026-12-21 |
 | Profiling PF1–PF6 | `observability.md` §7 | not run | — |

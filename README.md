@@ -37,6 +37,11 @@ which would measure the cluster network instead. The measurements behind this ch
 Only Kubo spans under an application trace are kept (parent-based sampling); Kubo's own background traffic is not
 recorded.
 
+Known limit: discovery depends on the public IPFS network, so a check can time out (180 s). It is then counted as
+`timeout` in *Availability verifications by result*; the run, its CID and its short URL are not affected. In an overnight
+test, 4 of 48 checks timed out, all within about 30 minutes; the cause is not known. The first check after a start takes
+longer (about a minute in our tests).
+
 Everything runs inside one VirtualBox VM on a k3s cluster. No cloud service is used; the only external connection is
 the IPFS node and the verification peer joining the public IPFS network.
 

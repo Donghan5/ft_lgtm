@@ -35,6 +35,22 @@ DI4/DI5 rows come from run 3 unless stated; the trace rows hold in runs 1 and 3.
 | Cost | `kubectl top`, one sample at the end of run 3: source 4m CPU and 77 Mi, open verifier 3m and 77 Mi, filtered verifier 5m and 62 Mi, Collector 1m and 86 Mi. VM disk unchanged at 44 % after cleanup |
 | Cleanup | `cleanup.sh` removed the namespace; nothing named `poc-deep-ipfs` is left |
 
+## School network (2026-12-21, agent run)
+
+Same VM setup and images on a 42 school computer, `discovery.sh 5` against `verifier-filtered`; a fresh 300,000-byte
+CID each time, judged against the 180 s bound.
+
+| Item | Observation |
+|---|---|
+| Discovery | 5 of 5 found: 63.4 s for the first CID after start, then 0.29, 0.44, 0.44 and 0.32 s |
+| Connection before discovery | The source was in none of the 17 peer-list samples |
+| Negative control | 2 CIDs that were computed but never added were not found (8 s limit) |
+| In-cluster path | The verifier could not open TCP 4001 or 5001 on the source's pod address. An explicit `swarm connect` by peer ID succeeded, through a public relay (`p2p-circuit`) only |
+| Repeat | That connection closed and both peer lists checked before each add: 5 more fresh CIDs found in 0.14–0.25 s. 3 CIDs added while it was open are not counted |
+| Trace | The traced add recorded 19 spans |
+| Not investigated | Why discovery after the first CID is faster than on the development network (1.3–11.6 s), and the first-CID delay after start |
+| Cleanup | Namespace removed; the PoC code was removed from the repository afterwards (TS22) |
+
 ## Open for the human (resolved 2026-12-19)
 
 Resolved by the human's decisions in `docs/milestones.md` §5.4: discovery only, no retrieval (DEC-07, DEC-08); NetworkPolicy
@@ -55,8 +71,8 @@ kept as they were written before those decisions.
 ## Verdicts
 
 Recorded by the human (`rules/testing.md` TS2, TS23). DI1–DI5 approved by the human after reviewing the observations
-above; recorded by the agent on the human's explicit delegation (2026-12-19). Development network only; the school
-network is not tested.
+above; recorded by the agent on the human's explicit delegation (2026-12-19). These rows cover the development
+network; the school-network verdict on DI4–DI5 was recorded the same way (2026-12-21).
 
 | Item | Verdict | Date |
 |---|---|---|
@@ -65,3 +81,4 @@ network is not tested.
 | DI3 | pass | 2026-12-19 |
 | DI4 | pass | 2026-12-19 |
 | DI5 | pass | 2026-12-19 |
+| DI4–DI5, school network | pass | 2026-12-21 |
