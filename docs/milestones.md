@@ -367,3 +367,71 @@ remaining MS12 choices (human, 2026-12-19): whatever makes the bonus most certai
 Diagrams (human decision 2026-12-20): the remaining `.mmd` edits (Kubo span export drawn as validated in
 `infrastructure-flow-chart.mmd` and `observability-flow-chart.mmd`, the panel renamed to public provider discovery latency)
 are made in MS14 together with the PNG regeneration.
+
+## 6. Plan after MS12
+
+Plan written by Codex on 2026-12-21 after MS12 was merged into `main` (`b6bf1bd`), approved by the human the same day.
+Approving the plan decides none of the decisions listed at the end: each one is still the human's to make.
+
+| Order | Work | Gate to the next step |
+|---|---|---|
+| 1 | MS12-D3: cause of the 4 consecutive discovery timeouts of 2026-12-20 | Cause, or what cannot be determined, reported; the human decides what follows |
+| 2 | Development environment: backup of the VM on `/goinfre`, untracked `poc/infra-observability/` | Recovery path for the VM; decision on the old PoC results |
+| 3 | MS13 Performance Profiling | Stay deferred, or a separate start approval |
+| 4 | MS14-A: submission scope and consistency of documents, diagrams and code | Included features, open findings and diagram edits decided |
+| 5 | MS14-B: every gate and a Codex and Gemini review on the development VM | Submission candidate revision fixed |
+| 6 | MS14-C: fresh VM before the evaluation | TS8 and every included bonus pass; the human records the results |
+
+MS12-D3, in order (evidence expires about 2026-12-27; a new test does not replace it):
+
+| ID | Owner | Task | Done when |
+|---|---|---|---|
+| D3.1 | Human | Open the VM of the computer that ran the soak and give Claude a session there | The VM is the one that ran the soak |
+| D3.2 | Claude | Revision and images deployed, `date -u`, `timedatectl`, `df -h`, `kubectl get pods -A`; sync `main` only if safe | Time window, clock offset, version and data access known |
+| D3.3 | Claude | Read Mimir, Tempo and Loki for the window through Grafana; keep the evidence outside Git | Time, CID, trace ID, duration and error of the 4 timeouts and of runs before and after; gaps marked |
+| D3.4 | Claude | Compare the failing window with the healthy one; Gemini reviews the long analysis | Each hypothesis has evidence, is refuted or cannot be judged |
+| D3.5 | Claude | Compare the soak's code with the D10 fix (`verify.go`, `peer.go`, `config.go`) | For each timeout: whether 180 s really passed, or a misclassification |
+| D3.6 | Claude | Report against the D3 criterion of §5.4 | Cause or unexplained part, evidence, impact, recommendation |
+| D3.7 | Human | Fix, more observation, or accept the risk | Explicit decision |
+| D3.8 | Claude | Only the approved action; specifications, README and this file kept in step | No unconfirmed cause written as fact |
+
+Hypotheses for D3.4: misclassified timeout (a duration under 180 s), verification peer RPC errors or delays, the IPFS
+node, VM resources, gaps in the telemetry, outside routing (judged only as far as direct evidence goes).
+
+Development environment: E1–E2 (human) locate the current VM and the `/sgoinfre` copy and choose how to back up the VM;
+E3 (Claude) checks whether `poc/infra-observability/` holds results found nowhere else (`docs/poc/infra-observability.md`);
+E4 cleans it up only with the human's approval (TS22); E5 (Claude) runs `make test-integration` and `make check` after
+any VM move. Not in scope: relaxing the 1 s short URL limit or the SQLite settings, deleting the old VM copy,
+`poc/wasmtime-go/` (A9 exception).
+
+MS14-A: A1 (human) evaluation date and included bonuses; A2–A3 (Claude) record the approved plan and compare `lgtm.pdf`,
+README, specifications, `rules/testing.md` §4 and the code; A4–A5 diagram edits approved by the human, then PNG
+regeneration (`infrastructure-flow-chart.mmd` 49–50 and `observability-flow-chart.mmd` 7, 36: Kubo span export drawn as
+validated; `observability-flow-chart.mmd` 27: public provider discovery latency; `infra-flow-chart.png` named
+differently from its source); A6–A8 analysis and approved fixes of the carried-over MS9 and MS10 check gaps (§3) and of
+the D3 follow-up, each with a reproduction test first; A9 README and procedures, with an empty record area for the final
+candidate.
+
+MS14-B: B1 VM state; B2 `make lint`, `test`, `test-integration`; B3 `make scan`; B4 `make deploy`, `make check`; B5
+`make check-failures`; B6–B7 Codex and Gemini review and fixes, at most two cycles; B8 (human) the candidate revision;
+B9 its SHA matches what will be deployed. No browser runs while `make check` or `make check-failures` runs; no relaxed
+NetworkPolicy, sandbox or security setting to pass a test.
+
+MS14-C, once the date is known: C1–C2 (human) a fresh VM, `make`, every pod Ready; C3 (Claude) `make check`; C4–C8
+(human) M1–M10, MS9 and MS10 browser checks, MS11-M1–M5, MS12-M1–M5, profiling checks if MS13 is included; C9 (Claude)
+compare with `rules/testing.md` §4 and §6; C10 (human) records the Pre-evaluation row of `validation.md` §2.
+`make check-failures` stays on the development VM.
+
+Decisions still needed, in order, with Codex's recommendation:
+
+| # | Decision | Recommendation |
+|---|---|---|
+| 1 | Access to the soak VM | Now (2026-12-21) |
+| 2 | Action after D3 | Fix a confirmed defect; more observation if the evidence is short and time allows; accept the risk only after reviewing the findings |
+| 3 | Keeping the development VM | Run on local storage with a recent backup of the stopped VM; keep the `/sgoinfre` copy until the backup is proven |
+| 4 | Evaluation date and MS13 | Keep MS13 deferred; an isolated PoC only if time allows and the human wants another bonus |
+| 5 | Diagrams and carried-over check gaps | Fix the diagrams and the MS9 and MS10 gaps before the submission |
+| 6 | Submission candidate | Fixed after every gate and the review pass |
+| 7 | Ready for the evaluation | After TS8 and every included bonus pass on the fresh VM |
+
+Next task: D3.1, by the human.
