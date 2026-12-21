@@ -1,7 +1,9 @@
 package run
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"sync/atomic"
 	"testing"
@@ -162,6 +164,49 @@ func TestVerificationTimeoutAndFailureAreRecorded(t *testing.T) {
 	}
 }
 
+// TestVerificationLogs covers observability.md §3.2 and §6.2: one record per discovery and none for its root span.
+func TestVerificationLogs(t *testing.T) {
+	for name, test := range map[string]struct {
+		err   error
+		level string
+	}{
+		"found":  {nil, "INFO"},
+		"failed": {errInjected, "WARN"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			o := newVerifyingPipeline(t, Config{}, fakeVerifier(func(context.Context, string) error { return test.err }))
+			runSuccessfully(t, o)
+			o.pipeline.Close()
+			if got := logRecords(t, o, "event", SpanVerification); len(got) != 0 {
+				t.Fatalf("records of the root span = %v; want none", got)
+			}
+			got := logRecords(t, o, "event", SpanProviderDiscovery)
+			if len(got) != 1 || got[0]["level"] != test.level || got[0][AttributeCID] != testCID {
+				t.Fatalf("discovery records = %v; want one at %s with CID %s", got, test.level, testCID)
+			}
+			if _, failed := got[0]["error_kind"]; failed != (test.err != nil) {
+				t.Fatalf("discovery record %v; error_kind present = %t", got[0], failed)
+			}
+		})
+	}
+}
+
+// logRecords returns the log records whose field key has the given value.
+func logRecords(t *testing.T, o observed, key, value string) []map[string]any {
+	t.Helper()
+	var records []map[string]any
+	for line := range bytes.Lines(o.logs.Bytes()) {
+		var record map[string]any
+		if err := json.Unmarshal(line, &record); err != nil {
+			t.Fatal(err)
+		}
+		if record[key] == value {
+			records = append(records, record)
+		}
+	}
+	return records
+}
+
 // TestVerificationBeyondTheLimitIsSkipped covers DEC-06: no queue, a full limit records skipped.
 func TestVerificationBeyondTheLimitIsSkipped(t *testing.T) {
 	started := make(chan struct{}, 2)
@@ -178,6 +223,9 @@ func TestVerificationBeyondTheLimitIsSkipped(t *testing.T) {
 		t.Fatalf("skipped = %d; want 1", got)
 	}
 	o.pipeline.Close()
+	if got := logRecords(t, o, "msg", "verification skipped"); len(got) != 1 || got[0][AttributeCID] != testCID {
+		t.Fatalf("skipped records = %v; want one with CID %s", got, testCID)
+	}
 	if calls.Load() != 1 {
 		t.Fatalf("Discover called %d times; want 1", calls.Load())
 	}

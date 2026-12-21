@@ -307,6 +307,39 @@ Status (2026-12-20), branch `bonus/deep-ipfs`:
   (3) the manual checks MS12-M1 to M5 (`docs/validation.md` §1.2); (4) PoC removal after (1) (TS22); (5) merge after
   approval.
 
+Remaining work of step D, plan written by Codex, approved by the human on 2026-12-21:
+
+| Step | Owner | Task | Done when |
+|---|---|---|---|
+| D1–D2 | Claude | Branch and VM state: clock, disk, cluster, PoC tools | The VM can run the PoC |
+| D3 | Claude | Cause of the 4 consecutive timeouts of 2026-12-20, from the stored telemetry | Cause, or what cannot be determined, is stated |
+| D4 | Claude | `discovery.sh 5` on the school network, then `cleanup.sh` | 5 fresh CIDs judged one by one; namespace removed |
+| D5 | Human | Verdict on the school-network run | Recorded in `validation.md` §3 |
+| D6 | Claude | Log policy of the verification spans | Code, tests and `observability.md` §3.2, §6.2 agree |
+| D7 | Claude | Observations into the documents, remaining risk in the README, PoC removal | TS22, TS23 |
+| D8 | Claude | Every gate on the development VM | All exit 0 |
+| D9 | Human | MS12-M1 to M5 | All pass, peer restored |
+| D10 | Claude | Final Codex and Gemini review of the diff against `main` | Findings handled, at most 2 cycles in total |
+| D11 | Claude, human | Commit, push, merge after approval | Merged into `main` |
+
+Decisions (human, 2026-12-21): the school-network run passes only with 5 of 5 CIDs found within 180 s and no earlier
+connection to the source, otherwise stop and ask (TS25); the timeouts are explained from evidence before the risk is
+accepted, never attributed to the outside network without it; the `ipfs.provider_discovery` stage log stays and
+`observability.md` §3.2 is corrected in D6.
+
+State on 2026-12-21: D1, D2, D4 and D5 done (D5: DI4–DI5 pass on the school network,
+recorded on the human's delegation, `validation.md` §3); D3 not possible on this VM.
+
+- D3: the VM of the school computer was off from 2026-12-18 15:53 UTC to 2026-12-21 and holds no telemetry of the soak,
+  so the timeouts can only be examined on the VM that ran it, before its 7-day retention ends (about 2026-12-27).
+- D4, school network, `discovery.sh 5`: 5 of 5 fresh CIDs found, 63.4 s for the first after start, then 0.29–0.44 s; the
+  source was in none of the 17 peer-list samples before discovery. 19 spans in the traced add.
+- D4 controls: 2 never-announced CIDs were not found; the verifier could not open TCP 4001 or 5001 on the source's pod
+  address. An explicit `swarm connect` by peer ID succeeded, through a public relay only. 5 more fresh CIDs, with that
+  connection closed and both peer lists checked, were found in 0.14–0.25 s. 3 CIDs added while it was open are not
+  counted. Why discovery is faster than on the development network was not investigated.
+- The namespace was removed. The deployed product on this VM predates MS11 and MS12: `make deploy` before D8.
+
 Conflicts to settle before the product changes (Codex, 2026-12-19): the smoke check requires the trace's span list to
 equal the backend list and pairs every span with a Loki log (`scripts/check/cluster.sh`), and the application
 Collector receiver and the IPFS NetworkPolicies admit only the backend.
