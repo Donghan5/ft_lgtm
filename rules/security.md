@@ -40,7 +40,7 @@ Two layers: the post-compile import check (`application.md` §4) and the runtime
 | I2 | Wasmtime `Config`, `Linker`, `WasiConfig` and store limits are built at one construction point in `internal/wasm` | MUST |
 | I3 | Memory is capped at 10 MB by the store limiter; a module declaring a larger initial memory is a resource-limit error. Table elements and instance counts are bounded too | MUST |
 | I4 | No inherited stdin, environment or arguments (arguments: program name only); no on-disk module cache; unneeded wasm features (threads, component model) disabled | MUST |
-| I5 | Profiling (**P**) never adds or relaxes capabilities, preopens, imports or limits; the sandbox configuration is identical with and without profiling | MUST |
+| I5 | Profiling (bonus, MS13) never adds or relaxes capabilities, preopens, imports or limits; the sandbox configuration is identical with and without profiling | MUST |
 
 ## 3. Application
 
@@ -157,7 +157,7 @@ Until a mechanism is configured, the rule is enforced only by review; "Partly" n
 | I2 | `depguard` keeps Wasmtime inside `internal/wasm` | Partly: review for the single construction point inside the package |
 | I3 | `TestSandboxRefusesModulesOverTheStoreLimits` (L2: memory, table elements, second table), `TestEveryLimitHasAViolationFixture` (L2) | Configured; the instance count of 1 cannot be exceeded by a core module and is covered by review |
 | I4 | `TestExampleOutcomes` (L2: empty stdin, `argv[0]` only, no environment), `TestSandboxRejectsThreads` (L2) | Partly: no on-disk module cache and the component model setting by review |
-| I5 | Configuration comparison test | Not configured (profiling is **P**) |
+| I5 | Configuration comparison test, imports of the module included (PF6) | Not configured (MS13 in progress) |
 | S1 | `TestRejectsInvalidRequests` (body and source caps), `TestRunRejectsBeforeTakingASlot` | Configured |
 | S2 | `TestSuccessBody`, `TestInternalErrorsHideDetails`, `TestProgramFailuresAreResults`; the J1 wire-name test keeps outcome, limit and warning names equal in Go and TypeScript (2026-12-14); `TestInternalErrorCarriesTheTraceID`, and `runResponse.test.ts` requires the `trace_id` in the frontend parser | Partly: the full field list by review |
 | S4 | Redirect target test | Configured (`make test`): `TestRedirectTarget` in `backend/internal/httpapi`; `make check` compares the redirect with the CID of the run (2026-12-16) |

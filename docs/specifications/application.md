@@ -2,7 +2,7 @@
 
 Diagram: [`../architecture/application-flow-chart.mmd`](../architecture/application-flow-chart.mmd)
 Related: [infrastructure.md](infrastructure.md) (deployment, ports, storage) ·
-[observability.md](observability.md) (spans, metrics, logs, profiling export)
+[observability.md](observability.md) (spans, metrics, logs, profiling)
 
 ## Status legend
 
@@ -28,7 +28,7 @@ Values marked **D** must not be filled in without a recorded decision.
 | Polyglot Platform (Rust, C, Go, AssemblyScript) | Bonus | §4 |
 | Social Sharing via short URLs | Bonus | §9 |
 | Deep IPFS Integration (incl. content availability verification, decided 2026-12-09) | Bonus | §8.2, §8.3 and [observability.md §3.3](observability.md#33-deep-ipfs-integration) |
-| Performance Profiling | Bonus | §10 and [observability.md §7](observability.md#7-profiling-collection-and-export) |
+| Performance Profiling | Bonus | §10 and [observability.md §7](observability.md#7-profiling) |
 
 ### 1.1 Selected technologies
 
@@ -228,7 +228,7 @@ One sandbox configuration is shared by all languages. No capability is granted u
 | Busy | Timeout → "service busy" response; no slot held, no workspace created | C |
 | Workspace | Created after slot acquisition; holds source and build artifacts | C |
 | Cleanup | On every path after slot acquisition (compilation error, runtime error, IPFS failure, short URL success or failure): delete workspace and release slot **before** building the response | C |
-| Background work | Availability verification (§8.2, bonus) runs as a bounded background task outside the response path; profile export: §10 | C; independent of the execution slots: at most 4 at once, a fifth is not queued and is recorded as `skipped` (human decision 2026-12-19, `docs/milestones.md` §5.4) |
+| Background work | Availability verification (§8.2, bonus) runs as a bounded background task outside the response path | C; independent of the execution slots: at most 4 at once, a fifth is not queued and is recorded as `skipped` (human decision 2026-12-19, `docs/milestones.md` §5.4) |
 | Replicas | Single backend replica; the semaphore is process-local | C — see [infrastructure.md §3](infrastructure.md#3-workloads) |
 
 ### 6.1 Timeouts
@@ -268,7 +268,7 @@ Values are configuration with defaults, not hard-coded constants.
 | IPFS upload failure | Keep output; skip short URL | Partial success |
 | Short URL retries exhausted or storage error | Keep output, CID, IPFS URL | Partial success |
 | Availability verification timeout / failure | Recorded only | No |
-| Profile finalisation or export failure | Profile discarded / failure logged | No |
+| Profiling failure (bonus) | Profile discarded, status attribute on the execution span and a warning log (§10) | No |
 
 ## 8. IPFS integration
 
@@ -342,16 +342,18 @@ Status: C.
 
 ## 10. Profiling lifecycle (bonus)
 
-Whole section: **P** / **V**. Not a confirmed capability.
+Design: **C** (human decision 2026-12-22, `docs/milestones.md` §6.1). Not a working capability until PF1–PF6 pass in the
+backend image and in the product ([`rules/testing.md` §6.2](../../rules/testing.md#62-performance-profiling-pinned-wasmtime-version)).
 
 | Stage | Rule | Status |
 |---|---|---|
-| Enablement | Optional ("Profiling enabled?" check before execution) | P; scope (global or per request) **D** |
-| Initialisation | Before execution starts, inside the WASI sandbox; same sandbox policies apply | P |
-| Collection | During execution only; sources listed in [observability.md §7](observability.md#7-profiling-collection-and-export) | **V** |
-| Finalisation | After every execution outcome (success, runtime failure, resource-limit termination); attach execution context | P |
-| Export | Asynchronous, outside the response path; export failure logged only | P |
-| Failure | Not finalised → discard; execution result unaffected | P |
+| Enablement | Global setting of the backend, on by default. Off: no profiler, no counters in the module, the epoch trap of §5 | C |
+| Compilation | On: C, Rust and AssemblyScript modules get allocation counters, without an added import; function names are kept (Go: linked without `-s`) | C; toolchain changes **V** |
+| Collection | In the child process, during guest execution, every 10 ms. The epoch callback that samples also enforces the 5 s limit, and the parent's kill stays (§5, §6.1). Sampling stops once it has added 32 MB to the child's data segment; the guest goes on | C; both values **V** in the backend image |
+| Finalisation | After every outcome that the child reports: success, trap, time or output limit. A module refused at instantiation, an initialization timeout or a killed child has no profile | C |
+| Transfer | The child returns the raw profile next to its report, through a bounded channel of its own. The parent parses it: parsing in the child exceeded its memory limit in the PoC | C; bounds **V** |
+| Export | As attributes of the execution span, before it ends ([observability.md §7](observability.md#7-profiling)); no profile is stored | C |
+| Failure | Profile discarded, status attribute and warning log. The result, the response, the execution counter and the status of the span do not change | C |
 
 This table is the single source for profiling failure isolation.
 
@@ -364,7 +366,7 @@ This table is the single source for profiling failure isolation.
 | A3 | `POST /api/run` schema and HTTP status mapping. Requirements from `DESIGN.md`: distinguish limit types (time, memory, output) and runtime exit code; stdout and stderr separately with a truncation flag; diagnostics in a form that does not preclude per-line editor markers | C: resolved → §3.2, §3.3 (2026-12-13) |
 | A4 | Slot count, verification bound, short ID length and retry limit (timeouts resolved → §6.1) | Slot count C: 4 (§6, 2026-12-13); short ID length and retry limit C: 10 characters, 3 retries (§9.1, 2026-12-16); verification bound C: at most 4 at once, never queued; 180 s each (§6.1, human decision 2026-12-19) |
 | A5 | Code identifier in traces for executions that never produce a CID | Resolved → [observability.md §3.4](observability.md#34-source-code-identification) |
-| A6 | Guest profiling feasibility and overhead within the 5 s / 10 MB limits, including whether the Wasmtime Go bindings expose the guest profiler | **V** |
+| A6 | Guest profiling feasibility and overhead within the 5 s / 10 MB limits. PoC on a school computer (2026-12-22, `poc/profiling/RESULTS.md`): the Go binding does not expose the guest profiler, its C API works through cgo; to be repeated in the backend image | **V** |
 | A7 | Whether availability latency measured from the in-cluster peer reflects public-network propagation | C: resolved → the peer measures public provider discovery, not retrieval (§8.2) (human decision 2026-12-19, MS12 PoC `docs/poc/deep-ipfs.md`) |
 | A8 | How the Wasmtime Go bindings enforce the 10 kB output cap during writes | C: resolved → the host replaces `fd_write` with its own implementation, which counts bytes across stdout and stderr and traps beyond the cap (`poc/wasmtime-go/`, tested with 10 kB as 10,240 bytes; status approved 2026-12-11) |
 | A9 | Whether epoch interruption terminates a guest blocked in a host call; otherwise an outer wall-clock watchdog is required | C: resolved → epochs do not interrupt a blocked host call, but no tested call of the 14 imports allowed by [`rules/security.md`](../../rules/security.md) I1 blocked in the §5 configuration (stdin not inherited, `fd_write` replaced as in A8): every tested loop, 12 at a time included, ended within 5.3 s. No separate watchdog: the parent process kills a child that misses its deadline (§5). Re-test if I1, A8 or the stdin setting changes (`poc/wasmtime-go/`, not tested in the backend container; status approved 2026-12-11) |

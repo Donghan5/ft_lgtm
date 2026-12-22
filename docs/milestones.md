@@ -21,7 +21,7 @@ Completion criteria are owned by [`rules/testing.md`](../rules/testing.md) §4; 
 | MS10 | Social Sharing (bonus) | A persistent short URL opens the IPFS directory of a run | Done (2026-12-17): merged into `main`; share panel checked in a browser by the human; one review finding carried over (§3) |
 | MS11 | Infrastructure Observability (bonus) | The five panels of `observability.md` §5.3 show live data | Done (2026-12-19): merged into `main` after two review cycles (Codex and Gemini); every gate passes on the development VM; MS11-M1–M5 pass (`validation.md` §1.1) |
 | MS12 | Deep IPFS Integration (bonus) | DI1-DI5 pass, then Kubo spans join the application trace | Done (2026-12-21): merged into `main` after two review cycles (Codex and Gemini); every gate passes on the development VM; MS12-M1–M5 pass (`validation.md` §1.2); cause of the 4 discovery timeouts of 2026-12-20 still open (§5.4, D3) |
-| MS13 | Performance Profiling (bonus) | PF1-PF6 pass | In progress (2026-12-22, `bonus/profiling`): PoC run, implementation without Pyroscope decided, plan open (§6) |
+| MS13 | Performance Profiling (bonus) | PF1-PF6 pass | In progress (2026-12-22, `bonus/profiling`): PoC run, implementation without Pyroscope, plan approved (§6.1) |
 | MS14 | Pre-evaluation (TS8) | Fresh VM: TS8 and every included bonus pass on the submitted revision | Not started |
 
 MS2 so far: Makefile, install and deploy scripts, namespaces with default-deny ingress,
@@ -446,7 +446,8 @@ Status (2026-12-22):
   Pyroscope and without a product change, on `bonus/profiling`. Results: `poc/profiling/RESULTS.md`.
   Decision (human, 2026-12-22): implement it without Pyroscope. CPU time, peak linear memory and the hottest functions go
   into the existing traces; no flame graph. Pyroscope was refused for its risk, stopping after the PoC was refused too.
-  The implementation plan, the specification change and the PF verdicts are open.
+  Plan written by Codex, its decisions D1–D9 and the document changes approved by the human (2026-12-22), §6.1. The PF
+  verdicts are open.
 
 Next task: MS14-A, starting with A1, by the human (evaluation date and included bonuses).
 
@@ -486,3 +487,30 @@ log level raised.
 
 Decision (human, 2026-12-22): log the `dht/provider` warnings of the IPFS node permanently, so that the next failure can
 be attributed. This does not prevent the failure.
+
+### 6.1 MS13 plan and decisions
+
+Plan written by Codex, approved by the human on 2026-12-22. Target: done by 2026-12-28, then MS14.
+
+| Decision | Value (human, 2026-12-22) |
+|---|---|
+| D1 | Verification on the VM of the human's laptop |
+| D2 | Global setting, on by default; the path without profiling stays |
+| D3 | C first, all four languages as the target; the human decides about a language that fails |
+| D4 | PF5 is judged on the median wall time of the whole child process, at most 10 %; the guest time and the absolute difference are published too |
+| D5 | 10 ms interval; the five functions with the most samples of their own, and the number of samples; ties, name length and characters bounded |
+| D6 | `backend/wasmtime-binding.sh` adds a minimal accessor to the installed copy of the pinned binding |
+| D7 | A profiling failure is a bounded status attribute and a warning log; the result, the success rate and the span status do not change |
+| D8 | PF1–PF6 pass in the isolated PoC before the product changes (TS21), then again in the product |
+| D9 | Memory allocation: allocation count and requested bytes counted inside the guest for C, Rust and AssemblyScript, without an added import, plus initial, peak and grown linear memory for every language. Go shows the linear memory only. `rules/testing.md` §6.2 changed accordingly. Codex advised the counters, Gemini the linear memory only; the experiment is in `poc/profiling/RESULTS.md` |
+
+| Step | Owner | Task | Target |
+|---|---|---|---|
+| 1 | Claude, human | Specifications, `rules/testing.md` §6.2 (PF2, PF3, PF5), `rules/security.md` I5 status; diagram proposal without Pyroscope, approved by the human | 12-23 |
+| 2 | Claude, human | PoC in the backend image (UID 10050, same limits), PF1–PF6; the human records the verdicts | 12-24 |
+| 3 | Claude | Product: accessor, profiler in `internal/wasm`, separate bounded channel and parsing in the parent, attributes on the execution span, tests, `make check` | 12-26 |
+| 4 | Claude, human | Evidence to `docs/poc/`, PoC removed (TS22), every gate, MS13-M1–M5 by the human, Codex and Gemini review | 12-28 |
+| 5 | Human | Merge approval | 12-28 |
+
+Out of scope: Pyroscope, flame graph, pprof, host profiling, a per-request switch, added imports, relaxed limits.
+Accepted risk: "hot paths" is a ranking of functions, without the call path.

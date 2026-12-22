@@ -75,7 +75,7 @@ this table: **C** (decision approved 2026-12-09).
 | `status="failure"`: compilation error, runtime / resource-limit error, or an internal failure after admission that prevents successful execution |
 | Invalid request, unsupported language and service busy increment `code_execution_rejections_total` only, never `code_executions_total` |
 | `code_executions_total` is incremented exactly once per admitted execution that reaches a terminal outcome |
-| IPFS upload, short URL generation, profiling and availability verification failures do not change an otherwise successful execution; each is tracked independently (short URL, verification and IPFS upload: §2.1, IPFS upload with the `ipfs_uploads` counter and the span error status, 2026-12-14; profiling: mechanism **D**) |
+| IPFS upload, short URL generation, profiling and availability verification failures do not change an otherwise successful execution; each is tracked independently (short URL, verification and IPFS upload: §2.1, IPFS upload with the `ipfs_uploads` counter and the span error status, 2026-12-14; profiling: status attribute of the execution span and a warning log, no metric, human decision 2026-12-22) |
 | HTTP status codes do not determine execution outcomes |
 | Total executions = `success` + `failure`. A successful execution does not imply that mandatory services or optional features worked |
 
@@ -136,6 +136,7 @@ root span `GET /s/{short_id}` (2026-12-16); with Deep IPFS the root `ipfs.verifi
 | Short URL generation | `result`, `short_url.collisions`; `short_url.id` after a success; `source.hash` and `language` as every stage | C (2026-12-16) |
 | `GET /s/<short_id>` | `result`: found / not_found / invalid / error; `short_url.id` unless invalid. One log record, event `resolution` | C (2026-12-16) |
 | `ipfs.verification`, `ipfs.provider_discovery` (bonus) | `ipfs.cid`; one span link from the root to the run's `ipfs.upload` span; error status on both on a timeout or an error. One log record at the end of `ipfs.provider_discovery`, none for `ipfs.verification`; a skipped verification has no span and writes one warning in the run's `ipfs.upload` span (§6.2) | C (human decision 2026-12-19; log records 2026-12-21; `docs/milestones.md` §5.4) |
+| Execution, profiling (bonus) | `profile.*`, §7 | C (human decision 2026-12-22); not implemented |
 | Any failing span | Error status set on the span where the failure occurs. The root span follows the HTTP server convention: error status only for a 5xx response (internal error), as in [application.md §3.2](application.md#32-post-apirun-response-semantics); it carries `run.outcome` so every failing run is searchable (C, 2026-12-14) | C (subject) |
 
 Source hash, CID and short ID are allowed as span attributes; §2.3 restricts metric and Loki index labels only.
@@ -149,7 +150,7 @@ Status of every rule: **C** (decision approved 2026-12-09).
 | Primary identifier: SHA-256 hash of the validated source code, computed before compilation → `source.hash` |
 | `ipfs.cid` is an additional content identifier, recorded only after a successful IPFS upload |
 | `source.hash` is recorded even when compilation, execution or IPFS upload fails; it identifies the code when no CID exists |
-| Raw source code and code snippets are never recorded in telemetry. This includes compiler diagnostics (they quote source lines) and guest stdout / stderr; only sizes, truncation flag, exit code and outcome are recorded (2026-12-09) |
+| Raw source code and code snippets are never recorded in telemetry. This includes compiler diagnostics (they quote source lines) and guest stdout / stderr; only sizes, truncation flag, exit code and outcome are recorded (2026-12-09). Exception (bonus, human decision 2026-12-22): at most five function names in `profile.hot_functions`, bounded as in §7 |
 | Client IP and User-Agent are not recorded; HTTP instrumentation defaults `client.address` and `user_agent.original` are removed (2026-12-09) |
 | Individual execution requests are distinguished by trace ID, not by `source.hash` (identical code yields the same hash) |
 
@@ -179,7 +180,6 @@ Validation gate (PoC required): [`rules/testing.md` §6.1](../../rules/testing.m
 | Application metrics | Backend SDK: OTLP | OTLP | Metrics processor (`source=application`) | Remote write → Mimir | C |
 | Infrastructure metrics (bonus) | Node Exporter, kube-state-metrics, Kubelet / cAdvisor: scrape every 15 s (2026-12-18, DEC-08) | Prometheus (Kubernetes service discovery, allow-listed series) | Metrics processor (`source=infrastructure`) | Remote write → Mimir | C |
 | Exemplars | Attached to application histograms | OTLP | Metrics processor | Remote write → Mimir (exemplar storage) | C; end-to-end support confirmed (O4, 2026-12-11) |
-| Profiles | Profile exporter: push | — (bypasses collector) | — | Pyroscope | **P**; protocol **V** |
 
 OTLP transport (C, 2026-12-14): gRPC from the backend to the Collector Service on port 4317 (ClusterIP). Processors:
 `memory_limiter`, then batching. **V**: whether exporter-side batching replaces the `batch` processor, which logs a
@@ -190,8 +190,7 @@ Scrape endpoints and RBAC: [infrastructure.md §7–8](infrastructure.md#8-infra
 
 ## 5. Dashboards
 
-Grafana is reached at `grafana.lgtm.local`. Data sources: Mimir (PromQL), Tempo (TraceQL), Loki (LogQL),
-Pyroscope (**P**). Dashboard JSON lives in `dashboards/`; provisioning (C, 2026-12-14): a kustomize ConfigMap generated from
+Grafana is reached at `grafana.lgtm.local`. Data sources: Mimir (PromQL), Tempo (TraceQL), Loki (LogQL). Dashboard JSON lives in `dashboards/`; provisioning (C, 2026-12-14): a kustomize ConfigMap generated from
 `dashboards/*.json`, loaded by Grafana file provisioning (deployed with MS7).
 
 ### 5.1 Metrics dashboard (mandatory)
@@ -286,41 +285,38 @@ not compile or execute code.
 | Log fields beyond trace and span IDs: `event`, `outcome`, `language`, `source.hash`, `ipfs.cid`, stage durations (ms), output sizes, `exit_code`, `limit`, error kind. One record at the end of each stage and one at the end of each request. Provider discovery (bonus) is a stage: `event`, `ipfs.cid`, duration and, on a timeout or an error, the error kind; a skipped verification records `ipfs.cid` and `reason` (2026-12-21). Never source code, diagnostics, stdout / stderr, client IP or User-Agent ([`rules/security.md`](../../rules/security.md) X5, X6) | C (2026-12-14) |
 | Loki index labels: `service_name` only; every other attribute is structured metadata | C (2026-12-14) |
 
-### 6.3 Trace → profile
+### 6.3 Trace → profile (bonus)
 
-Trace details → span flame graph via span ID. **V** (see §7).
+Trace details → execution span → `profile.*` attributes (§7). No separate profile store and no flame graph (human decision 2026-12-22).
 
-## 7. Profiling collection and export
+## 7. Profiling
 
-Whole section: **P**, with every integration point **V**. Lifecycle: [application.md §10](application.md#10-profiling-lifecycle-bonus).
-Validation gate (PoC required): [`rules/testing.md` §6.2](../../rules/testing.md#62-performance-profiling-pinned-wasmtime-version).
+Bonus. Design: **C** (human decision 2026-12-22, `docs/milestones.md` §6.1); not a working capability until PF1–PF6 pass
+([`rules/testing.md` §6.2](../../rules/testing.md#62-performance-profiling-pinned-wasmtime-version)). Lifecycle and
+failure isolation: [application.md §10](application.md#10-profiling-lifecycle-bonus). The profile is a set of attributes of
+the `execution` span, sent over the existing OTLP path to Tempo. No Pyroscope, no flame graph, no host profiling.
 
-| Profile source | Content | Status |
+| Attribute | Meaning | Languages |
 |---|---|---|
-| WASM guest execution | Guest call stacks and hot paths; Wasmtime guest profiler (availability in the Go bindings **V**, [application.md A6](application.md#11-open-questions)) | **P** |
-| Guest linear memory growth | Observed by the host store limiter; allocator instrumentation is rejected unless the human grants an exception ([`rules/testing.md` §6.2](../../rules/testing.md#62-performance-profiling-pinned-wasmtime-version)) | **V** |
-| WASI runtime overhead | Runtime host frames | **P** |
-| Host process CPU | Backend process samples | **P** |
+| `profile.status` | `complete`; `truncated`: sampling stopped at its memory bound; `unavailable`: the profile was lost, no other `profile.*` attribute is set. Absent when profiling is off | All |
+| `profile.cpu_time_ms` | CPU time of the thread that runs the guest, from before instantiation to its end | All |
+| `profile.samples` | Number of stack samples, one every 10 ms. 0 for a program too short for a sample | All |
+| `profile.hot_functions` | At most five function names with their share of the samples in which they ran themselves, highest first, ties by name. Absent without a sample | All; names in Go, Rust and AssemblyScript **V** |
+| `profile.memory.initial_bytes`, `profile.memory.peak_bytes`, `profile.memory.grown_bytes` | Size of the linear memory after instantiation, at the end (it never shrinks) and the difference. Moves in steps of 64 KiB | All |
+| `profile.allocations.count`, `profile.allocations.requested_bytes` | Allocations made through the language's allocator, freed ones included; `realloc` counts as one of its new size | C, Rust, AssemblyScript. Go: absent (§6.2 PF4) |
 
-| Stage | Specification | Status |
-|---|---|---|
-| Context | Profiler receives the active span context | P |
-| Finalisation | Tag profile with trace ID / span ID | **V** |
-| Conversion | Convert profiler output to a format Pyroscope ingests; format and mechanism undecided | **V** |
-| Export | Asynchronous push to Pyroscope; failure is logged only | P; protocol **V** |
-| Query | Grafana trace-to-profiles by span ID; flame graph per span | **V** |
-
-Validation questions:
-
-- Wasmtime's guest profiler output is not a Pyroscope ingestion format; a conversion step is required.
-- Profiler overhead must fit within the 5 s / 10 MB sandbox limits without changing execution outcomes.
-- Grafana trace-to-profiles requires span-ID labels in the stored profiles.
+| Rule |
+|---|
+| Function names and allocation counters come from the guest and are untrusted: a guest can forge them, for its own run only. The host checks every address and index it reads |
+| A function name is cut to 64 characters, and characters outside printable ASCII are replaced |
+| `profile.*` values are never a metric label or a Loki index label (§2.3), and the raw profile is never stored or logged |
+| Optimised builds inline small functions into their caller and remove useless allocations; the profile shows the program that ran |
 
 ## 8. Telemetry failure isolation
 
 | Rule | Status |
 |---|---|
-| Profiling (if adopted) never fails an execution and exports asynchronously; failure logged only | **P** — [application.md §10](application.md#10-profiling-lifecycle-bonus) |
+| Profiling never fails an execution; its failure is a status attribute and a warning log | C (human decision 2026-12-22) — [application.md §10](application.md#10-profiling-lifecycle-bonus) |
 | Availability verification failure never changes the execution result | C — [application.md §8.2](application.md#82-content-availability-verification) |
 | Trace, metric and log export failures must not fail or delay API responses: the SDK exports through batch processors and a periodic reader, drops on a full queue, export timeout 10 s, shutdown flush bounded at 5 s | C (2026-12-14) |
 | Collector or backend unavailability: the Collector applies `memory_limiter`, retries, then drops | C (2026-12-14) |
@@ -333,5 +329,5 @@ Validation questions:
 | O2 | Code identifier for executions without a CID (same as [application.md A5](application.md#11-open-questions)) | Resolved → §3.4 |
 | O3 | Kubo trace-context acceptance and span export | Resolved → §3.3 (DI1–DI5 pass with Kubo v0.43.2, 2026-12-19) |
 | O4 | End-to-end exemplar path (SDK → collector → Mimir → Grafana) | C: resolved → works as designed (§6.1, 2026-12-11) |
-| O5 | Profiling format, push protocol, span-ID tagging and Grafana linkage | **V** |
+| O5 | Profiling format, push protocol, span-ID tagging and Grafana linkage | Closed (human decision 2026-12-22): attributes of the execution span, no Pyroscope (§7) |
 | O6 | Telemetry export failure policy for traces, metrics, logs | C: resolved → §8 (2026-12-14) |

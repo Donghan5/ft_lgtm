@@ -41,3 +41,28 @@ The program repeats the product's sandbox settings (Winch, 10 MB guest memory, 1
   (`main.spin`) and the module grows by 2 %. Rust and AssemblyScript were not tried.
 - **Profile size.** Up to 7.5 MB before the bound, 1.8 MB with it; names come from the guest, so a consumer must limit
   their number and length.
+
+## Allocation counting (2026-12-22, second experiment)
+
+Question: can the trace show real allocations, not only the linear memory size? Codex and Gemini were asked separately.
+Codex recommended counters linked into the guest; Gemini recommended more figures about the linear memory only, because
+the counters can be forged, cost time and need one patch per language. The experiment (`alloc/`) counts allocations
+(C and Rust: successful ones; AssemblyScript and Go: every request) and requested bytes inside the guest; the host reads them after the run. No import is added.
+
+| Language | How | A loop of 1,000,000 allocations (C: 3,000,000) | Counted |
+|---|---|---|---|
+| C | `wasm-ld --wrap=malloc` and the other allocation functions, plus one object file | 49 → 57 ms (+15 %) | 3,000,000 |
+| Rust | the same object file through `-Clink-arg` | 25 → 30 ms (+21 %) | 1,000,002 |
+| AssemblyScript | copy of its runtime with two counters, `--runtime` | 73 → 68 ms (noise) | 1,000,002 |
+| Go | two counters in `mallocgc`; needs `GOEXPERIMENT=nosizespecializedmalloc`, otherwise most allocations are missed (52 counted) | 61 → 87 ms (+42 %, nearly all from the experiment setting) | 1,000,058 |
+
+- `known.c`: `malloc` 1000, `calloc` 1000, `realloc` to 5000, `malloc` 100000: 4 counted, no double count for `calloc`. A
+  `malloc` inside libc (`strdup`, `asprintf`) is counted, and the counters can still be read after `abort`.
+- Also tracking the bytes in use (`count_live.c`) costs +58 % in C and +55 % in Rust on the same loops; not proposed.
+- These loops do nothing but allocate. `memory_heavy` (32 allocations): 376 → 378 ms, with the live variant.
+- `-O2` removes allocations it can prove useless; they are not counted because they do not happen.
+- A guest can forge the counters, but only those of its own run, and gains nothing in the sandbox. Its own allocator or a
+  direct `memory.grow` is not counted; the linear memory size shows those.
+- Not tried: the backend image, compile-time limits, the test that compares the direct link with the driver's link, user
+  code that defines `__wrap_malloc` (link error expected), the address used for Go's counters (8192, assumed unused).
+- One run set per program (median of 9), on a school computer.

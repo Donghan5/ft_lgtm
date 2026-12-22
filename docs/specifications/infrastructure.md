@@ -44,7 +44,6 @@ Status tags (**C** confirmed · **P** proposed · **V** requires technical valid
 | OpenTelemetry Collector | Workload | OTLP receiver, Prometheus receiver | See [observability.md §4](observability.md#4-collector-pipelines-and-transport) | C; Deployment, 1 replica (2026-12-14) |
 | Mimir, Loki, Tempo | Workloads | Metrics, logs, traces backends | Monolithic single binary each (Mimir and Loki `-target=all`), filesystem storage, replication factor 1; retention 7 days (§5) | C; Deployment, 1 replica, `Recreate` (2026-12-14) |
 | Grafana | Workload | Dashboards and data sources | — | C; Deployment, 1 replica (2026-12-14) |
-| Pyroscope | Workload | Profile backend, PVC | Exists only for the profiling bonus | **P**; workload kind **D** |
 | Node Exporter (bonus) | DaemonSet | Host metrics, read-only host mounts | — | C |
 | kube-state-metrics (bonus) | Deployment | Object state metrics | List / watch via Kubernetes API server | C |
 
@@ -171,7 +170,6 @@ server in a scratch namespace: 44 s → 200, 50 s → 504 after 45 s; without th
 | IPFS RPC | 5001 | ClusterIP only, never exposed | Backend | C |
 | IPFS Swarm | 4001 | Reachable by the external IPFS peer network | External peers | C; `hostPort` 4001 TCP and UDP on the Kubo pod, no Service of type NodePort or LoadBalancer (2026-12-13, `rules/security.md` K6) |
 | Verification peer RPC (Deep IPFS bonus) | 5001 | ClusterIP only | Backend availability verifier (with trace context) | C; 5001, Service `verification-peer-rpc` (human decision 2026-12-19, `docs/milestones.md` §5.4) |
-| Pyroscope | — | ClusterIP only | Profile exporter, Grafana | **P**; port **D** |
 | kube-state-metrics (bonus) | 8080 | Scrape target | Collector | C |
 | Node Exporter (bonus) | 9100 | Scrape target | Collector | C |
 | Kubelet / cAdvisor (bonus) | 10250 HTTPS | Scrape target (node agent) | Collector | C |
@@ -188,7 +186,6 @@ server in a scratch namespace: 44 s → 200, 50 s → 504 after 45 s; without th
 |---|---|---|---|
 | IPFS repository | PVC → PV | VM local persistent storage | C |
 | SQLite short URL mapping (bonus) | Short URL PVC `short-urls` → PV, mounted at `/data`; `LGTM_SHORT_URL_DATABASE` names the file | VM local persistent storage | C (2026-12-16) |
-| Pyroscope profiles | Pyroscope PVC | VM local persistent storage | **P** |
 | Verification peer repository (Deep IPFS bonus) | Ephemeral (not persisted) | — | C |
 | Temporary compile workspace | emptyDir with `sizeLimit`, per-request directory ([`rules/security.md`](../../rules/security.md) K1) | — | C (2026-12-10); `sizeLimit` 512Mi, disk-backed (2026-12-14): above the 4-slot worst case, since exceeding it evicts the whole pod. `LGTM_WORKSPACE_ROOT` names a subdirectory of the mount, which the backend creates with mode `0700`; the mount point itself (`0777`) is refused (B3, 2026-12-13) |
 | Mimir, Loki, Tempo data | PVC → PV, 4Gi requested each | VM local persistent storage | C (2026-12-14); retention 7 days (Mimir compactor, Loki compactor, Tempo `block_retention`) |
@@ -275,13 +272,12 @@ All three sources are scraped by the collector's Prometheus receiver; pipeline a
 
 | Component | Depends on |
 |---|---|
-| Backend | IPFS RPC Service, verification peer RPC Service (Deep IPFS bonus), Collector (OTLP); short URL PVC (bonus); Pyroscope if profiling is adopted |
+| Backend | IPFS RPC Service, verification peer RPC Service (Deep IPFS bonus), Collector (OTLP); short URL PVC (bonus) |
 | IPFS node | IPFS PVC; swarm reachability for public retrieval; Collector (traces) |
 | Verification peer (Deep IPFS bonus) | External IPFS peer network; Collector (traces) |
 | Collector | Mimir, Loki, Tempo; RBAC for scraping and metric sources (bonus) |
 | kube-state-metrics (bonus) | Kubernetes API server, RBAC |
-| Grafana | Mimir, Loki, Tempo data sources (Pyroscope if profiling is adopted) |
-| Pyroscope | Pyroscope PVC (**P**) |
+| Grafana | Mimir, Loki, Tempo data sources |
 | Ingress | Frontend, Backend, IPFS Gateway, Grafana Services; local DNS / hosts entries |
 
 Deployment order in the Makefile (C, 2026-12-12): packages → k3s → namespaces and network policies → Mimir, Loki,

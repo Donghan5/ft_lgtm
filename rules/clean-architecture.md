@@ -39,7 +39,7 @@ The core owns every port interface, its input / output types and its error kinds
 | ID | Rule | Level |
 |---|---|---|
 | P1 | A new port requires a concrete justification: failure injection for a required test, or isolation of cgo / infrastructure from the core. Replaceability alone is not a justification | MUST |
-| P2 | A port belonging to a bonus feature (e.g. short URL store, Verifier) is created when that feature starts, not earlier (`AGENTS.md` §4). No port or hook for **P** / **V** features such as profiling | MUST |
+| P2 | A port belonging to a bonus feature (e.g. short URL store, Verifier) is created when that feature starts, not earlier (`AGENTS.md` §4). No port or hook for **P** / **V** features | MUST |
 | P3 | Port signatures use only core types and the standard library; no library type (Wasmtime, SQLite, Kubo, `net/http`) crosses a port | MUST |
 | P4 | Ports are synchronous. Background work (availability verification) is started and bounded by the core (R5); the Verifier call itself is synchronous. Bound: at most 4 at once, never queued, 180 s each (A4, `application.md` §6.1, 2026-12-19) | MUST |
 

@@ -138,17 +138,19 @@ Integrations drawn in the Mermaid diagrams are not validated by being drawn.
 
 ### 6.2 Performance Profiling (pinned Wasmtime version)
 
-Pyroscope is a new workload and runtime dependency: approval before the PoC starts. Memory is measured only as
-linear memory growth through the host store limiter; allocator instrumentation would add a host import and is rejected
-unless the human grants an I1 / I5 exception.
+Revised by the human on 2026-12-22: no Pyroscope and no flame graph; the profile goes into the execution span
+(`docs/milestones.md` §6.1). Memory is shown in two ways: the size of the linear memory, read by the host for every
+language, and allocations counted inside the guest for C, Rust and AssemblyScript. Counting is allowed only without an
+added import: the earlier ban assumed that it needs one, and the PoC showed that it does not. A counter comes from the
+guest, so it is untrusted and labelled as such.
 
 | Gate | Pass criterion |
 |---|---|
 | PF1 | The guest profiler is reachable from Go: Wasmtime Go bindings, otherwise the Wasmtime C API through cgo inside `internal/wasm` only |
-| PF2 | Converted output (e.g. pprof) renders a flame graph with guest function names (name section kept in C builds) |
-| PF3 | Profiles stored in Pyroscope open from Grafana trace-to-profiles by span ID |
-| PF4 | Linear memory growth is recorded without any added import; labelled "linear memory growth" in UI and documents |
-| PF5 | Fixture set (CPU-heavy, memory-heavy, typical): identical outcomes with and without profiling, and median wall-time overhead ≤ 10 % (initial, revisited after the PoC). Outcome equality is required only for fixtures inside limit minus overhead margin; boundary flips are a documented residual risk. Limits are never raised while profiling (I5) |
+| PF2 | The expected guest function leads the hottest functions of a CPU-heavy and a memory-heavy fixture; a program too short for a sample is reported as "no sample", never as a ranking |
+| PF3 | An execution span sent through the Collector to Tempo shows CPU time, memory and hottest functions of the same run in Grafana |
+| PF4 | Without any added import: initial, peak and grown linear memory match a guest of known size, labelled "linear memory"; allocation count and requested bytes match a guest with a known number of allocations in C, Rust and AssemblyScript. Go shows the linear memory only: exact counting would slow every Go program that allocates (PoC: +42 %) |
+| PF5 | Fixture set (CPU-heavy, memory-heavy, typical): at least 20 alternating pairs, identical outcomes with and without profiling, and median wall-time overhead of the whole child process ≤ 10 %; the guest time and the absolute difference are published too. A guest that does nothing but allocate is measured and published, outside the 10 % (PoC: C +15 %, Rust +21 % of the guest time). Outcome equality is required only for fixtures inside limit minus overhead margin; boundary flips are a documented residual risk. Limits are never raised while profiling (I5) |
 | PF6 | The I5 configuration comparison test passes |
 
 ## 7. Approved test tools
