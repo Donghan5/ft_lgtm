@@ -454,7 +454,7 @@ main() {
   step "short URL: generation and resolutions are counted" resolutions_are_counted
   step "short URL: the resolution has its own trace and log record" resolution_is_traced
   step "profile: the endless loop was sampled for 5 s and names its hot function" profile_matches time \
-    '.profile | .status == "complete" and .samples > 400 and .cpu_time_us > 4000000 and (.hot_functions | startswith("__original_main "))'
+    '.profile | .status == "complete" and .samples > 400 and .cpu_time_us > 4000000 and (.hot_functions | startswith("main ")) and (.hot_paths | startswith("main "))'
   step "profile: a module refused for its memory has none" profile_matches memory '.profile == {}'
   step "TS16 exemplar: a duration exemplar leads to its trace" exemplar_opens_a_trace
   step "DI2: Kubo spans of the IPFS node join the success trace under ipfs.upload" kubo_joins_the_upload success

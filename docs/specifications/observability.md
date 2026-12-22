@@ -252,7 +252,7 @@ does not hold; container usage, desired and available replicas, and restarts as 
 | Panel | Source |
 |---|---|
 | Recent runs | Tempo: TraceQL search of `execution` spans with a profile (§7), newest first: language, CPU time, hot functions, memory, allocations, and a link to the span |
-| Most CPU time | The same search, ten runs by `profile.cpu_time_us`, against the 5 s limit |
+| Most CPU time | The same search, ten runs by `profile.cpu_time_us`, against the 5 s limit, with their hot call paths |
 | Most memory | The same search, ten runs by `profile.memory.peak_bytes`, against the 10 MB limit |
 
 Status: C (human decision 2026-12-22). Exact up to 5000 executions in the time range, as in §5.2. `make check` sends the query
@@ -312,14 +312,15 @@ the `execution` span, sent over the existing OTLP path to Tempo. No Pyroscope, n
 | `profile.status` | `complete`; `truncated`: sampling stopped at its memory bound; `unavailable`: the profile was lost, no other `profile.*` attribute is set. Absent when profiling is off and for a module refused at instantiation | All |
 | `profile.cpu_time_us` | CPU time of the thread that runs the guest, from before instantiation to its end, in whole microseconds: Tempo finds a decimal value only with a decimal number in the query (PoC) | All |
 | `profile.samples` | Number of stack samples, one every 10 ms. 0 for a program too short for a sample | All |
-| `profile.hot_functions` | One string: at most five function names with their share of the samples in which they ran themselves, highest first, ties by name (`fold 55%, mix 45%`). Not a list: one list value makes Grafana's Tempo plugin fail the whole span table (`grafana-tempo-datasource` issue 315). Absent without a sample | All; names in Go, Rust and AssemblyScript **V**. `__original_main` is `main` in C; AssemblyScript inlines more, so its `~start` (the top-level code) leads more often |
+| `profile.hot_functions` | One string: at most five function names with their share of the samples in which they ran themselves, highest first, ties by name (`fold 55%, mix 45%`). Not a list: one list value makes Grafana's Tempo plugin fail the whole span table (`grafana-tempo-datasource` issue 315). Absent without a sample | All; names in Go, Rust and AssemblyScript **V**. AssemblyScript inlines more, so its `~start` (the top-level code) leads more often |
+| `profile.hot_paths` | One string: at most three call paths with their share of the samples, highest first (`main → fold 55%; main → mix 45%`). A path runs from the program's main function, or from the entry point for code outside it, to the function that ran. A function that calls itself appears once; a path of more than eight functions keeps the innermost eight after `…` (2026-12-22). Absent without a sample | All |
 | `profile.memory.initial_bytes`, `profile.memory.peak_bytes`, `profile.memory.grown_bytes` | Size of the linear memory after instantiation, at the end (it never shrinks) and the difference. Moves in steps of 64 KiB | All |
 | `profile.allocations.count`, `profile.allocations.requested_bytes` | Allocations made through the language's allocator, freed ones included; `realloc` counts as one of its new size | C, Rust, AssemblyScript. Go: absent (§6.2 PF4) |
 
 | Rule |
 |---|
 | Function names and allocation counters come from the guest and are untrusted: a guest can forge them, for its own run only. The host checks every address and index it reads |
-| A function name is cut to 64 characters, characters outside printable ASCII are replaced, and the crate hash that rustc adds is removed. Functions with the same resulting name are counted together |
+| A function name is cut to 64 characters, characters outside printable ASCII are replaced, the crate hash that rustc adds is removed, and the names that clang gives to `main` are shown as `main`. Functions with the same resulting name are counted together |
 | `profile.*` values are never a metric label or a Loki index label (§2.3), and the raw profile is never stored or logged |
 | Optimised builds inline small functions into their caller and remove useless allocations; the profile shows the program that ran |
 

@@ -15,10 +15,11 @@ import (
 // Programs with one hot function, spinHot or spin_hot, that runs for about 100 ms, and one with a known allocation.
 var profiledPrograms = map[run.Language]struct {
 	hot         string
+	path        []string
 	source      string
 	allocations bool
 }{
-	"c": {"spin_hot", `#include <stdio.h>
+	"c": {"spin_hot", []string{"main", "spin_hot"}, `#include <stdio.h>
 #include <stdlib.h>
 __attribute__((noinline)) unsigned spin_hot(unsigned x) {
   for (unsigned i = 0; i < 2000000; i++) x = ((x ^ i) * 16777619u) << 5 | x >> 27;
@@ -31,7 +32,7 @@ int main(void) {
   printf("%u %d\n", x, kept != NULL);
 }
 `, true},
-	"rust": {"main::spin_hot", `#[inline(never)]
+	"rust": {"main::spin_hot", []string{"main::main", "main::spin_hot"}, `#[inline(never)]
 fn spin_hot(seed: u32) -> u32 {
     (0..2_000_000u32).fold(seed, |x, i| (x ^ i).wrapping_mul(16777619).rotate_left(5))
 }
@@ -40,7 +41,7 @@ fn main() {
     println!("{} {}", (0..50).fold(1, |x, _| spin_hot(x)), kept.len());
 }
 `, true},
-	"go": {"main.spinHot", `package main
+	"go": {"main.spinHot", []string{"main.main", "main.spinHot"}, `package main
 
 import "fmt"
 
@@ -64,7 +65,7 @@ func main() {
 	fmt.Println(x, len(kept))
 }
 `, false},
-	"assemblyscript": {"~start", `const kept = new Uint8Array(2000000);
+	"assemblyscript": {"~start", []string{"~start"}, `const kept = new Uint8Array(2000000);
 let x: u32 = 1;
 for (let i: u32 = 0; i < 100000000; i++) x = rotl<u32>((x ^ i) * 16777619, 5);
 console.log(x.toString() + " " + kept.length.toString());
@@ -83,6 +84,9 @@ func TestProfilesOfEveryLanguage(t *testing.T) {
 			}
 			t.Logf("%+v allocations %+v", *profile, profile.Allocations)
 			requireUsage(t, profile, program.hot)
+			if len(profile.HotPaths) == 0 || !slices.Equal(profile.HotPaths[0].Functions, program.path) {
+				t.Errorf("hot paths %v, want %v first", profile.HotPaths, program.path)
+			}
 			requireAllocations(t, profile.Allocations, program.allocations)
 		})
 	}

@@ -35,7 +35,7 @@
             "uid": "tempo"
           },
           "queryType": "traceql",
-          "query": "{ span:name = \"execution\" && span.profile.status != \"\" } | select(span.language, span.profile.status, span.profile.cpu_time_us, span.profile.samples, span.profile.hot_functions, span.profile.memory.peak_bytes, span.profile.memory.grown_bytes, span.profile.allocations.count, span.profile.allocations.requested_bytes)",
+          "query": "{ span:name = \"execution\" && span.profile.status != \"\" } | select(span.language, span.profile.status, span.profile.cpu_time_us, span.profile.samples, span.profile.hot_functions, span.profile.hot_paths, span.profile.memory.peak_bytes, span.profile.memory.grown_bytes, span.profile.allocations.count, span.profile.allocations.requested_bytes)",
           "limit": 5000,
           "tableType": "spans"
         }
@@ -91,7 +91,8 @@
             "excludeByName": {
               "Trace Service": true,
               "Trace Name": true,
-              "Name": true
+              "Name": true,
+              "profile.hot_paths": true
             },
             "indexByName": {
               "Start time": 0,
@@ -209,8 +210,8 @@
     {
       "id": 2,
       "type": "table",
-      "title": "Most CPU time",
-      "description": "The ten runs with the most guest CPU time in the time range. The bar ends at the 5 s limit.",
+      "title": "Hot paths of the runs with the most CPU time",
+      "description": "The ten runs with the most guest CPU time in the time range; the bar ends at the 5 s limit. Hot paths: the call paths in which most of the 10 ms samples were taken, from main to the function that ran. A recursive function appears once.",
       "datasource": {
         "type": "tempo",
         "uid": "tempo"
@@ -218,7 +219,7 @@
       "gridPos": {
         "x": 0,
         "y": 12,
-        "w": 12,
+        "w": 24,
         "h": 11
       },
       "targets": [
@@ -229,7 +230,7 @@
             "uid": "tempo"
           },
           "queryType": "traceql",
-          "query": "{ span:name = \"execution\" && span.profile.status != \"\" } | select(span.language, span.profile.status, span.profile.cpu_time_us, span.profile.samples, span.profile.hot_functions, span.profile.memory.peak_bytes, span.profile.memory.grown_bytes, span.profile.allocations.count, span.profile.allocations.requested_bytes)",
+          "query": "{ span:name = \"execution\" && span.profile.status != \"\" } | select(span.language, span.profile.status, span.profile.cpu_time_us, span.profile.samples, span.profile.hot_functions, span.profile.hot_paths, span.profile.memory.peak_bytes, span.profile.memory.grown_bytes, span.profile.allocations.count, span.profile.allocations.requested_bytes)",
           "limit": 5000,
           "tableType": "spans"
         }
@@ -298,21 +299,22 @@
               "profile.allocations.requested_bytes": true,
               "profile.status": true,
               "Duration": true,
-              "Start time": true
+              "Start time": true,
+              "profile.hot_functions": true
             },
             "indexByName": {
               "language": 0,
               "profile.cpu_time_us": 1,
-              "profile.hot_functions": 2,
+              "profile.hot_paths": 2,
               "profile.samples": 3,
               "Span ID": 4
             },
             "renameByName": {
               "language": "Language",
               "profile.cpu_time_us": "CPU time",
-              "profile.hot_functions": "Hot functions",
               "profile.samples": "Samples",
-              "Span ID": "Trace"
+              "Span ID": "Trace",
+              "profile.hot_paths": "Hot paths"
             }
           }
         }
@@ -400,12 +402,24 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Hot functions"
+              "options": "Hot paths"
             },
             "properties": [
               {
                 "id": "custom.minWidth",
-                "value": 320
+                "value": 700
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Language"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 130
               }
             ]
           }
@@ -425,9 +439,9 @@
         "uid": "tempo"
       },
       "gridPos": {
-        "x": 12,
-        "y": 12,
-        "w": 12,
+        "x": 0,
+        "y": 23,
+        "w": 24,
         "h": 11
       },
       "targets": [
@@ -438,7 +452,7 @@
             "uid": "tempo"
           },
           "queryType": "traceql",
-          "query": "{ span:name = \"execution\" && span.profile.status != \"\" } | select(span.language, span.profile.status, span.profile.cpu_time_us, span.profile.samples, span.profile.hot_functions, span.profile.memory.peak_bytes, span.profile.memory.grown_bytes, span.profile.allocations.count, span.profile.allocations.requested_bytes)",
+          "query": "{ span:name = \"execution\" && span.profile.status != \"\" } | select(span.language, span.profile.status, span.profile.cpu_time_us, span.profile.samples, span.profile.hot_functions, span.profile.hot_paths, span.profile.memory.peak_bytes, span.profile.memory.grown_bytes, span.profile.allocations.count, span.profile.allocations.requested_bytes)",
           "limit": 5000,
           "tableType": "spans"
         }
@@ -506,7 +520,8 @@
               "profile.hot_functions": true,
               "profile.status": true,
               "Duration": true,
-              "Start time": true
+              "Start time": true,
+              "profile.hot_paths": true
             },
             "indexByName": {
               "language": 0,

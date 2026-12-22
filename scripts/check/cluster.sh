@@ -240,7 +240,7 @@ profile_matches() {
 profiling_dashboard_shows_runs() {
   jq -se 'map(select(.kind == "profiling_query")) | first | .body.results.A.frames[0]
     | [.schema.fields[].name] as $names
-    | ["language", "profile.status", "profile.cpu_time_us", "profile.hot_functions", "profile.memory.peak_bytes",
+    | ["language", "profile.status", "profile.cpu_time_us", "profile.hot_functions", "profile.hot_paths", "profile.memory.peak_bytes",
       "profile.allocations.count", "profile.allocations.requested_bytes"] as $columns
     | ($columns - $names == [])
     and ([.data.values[$columns[] as $column | $names | index($column)]] | transpose | any(.[]; all(.[]; . != null)))' \

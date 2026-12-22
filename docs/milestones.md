@@ -526,4 +526,5 @@ to `/goinfre`), once because a test program printed a number of lines that depen
 Open: MS13-M1–M5, the PoC removal and the review before the merge.
 
 Out of scope: Pyroscope, flame graph, pprof, host profiling, a per-request switch, added imports, relaxed limits.
-Accepted risk: "hot paths" is a ranking of functions, without the call path.
+Changed by the human on 2026-12-22: a Profiling dashboard (`observability.md` §5.4), and the call paths next to the ranking of
+functions (`profile.hot_paths`), which was an accepted risk before.

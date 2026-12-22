@@ -1,6 +1,7 @@
 package wasm
 
 import (
+	"encoding/json"
 	"errors"
 	"math"
 	"reflect"
@@ -11,17 +12,25 @@ import (
 	"ft_lgtm/backend/internal/run"
 )
 
-// sampledProfile has two samples in alpha, one in beta and one without a stack.
+// sampledProfile has two samples in alpha, one in beta, which alpha called, and one without a stack.
 const sampledProfile = `{"threads":[{"stringArray":["beta","alpha"],"funcTable":{"name":[1,0]},
-"frameTable":{"func":[0,1]},"stackTable":{"frame":[0,1]},"samples":{"stack":[0,1,null,0]}}]}`
+"frameTable":{"func":[0,1]},"stackTable":{"frame":[0,1],"prefix":[null,0]},"samples":{"stack":[0,1,null,0]}}]}`
+
+func parseHotFunctions(raw string) ([]run.HotFunction, error) {
+	profile, err := parseProfile([]byte(raw))
+	if err != nil {
+		return nil, err
+	}
+	return profile.hotFunctions()
+}
 
 func TestHotFunctionsRankBySamples(t *testing.T) {
-	functions, err := hotFunctions([]byte(sampledProfile))
+	functions, err := parseHotFunctions(sampledProfile)
 	want := []run.HotFunction{{Name: "alpha", Share: 2.0 / 3}, {Name: "beta", Share: 1.0 / 3}}
 	if err != nil || !slices.Equal(functions, want) {
 		t.Fatalf("got %v, %v; want %v", functions, err, want)
 	}
-	functions, err = hotFunctions([]byte(`{"threads":[{"samples":{"stack":[]}}]}`))
+	functions, err = parseHotFunctions(`{"threads":[{"samples":{"stack":[]}}]}`)
 	if err != nil || len(functions) != 0 {
 		t.Fatalf("no samples: %v, %v", functions, err)
 	}
@@ -29,8 +38,8 @@ func TestHotFunctionsRankBySamples(t *testing.T) {
 
 func TestHotFunctionsKeepFiveOrderedByNameOnATie(t *testing.T) {
 	raw := `{"threads":[{"stringArray":["f","e","d","c","b","a"],"funcTable":{"name":[0,1,2,3,4,5]},
-"frameTable":{"func":[0,1,2,3,4,5]},"stackTable":{"frame":[0,1,2,3,4,5]},"samples":{"stack":[0,1,2,3,4,5]}}]}`
-	functions, err := hotFunctions([]byte(raw))
+"frameTable":{"func":[0,1,2,3,4,5]},"stackTable":{"frame":[0,1,2,3,4,5],"prefix":[null,null,null,null,null,null]},"samples":{"stack":[0,1,2,3,4,5]}}]}`
+	functions, err := parseHotFunctions(raw)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,8 +62,65 @@ func TestHotFunctionsRejectBrokenProfiles(t *testing.T) {
 		"name index":      strings.Replace(sampledProfile, `"name":[1,0]`, `"name":[7,0]`, 1),
 		"empty transport": "",
 	} {
-		if _, err := hotFunctions([]byte(raw)); !errors.Is(err, errMalformedProfile) {
+		if _, err := parseHotFunctions(raw); !errors.Is(err, errMalformedProfile) {
 			t.Errorf("%s: %v, want errMalformedProfile", name, err)
+		}
+	}
+}
+
+// chainProfile has one sample at the end of a call chain through the named functions.
+func chainProfile(t *testing.T, names ...string) string {
+	t.Helper()
+	indices, callers := make([]int, len(names)), make([]*int, len(names))
+	for i := range names {
+		indices[i] = i
+		if i > 0 {
+			callers[i] = &indices[i-1]
+		}
+	}
+	raw, err := json.Marshal(map[string]any{"threads": []any{map[string]any{
+		"stringArray": names, "funcTable": map[string]any{"name": indices}, "frameTable": map[string]any{"func": indices},
+		"stackTable": map[string]any{"frame": indices, "prefix": callers}, "samples": map[string]any{"stack": []int{len(names) - 1}}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(raw)
+}
+
+func TestHotPathsFollowTheCallers(t *testing.T) {
+	for name, test := range map[string]struct{ chain, want []string }{
+		"entry point":      {[]string{"_start"}, []string{"_start"}},
+		"C main":           {[]string{"_start", "__original_main", "fill"}, []string{"main", "fill"}},
+		"C main with argv": {[]string{"_start", "__main_void", "__main_argc_argv"}, []string{"main"}},
+		"Rust main":        {[]string{"_start", "std::rt::lang_start_internal", "main[f62895c4d347203b]::main", "main[f62895c4d347203b]::spin"}, []string{"main::main", "main::spin"}},
+		"Go main":          {[]string{"_rt0_wasm_wasip1", "runtime.main", "main.main", "main.spin"}, []string{"main.main", "main.spin"}},
+		"outside main":     {[]string{"_rt0_wasm_wasip1", "runtime.gcStart"}, []string{"_rt0_wasm_wasip1", "runtime.gcStart"}},
+		"recursion":        {[]string{"main", "solve", "solve", "solve", "place"}, []string{"main", "solve", "place"}},
+		"mutual recursion": {[]string{"main", "even", "odd", "even"}, []string{"main", "even", "odd", "even"}},
+		"eight functions":  {strings.Split("abcdefgh", ""), strings.Split("abcdefgh", "")},
+		"nine functions":   {strings.Split("abcdefghi", ""), append([]string{"…"}, strings.Split("bcdefghi", "")...)},
+	} {
+		t.Run(name, func(t *testing.T) {
+			profile, err := parseProfile([]byte(chainProfile(t, test.chain...)))
+			if err != nil {
+				t.Fatal(err)
+			}
+			paths, err := profile.hotPaths()
+			if err != nil || len(paths) != 1 || paths[0].Share != 1 || !slices.Equal(paths[0].Functions, test.want) {
+				t.Fatalf("got %v, %v; want %v", paths, err, test.want)
+			}
+		})
+	}
+}
+
+func TestHotPathsRejectBrokenCallers(t *testing.T) {
+	for name, callers := range map[string]string{"missing": "[null]", "itself": "[null,1]", "later": "[5,0]", "negative": "[null,-1]"} {
+		profile, err := parseProfile([]byte(strings.Replace(sampledProfile, "[null,0]", callers, 1)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if paths, err := profile.hotPaths(); !errors.Is(err, errMalformedProfile) {
+			t.Errorf("%s: %v, %v; want errMalformedProfile", name, paths, err)
 		}
 	}
 }
@@ -78,6 +144,7 @@ func TestNewProfileKeepsWhatTheChildMeasured(t *testing.T) {
 	profile := newProfile([]byte(sampledProfile), usage)
 	want := &run.Profile{Truncated: true, CPUTime: 1500, Samples: 4, InitialMemoryBytes: 10, PeakMemoryBytes: 30,
 		HotFunctions: []run.HotFunction{{Name: "alpha", Share: 2.0 / 3}, {Name: "beta", Share: 1.0 / 3}},
+		HotPaths:     []run.HotPath{{Functions: []string{"alpha"}, Share: 2.0 / 3}, {Functions: []string{"alpha", "beta"}, Share: 1.0 / 3}},
 		Allocations:  &run.Allocations{Count: math.MaxInt64, RequestedBytes: 7}}
 	if !reflect.DeepEqual(profile, want) {
 		t.Fatalf("got %+v, want %+v with the forged count clamped", profile, want)
