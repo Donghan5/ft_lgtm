@@ -454,3 +454,21 @@ Examined on the VM that ran the soak, from Tempo, Mimir and Loki; Gemini reviewe
 
 D3.7 (human, 2026-12-21): fix the 1 MiB cut and accept the remaining risk, stated in the README. Telemetry for
 the announcement was the third option and is not started. The fix is not claimed to prevent these timeouts.
+
+#### Follow-up (2026-12-22)
+
+After the fix was deployed, 2 uploaded CIDs were again not found: one, already uploaded on earlier days, timed out at
+00:48 and 00:55 UTC; the other, new, was still searched for after 81 s when its backend pod was replaced. An observation from 01:51 to 09:23 UTC followed, with the `dht/provider`
+log level raised.
+
+| Point | Finding |
+|---|---|
+| Mechanism | Confirmed in the source (go-libp2p-kad-dht v0.42.2, used by Kubo v0.43.2): with no public or relay address, `batchProvide` takes the CID off the queue and returns without requeueing it or counting an error. The CID waits for the next scheduled round (22 h interval) |
+| State | Observed: no relay address at 01:51 and 02:01, the warning `no self addresses available` at 02:07, 13 relay addresses from 02:11 on |
+| The 2 failures of 2026-12-22 | Likely this cause, not observed directly: the count of announced CIDs stood still from 00:55 to 02:21 with an empty queue and no error, but neither the addresses nor the warning were recorded at the time of the uploads |
+| The timeouts of 2026-12-20 | Not determined: no evidence for that period |
+| Idle time | 6.5 h without uploads did not reproduce a failure: 6 of 6 new CIDs were then found, all with relay addresses present |
+| Loss of the relay addresses | Cause not known |
+
+Decision (human, 2026-12-22): log the `dht/provider` warnings of the IPFS node permanently, so that the next failure can
+be attributed. This does not prevent the failure.

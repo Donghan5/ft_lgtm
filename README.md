@@ -41,8 +41,16 @@ Known limit: discovery depends on the public IPFS network, so a check can time o
 `timeout` in *Availability verifications by result*; the run, its CID and its short URL are not affected. In an
 overnight test, the first 4 of 48 checks timed out, all within about 30 minutes, after the system had run for over 9
 hours without any upload; the other 44 succeeded. During the timeouts the lookups that completed found no provider
-record for the new CIDs. Why is not known: the stored telemetry does not show when the IPFS node announces a CID. The
-first check after a start also takes longer (about a minute in our tests).
+record for the new CIDs. The cause of those timeouts is not confirmed. A likely cause of two later failures: behind NAT
+the IPFS node is reachable only through relay addresses, and while it has none, Kubo drops the announcement of a new CID
+and does not retry before the next scheduled round (every 22 hours). Before a demonstration, check that this prints a
+number above 0:
+
+```sh
+vagrant ssh -c 'id=$(sudo k3s kubectl -n app exec deploy/ipfs -- ipfs id) && grep -c p2p-circuit <<<"$id"'
+```
+
+The first check after a start also takes longer (about a minute in our tests).
 
 Everything runs inside one VirtualBox VM on a k3s cluster. No cloud service is used; the only external connection is
 the IPFS node and the verification peer joining the public IPFS network.

@@ -48,6 +48,8 @@ spec:
             - {name: OTEL_EXPORTER_OTLP_PROTOCOL, value: grpc}
             - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://collector.observability.svc.cluster.local:4319"}
             - {name: OTEL_TRACES_SAMPLER, value: parentbased_always_off}
+            # The DHT provider drops a CID with only a warning when the node has no public or relay address.
+            - {name: GOLOG_LOG_LEVEL, value: "error,dht/provider=warn"}
           ports:
             - {name: swarm-tcp, containerPort: 4001, hostPort: 4001, protocol: TCP}
             - {name: swarm-udp, containerPort: 4001, hostPort: 4001, protocol: UDP}
