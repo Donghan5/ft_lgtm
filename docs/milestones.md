@@ -434,7 +434,17 @@ Decisions still needed, in order, with Codex's recommendation:
 | 6 | Submission candidate | Fixed after every gate and the review pass |
 | 7 | Ready for the evaluation | After TS8 and every included bonus pass on the fresh VM |
 
-Next task: D3.1, by the human.
+Status (2026-12-22):
+
+- Step 1, MS12-D3: done. Result, follow-up and accepted risk are below.
+- Step 2, development environment: closed. The development VM now runs from the local disk of the human's laptop, and
+  the working tree there holds no `poc/infra-observability/`. Codex recommended a backup on separate storage with a
+  restore test; the human decided to skip it, because `make` rebuilds the VM (validated on a fresh VM, 2026-12-17).
+  Accepted risk: losing the VM loses its short URLs, IPFS data and telemetry. Checking the school computers for an old
+  VM copy or leftover PoC files is deferred to the next visit.
+- Step 3, MS13: still deferred; no start approval.
+
+Next task: MS14-A, starting with A1, by the human (evaluation date and included bonuses).
 
 ### MS12-D3 result (2026-12-21)
 
