@@ -21,7 +21,7 @@ Completion criteria are owned by [`rules/testing.md`](../rules/testing.md) §4; 
 | MS10 | Social Sharing (bonus) | A persistent short URL opens the IPFS directory of a run | Done (2026-12-17): merged into `main`; share panel checked in a browser by the human; one review finding carried over (§3) |
 | MS11 | Infrastructure Observability (bonus) | The five panels of `observability.md` §5.3 show live data | Done (2026-12-19): merged into `main` after two review cycles (Codex and Gemini); every gate passes on the development VM; MS11-M1–M5 pass (`validation.md` §1.1) |
 | MS12 | Deep IPFS Integration (bonus) | DI1-DI5 pass, then Kubo spans join the application trace | Done (2026-12-21): merged into `main` after two review cycles (Codex and Gemini); every gate passes on the development VM; MS12-M1–M5 pass (`validation.md` §1.2); cause of the 4 discovery timeouts of 2026-12-20 still open (§5.4, D3) |
-| MS13 | Performance Profiling (bonus) | PF1-PF6 pass | Deferred |
+| MS13 | Performance Profiling (bonus) | PF1-PF6 pass | In progress (2026-12-22, `bonus/profiling`): PoC run, implementation without Pyroscope decided, plan open (§6) |
 | MS14 | Pre-evaluation (TS8) | Fresh VM: TS8 and every included bonus pass on the submitted revision | Not started |
 
 MS2 so far: Makefile, install and deploy scripts, namespaces with default-deny ingress,
@@ -442,7 +442,11 @@ Status (2026-12-22):
   restore test; the human decided to skip it, because `make` rebuilds the VM (validated on a fresh VM, 2026-12-17).
   Accepted risk: losing the VM loses its short URLs, IPFS data and telemetry. Checking the school computers for an old
   VM copy or leftover PoC files is deferred to the next visit.
-- Step 3, MS13: still deferred; no start approval.
+- Step 3, MS13: the human approved an isolated PoC only (2026-12-22; about two weeks to the evaluation), without
+  Pyroscope and without a product change, on `bonus/profiling`. Results: `poc/profiling/RESULTS.md`.
+  Decision (human, 2026-12-22): implement it without Pyroscope. CPU time, peak linear memory and the hottest functions go
+  into the existing traces; no flame graph. Pyroscope was refused for its risk, stopping after the PoC was refused too.
+  The implementation plan, the specification change and the PF verdicts are open.
 
 Next task: MS14-A, starting with A1, by the human (evaluation date and included bonuses).
 
