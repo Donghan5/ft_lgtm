@@ -113,11 +113,23 @@ func TestDiscoverNeedsTheNodeID(t *testing.T) {
 	}
 }
 
+func TestDiscoverFindsTheNodeAfterALongLookup(t *testing.T) {
+	const lookupBytes = 5 << 18
+	lookup := strings.Repeat(event(0), lookupBytes/len(event(0))+1)
+	peer := newTestPeer(t, func(w http.ResponseWriter, _ *http.Request) {
+		writeBody(t, w, lookup+event(providerEvent, testNode))
+	}, knownNode)
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
+	defer cancel()
+	if err := peer.Discover(ctx, testCID); err != nil {
+		t.Fatalf("Discover() = %v; want the node found after %d bytes of lookup events", err, len(lookup))
+	}
+}
+
 func TestContainsProviderRejectsBadResponses(t *testing.T) {
 	tests := map[string]string{
 		"malformed":       "not json\n",
 		"oversized event": `{"Type":4,"Extra":"` + strings.Repeat("x", maxEventBytes) + `"}` + "\n",
-		"oversized body":  strings.Repeat(event(0), maxResponseBytes/len(event(0))+1),
 	}
 	for name, body := range tests {
 		t.Run(name, func(t *testing.T) {

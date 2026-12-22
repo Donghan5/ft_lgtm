@@ -435,3 +435,22 @@ Decisions still needed, in order, with Codex's recommendation:
 | 7 | Ready for the evaluation | After TS8 and every included bonus pass on the fresh VM |
 
 Next task: D3.1, by the human.
+
+### MS12-D3 result (2026-12-21)
+
+Examined on the VM that ran the soak, from Tempo, Mimir and Loki; Gemini reviewed the analysis. Cause not determined.
+
+- The 4 timeouts are the first 4 soak runs (01:15–01:47 UTC); a run at 01:00, before the soak, timed out too. No run had
+  been made since 15:20 UTC the day before. Every run from 01:53 on succeeded.
+
+| Hypothesis | Finding |
+|---|---|
+| Misclassified timeout | Refuted: all 5 lasted 180 s |
+| Verification peer | Not the cause in 3 of the 5 runs: their lookups completed and found no provider record. In the other 2, 4 queries were cut after 1 MiB of lookup events (the defect fixed below); their completed lookups found no record either, but a contribution of the cuts cannot be excluded |
+| IPFS node | Not confirmed: what remains is the announcement of the CID, which no trace, log or metric shows |
+| VM resources | Refuted: CPU at most 15 % busy, over 70 % of the memory available, no restart |
+| Telemetry gaps | None in the application traces and node metrics; the announcement is not covered |
+| Outside routing | Not judged for the IPFS node; the verification peer reached the public network throughout |
+
+D3.7 (human, 2026-12-21): fix the 1 MiB cut and accept the remaining risk, stated in the README. Telemetry for
+the announcement was the third option and is not started. The fix is not claimed to prevent these timeouts.

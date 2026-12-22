@@ -38,9 +38,11 @@ Only Kubo spans under an application trace are kept (parent-based sampling); Kub
 recorded.
 
 Known limit: discovery depends on the public IPFS network, so a check can time out (180 s). It is then counted as
-`timeout` in *Availability verifications by result*; the run, its CID and its short URL are not affected. In an overnight
-test, 4 of 48 checks timed out, all within about 30 minutes; the cause is not known. The first check after a start takes
-longer (about a minute in our tests).
+`timeout` in *Availability verifications by result*; the run, its CID and its short URL are not affected. In an
+overnight test, the first 4 of 48 checks timed out, all within about 30 minutes, after the system had run for over 9
+hours without any upload; the other 44 succeeded. During the timeouts the lookups that completed found no provider
+record for the new CIDs. Why is not known: the stored telemetry does not show when the IPFS node announces a CID. The
+first check after a start also takes longer (about a minute in our tests).
 
 Everything runs inside one VirtualBox VM on a k3s cluster. No cloud service is used; the only external connection is
 the IPFS node and the verification peer joining the public IPFS network.

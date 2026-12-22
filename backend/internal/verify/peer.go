@@ -22,14 +22,11 @@ const (
 	// providerEvent is Kubo's routing.Provider query event type.
 	providerEvent = 4
 	// numProviders lets one query return more providers than the IPFS node before it stops.
-	numProviders     = 20
-	scanBufferBytes  = 4 << 10
-	maxEventBytes    = 64 << 10
-	maxResponseBytes = 1 << 20
-	maxErrorBytes    = 512
+	numProviders    = 20
+	scanBufferBytes = 4 << 10
+	maxEventBytes   = 64 << 10
+	maxErrorBytes   = 512
 )
-
-var errResponseTooLarge = errors.New("kubo response exceeds the size limit")
 
 // NodeID returns the peer ID of the IPFS node whose provider records are looked for.
 type NodeID func(ctx context.Context) (string, error)
@@ -117,19 +114,15 @@ func (p *Peer) query(ctx context.Context, cid, node string) (bool, error) {
 		detail, readErr := io.ReadAll(io.LimitReader(response.Body, maxErrorBytes))
 		return false, errors.Join(fmt.Errorf("findprovs: status %d: %q", response.StatusCode, detail), readErr)
 	}
-	return containsProvider(io.LimitReader(response.Body, maxResponseBytes+1), node)
+	return containsProvider(response.Body, node)
 }
 
-// containsProvider reads newline-delimited query events until one names node as a provider.
+// containsProvider reads newline-delimited query events until one names node as a provider. A long lookup may send more
+// than 1 MiB before the provider: maxEventBytes bounds the memory and the query's deadline the duration.
 func containsProvider(events io.Reader, node string) (bool, error) {
 	scanner := bufio.NewScanner(events)
 	scanner.Buffer(make([]byte, 0, scanBufferBytes), maxEventBytes)
-	read := 0
 	for scanner.Scan() {
-		read += len(scanner.Bytes()) + 1
-		if read > maxResponseBytes {
-			return false, errResponseTooLarge
-		}
 		var event queryEvent
 		if err := json.Unmarshal(scanner.Bytes(), &event); err != nil {
 			return false, fmt.Errorf("read findprovs event: %w", err)
