@@ -21,7 +21,7 @@ Completion criteria are owned by [`rules/testing.md`](../rules/testing.md) §4; 
 | MS10 | Social Sharing (bonus) | A persistent short URL opens the IPFS directory of a run | Done (2026-12-17): merged into `main`; share panel checked in a browser by the human; one review finding carried over (§3) |
 | MS11 | Infrastructure Observability (bonus) | The five panels of `observability.md` §5.3 show live data | Done (2026-12-19): merged into `main` after two review cycles (Codex and Gemini); every gate passes on the development VM; MS11-M1–M5 pass (`validation.md` §1.1) |
 | MS12 | Deep IPFS Integration (bonus) | DI1-DI5 pass, then Kubo spans join the application trace | Done (2026-12-21): merged into `main` after two review cycles (Codex and Gemini); every gate passes on the development VM; MS12-M1–M5 pass (`validation.md` §1.2); cause of the 4 discovery timeouts of 2026-12-20 still open (§5.4, D3) |
-| MS13 | Performance Profiling (bonus) | PF1-PF6 pass | In progress (2026-12-22, `bonus/profiling`): PoC run, implementation without Pyroscope, plan approved (§6.1) |
+| MS13 | Performance Profiling (bonus) | PF1-PF6 pass | In progress (2026-12-22, `bonus/profiling`): PoC passed PF1–PF5 in the backend image, product implementation started (§6.1) |
 | MS14 | Pre-evaluation (TS8) | Fresh VM: TS8 and every included bonus pass on the submitted revision | Not started |
 
 MS2 so far: Makefile, install and deploy scripts, namespaces with default-deny ingress,
@@ -446,8 +446,8 @@ Status (2026-12-22):
   Pyroscope and without a product change, on `bonus/profiling`. Results: `poc/profiling/RESULTS.md`.
   Decision (human, 2026-12-22): implement it without Pyroscope. CPU time, peak linear memory and the hottest functions go
   into the existing traces; no flame graph. Pyroscope was refused for its risk, stopping after the PoC was refused too.
-  Plan written by Codex, its decisions D1–D9 and the document changes approved by the human (2026-12-22), §6.1. The PF
-  verdicts are open.
+  Plan written by Codex, its decisions D1–D9 and the document changes approved by the human (2026-12-22), §6.1. The PoC
+  passed PF1–PF5 in the backend image and the human approved the start of the product change (2026-12-22).
 
 Next task: MS14-A, starting with A1, by the human (evaluation date and included bonuses).
 

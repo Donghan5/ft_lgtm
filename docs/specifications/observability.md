@@ -299,7 +299,7 @@ the `execution` span, sent over the existing OTLP path to Tempo. No Pyroscope, n
 | Attribute | Meaning | Languages |
 |---|---|---|
 | `profile.status` | `complete`; `truncated`: sampling stopped at its memory bound; `unavailable`: the profile was lost, no other `profile.*` attribute is set. Absent when profiling is off | All |
-| `profile.cpu_time_ms` | CPU time of the thread that runs the guest, from before instantiation to its end | All |
+| `profile.cpu_time_us` | CPU time of the thread that runs the guest, from before instantiation to its end, in whole microseconds: Tempo finds a decimal value only with a decimal number in the query (PoC) | All |
 | `profile.samples` | Number of stack samples, one every 10 ms. 0 for a program too short for a sample | All |
 | `profile.hot_functions` | At most five function names with their share of the samples in which they ran themselves, highest first, ties by name. Absent without a sample | All; names in Go, Rust and AssemblyScript **V** |
 | `profile.memory.initial_bytes`, `profile.memory.peak_bytes`, `profile.memory.grown_bytes` | Size of the linear memory after instantiation, at the end (it never shrinks) and the difference. Moves in steps of 64 KiB | All |

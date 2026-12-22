@@ -60,7 +60,10 @@ type profiler struct {
 	budget   uint64
 	stopped  bool
 	growth   []growth
+	dataPeak uint64
 }
+
+func threadCPU() time.Duration { return time.Duration(C.thread_cpu_nanos()) }
 
 func attachProfiler(engine *wasmtime.Engine, store *wasmtime.Store, module *wasmtime.Module, limit, tick time.Duration) *profiler {
 	name := C.CString("guest")
@@ -77,7 +80,9 @@ func attachProfiler(engine *wasmtime.Engine, store *wasmtime.Store, module *wasm
 //export goTick
 func goTick(handle C.uintptr_t) C.int {
 	p := cgo.Handle(handle).Value().(*profiler)
-	if p.stopped = p.stopped || dataSegment() > p.budget; !p.stopped {
+	used := dataSegment()
+	p.dataPeak = max(p.dataPeak, used)
+	if p.stopped = p.stopped || used > p.budget; !p.stopped {
 		now := C.thread_cpu_nanos()
 		C.profiler_sample(p.native, native(p.store), now-p.lastCPU)
 		p.lastCPU = now

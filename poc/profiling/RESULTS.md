@@ -66,3 +66,46 @@ the counters can be forged, cost time and need one patch per language. The exper
 - Not tried: the backend image, compile-time limits, the test that compares the direct link with the driver's link, user
   code that defines `__wrap_malloc` (link error expected), the address used for Go's counters (8192, assumed unused).
 - One run set per program (median of 9), on a school computer.
+
+## Backend image, four languages (2026-12-22, third experiment)
+
+`image/`, in the test stage of `backend/Dockerfile` built with Podman on the same school computer (not the VM): UID 10050,
+4 CPUs, 6 GiB, read-only root, no capability, no network, 8 MB stacks. "Off" is the module of the product's own compiler
+commands without a profiler. "On" adds the profiler, function names (Go without `-s`, AssemblyScript `--debug`) and the
+allocation counters. The unit and integration tests of the test stage were not run; the product did not change.
+
+| Gate | Result | Proposal |
+|---|---|---|
+| PF1 | The guest profiler runs through cgo in the image, for the four languages | Pass |
+| PF2 | `cpu_heavy`: C `__original_main` 52 %, `mix` 48 %; Rust `spin_hot` 100 %; Go `main.spinHot` 100 %; AssemblyScript `~start` 100 % (the function is inlined). `memory_heavy.c`: `fill` 100 %. Runs under 10 ms: 0 samples and no ranking | Pass |
+| PF3 | Seven runs sent through the pinned Collector (traces pipeline of the product) and Tempo; read back through Grafana's data source, 7 of 7 equal the runs; TraceQL finds them by allocations, samples and memory growth. CPU time was sent as a decimal number: Tempo then finds it with `> 200.0` but not with `> 200`, so the product should send whole microseconds. The page itself was not looked at | Pass once the human has seen it in Grafana |
+| PF4 | 46 of 46 modules without an added import. `known.c`: 5 allocations, 2,107,000 bytes, as expected; Rust loop 1,000,001 (1,000,000 expected, one from the runtime), AssemblyScript loop 1,000,002. Memory initial and peak correct in all four languages | Pass |
+| PF5 | 46 of 46 programs with the same ending, exit code and output (`time_near_limit` prints the time: ending and exit code). Overhead: table below | Pass |
+| PF6 | Product test, not possible yet; the imports are the same set | Open |
+
+Median of 20 alternating pairs, pinned to one core each:
+
+| Program | Whole child off → on | Guest off → on |
+|---|---|---|
+| `cpu_heavy` C / Rust / Go / AssemblyScript | -0.5 % / +0.1 % / -1.0 % / +0.3 % | -0.6 % / -0.2 % / -3.0 % / +0.2 % |
+| `memory_heavy.c` | 393 → 395 ms (+0.6 %) | 386 → 390 ms (+0.9 %) |
+| `memory_two_mb.go` | 202 → 202 ms (+0.3 %) | 0.99 → 0.98 ms |
+| `language_tour` C / Rust / Go / AssemblyScript | +2.8 % / +2.2 % / +0.6 % / +1.3 % (at most +1.2 ms) | within 0.03 ms |
+| Only allocations (outside the 10 %): C / Rust / AssemblyScript | +14.9 % (+8.2 ms) / +8.7 % (+3.2 ms) / +1.3 % | +16.2 % / +11.5 % / +1.1 % |
+
+- **5 s limit.** 36 endless runs, 12 at once on 4 CPUs (the product allows 4): at most 5.08 s with the profiler, 6.90 s
+  without: the callback reads the clock, the product's present deadline counts ticks that come late under load.
+- **Child memory** (limit 256 MB). At most 182 MB with 8 MB stacks. With 16 MB stacks a Go guest reached 233 MB: check
+  the stack limit of the pod before the product change.
+- **Hostile stacks.** `branching_recursion`: sampling stopped after 162 samples, 1.9 MB of raw profile, 36 ms to parse;
+  the guest ended as without the profiler.
+- **Compile time.** No visible difference per program. C and Rust modules grow by less than 0.4 KB, AssemblyScript by less
+  than 2 KB, Go by 46 KB (names; the code and data are identical).
+- **A program with its own `malloc`** links and runs as before; its allocations are not counted. A forged counter is
+  reported as the guest wrote it (`forged.c`).
+- Rust names carry a crate hash (`main[f62895c4d347203b]::spin_hot`); the product should remove it.
+- An AssemblyScript abort has names in Wasmtime's backtrace; the product never reports that text (`rules/security.md`).
+
+Reproduce: build the `test` stage without its test step, copy the repository's `poc/profiling` and `frontend/src/examples`
+below one directory whose `backend` is `/src`, then `image/build.sh`, `image/measure.py outcomes|overhead <cores>|limit`,
+`image/imports.py` and `image/span/`.

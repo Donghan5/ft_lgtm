@@ -4,6 +4,7 @@ package main
 
 import (
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -30,7 +31,11 @@ type report struct {
 	ExitCode                          int32
 	Output                            string
 	SetupMicros, RunMicros, EndMicros int64
-	PeakMemory                        uint64
+	CPUMicros                         int64
+	InitialMemory, PeakMemory         uint64
+	Allocations, AllocatedBytes       uint64
+	Counted                           bool
+	DataPeak                          uint64
 	Samples                           int
 	SamplingStopped                   bool
 	ProfileBytes                      int
@@ -94,13 +99,15 @@ func main() {
 	} else {
 		store.SetEpochDeadline(uint64(*limit / *tick))
 	}
-	started := time.Now()
+	started, cpu := time.Now(), threadCPU()
 	result.SetupMicros = started.Sub(setup).Microseconds()
 	instance, err := linker.Instantiate(store, compiled)
+	refused := err != nil
 	var memory *wasmtime.Memory
 	if err == nil {
 		if export := instance.GetExport(store, "memory"); export != nil {
 			memory = export.Memory()
+			result.InitialMemory = uint64(memory.DataSize(store))
 		}
 		if p != nil {
 			p.started, p.memory = started, memory
@@ -109,10 +116,16 @@ func main() {
 		_, err = instance.GetFunc(store, "_start").Call(store)
 	}
 	ended := time.Now()
+	result.CPUMicros = (threadCPU() - cpu).Microseconds()
+	result.DataPeak = dataSegment()
 	result.RunMicros = ended.Sub(started).Microseconds()
 	result.Ending, result.ExitCode = classify(err, output.exceeded, p != nil && p.timedOut)
+	if refused && result.Ending == "failed" {
+		result.Ending = "refused"
+	}
 	if memory != nil {
 		result.PeakMemory = uint64(memory.DataSize(store))
+		result.Allocations, result.AllocatedBytes, result.Counted = allocations(store, instance, memory)
 	}
 	if p != nil {
 		p.observeMemory()
@@ -124,6 +137,7 @@ func main() {
 		// Only collected here: parsing needs more memory than the child's limit leaves (RESULTS.md).
 		result.Samples, result.ProfileBytes, result.Growth = p.samples, len(profile), p.growth
 		result.SamplingStopped = p.stopped
+		result.DataPeak = max(result.DataPeak, p.dataPeak, dataSegment())
 	}
 	result.EndMicros = time.Since(ended).Microseconds()
 	sum := sha256.New()
@@ -156,11 +170,39 @@ func classify(err error, exceeded, timedOut bool) (string, int32) {
 			return "exited", status
 		}
 	}
-	return "refused: " + err.Error(), 0
+	return "failed", 0
 }
 
 func check(err error) {
 	if err != nil {
 		log.Fatal(err)
 	}
+}
+
+// allocations reads the guest's counters: two globals (AssemblyScript), or the address of a struct {uint64 count, bytes}
+// (C and Rust). The guest can write them, so the address is checked and the values are untrusted.
+func allocations(store *wasmtime.Store, instance *wasmtime.Instance, memory *wasmtime.Memory) (uint64, uint64, bool) {
+	global := func(name string) (uint64, bool) {
+		export := instance.GetExport(store, name)
+		if export == nil || export.Global() == nil {
+			return 0, false
+		}
+		switch value := export.Global().Get(store).Get().(type) {
+		case int32:
+			return uint64(uint32(value)), true
+		case int64:
+			return uint64(value), true
+		}
+		return 0, false
+	}
+	if count, ok := global("lgtm_allocation_count"); ok {
+		bytes, ok := global("lgtm_allocation_bytes")
+		return count, bytes, ok
+	}
+	address, ok := global("lgtm_allocations")
+	data := memory.UnsafeData(store)
+	if !ok || address+16 > uint64(len(data)) {
+		return 0, 0, false
+	}
+	return binary.LittleEndian.Uint64(data[address:]), binary.LittleEndian.Uint64(data[address+8:]), true
 }

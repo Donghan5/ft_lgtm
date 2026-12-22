@@ -71,7 +71,8 @@ delegation. The A2 row for Rust, Go and AssemblyScript was recorded by the agent
 (2026-12-17) from the Polyglot PoC results. MS11 C1–C6 were recorded by the agent on the human's explicit delegation
 after the human reviewed the PoC observations (2026-12-18). MS12 DI1–DI5 were recorded by the agent on the human's
 explicit delegation (2026-12-19); DI5 was measured on the development network only. The
-school-network verdict on DI4–DI5 was recorded the same way (2026-12-21).
+school-network verdict on DI4–DI5 was recorded the same way (2026-12-21). MS13 PF1–PF5 of the PoC were recorded by the agent on
+the human's explicit delegation; the human checked PF3 in Grafana (2026-12-22).
 
 | Item | Specification | Result | Date |
 |---|---|---|---|
@@ -88,4 +89,5 @@ school-network verdict on DI4–DI5 was recorded the same way (2026-12-21).
 | MS11 infrastructure metric sources C1–C6 (Node Exporter, kube-state-metrics, Kubelet/cAdvisor, Prometheus receiver, Mimir series, cost) | `infrastructure.md` §8, [`poc/infra-observability.md`](poc/infra-observability.md) | pass | 2026-12-18 |
 | Deep IPFS DI1–DI5 (Kubo v0.43.2; DI4–DI5 against the 2026-12-19 criteria, development network only) | `observability.md` §3.3, `rules/testing.md` §6.1, [`poc/deep-ipfs.md`](poc/deep-ipfs.md) | pass | 2026-12-19 |
 | Deep IPFS DI4–DI5 on the school network (Kubo v0.43.2, 5 of 5 CIDs within 180 s) | `observability.md` §3.3, `rules/testing.md` §6.1, [`poc/deep-ipfs.md`](poc/deep-ipfs.md) | pass | 2026-12-21 |
-| Profiling PF1–PF6 | `observability.md` §7 | not run | — |
+| Profiling PF1–PF5 in the isolated PoC (backend image, four languages, school computer) | `observability.md` §7, `rules/testing.md` §6.2, `poc/profiling/RESULTS.md` | pass | 2026-12-22 |
+| Profiling PF1–PF6 in the product | `observability.md` §7, `rules/testing.md` §6.2 | not run | — |
