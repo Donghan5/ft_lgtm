@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
+	"strings"
 	"time"
 
 	"go.opentelemetry.io/otel/attribute"
@@ -76,7 +77,7 @@ func (p *Profile) attributes() []attribute.KeyValue {
 		for i, function := range p.HotFunctions {
 			functions[i] = fmt.Sprintf("%s %.0f%%", function.Name, math.Round(function.Share*percent))
 		}
-		attributes = append(attributes, attribute.StringSlice(attributeProfileHotFunctions, functions))
+		attributes = append(attributes, attribute.String(attributeProfileHotFunctions, strings.Join(functions, ", ")))
 	}
 	if p.Allocations != nil {
 		attributes = append(attributes, attribute.Int64(attributeProfileAllocations, p.Allocations.Count),

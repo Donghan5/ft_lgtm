@@ -247,6 +247,17 @@ health as a stat panel with pods by phase, Running pods that are not Ready and D
 does not hold; container usage, desired and available replicas, and restarts as tables at the end of the time range.
 `make check` evaluates every query of the dashboard and fails when one returns no series.
 
+### 5.4 Profiling dashboard (bonus)
+
+| Panel | Source |
+|---|---|
+| Recent runs | Tempo: TraceQL search of `execution` spans with a profile (§7), newest first: language, CPU time, hot functions, memory, allocations, and a link to the span |
+| Most CPU time | The same search, ten runs by `profile.cpu_time_us`, against the 5 s limit |
+| Most memory | The same search, ten runs by `profile.memory.peak_bytes`, against the 10 MB limit |
+
+Status: C (human decision 2026-12-22). Exact up to 5000 executions in the time range, as in §5.2. `make check` sends the query
+through Grafana as the dashboard does and fails when no run fills every column.
+
 ## 6. Logs and cross-signal correlation
 
 ### 6.1 Exemplars
@@ -287,7 +298,7 @@ not compile or execute code.
 
 ### 6.3 Trace → profile (bonus)
 
-Trace details → execution span → `profile.*` attributes (§7). No separate profile store and no flame graph (human decision 2026-12-22).
+Trace details → execution span → `profile.*` attributes (§7), and the dashboard of §5.4. No separate profile store and no flame graph (human decision 2026-12-22).
 
 ## 7. Profiling
 
@@ -301,7 +312,7 @@ the `execution` span, sent over the existing OTLP path to Tempo. No Pyroscope, n
 | `profile.status` | `complete`; `truncated`: sampling stopped at its memory bound; `unavailable`: the profile was lost, no other `profile.*` attribute is set. Absent when profiling is off and for a module refused at instantiation | All |
 | `profile.cpu_time_us` | CPU time of the thread that runs the guest, from before instantiation to its end, in whole microseconds: Tempo finds a decimal value only with a decimal number in the query (PoC) | All |
 | `profile.samples` | Number of stack samples, one every 10 ms. 0 for a program too short for a sample | All |
-| `profile.hot_functions` | At most five function names with their share of the samples in which they ran themselves, highest first, ties by name. Absent without a sample | All; names in Go, Rust and AssemblyScript **V**. `__original_main` is `main` in C; AssemblyScript inlines more, so its `~start` (the top-level code) leads more often |
+| `profile.hot_functions` | One string: at most five function names with their share of the samples in which they ran themselves, highest first, ties by name (`fold 55%, mix 45%`). Not a list: one list value makes Grafana's Tempo plugin fail the whole span table (`grafana-tempo-datasource` issue 315). Absent without a sample | All; names in Go, Rust and AssemblyScript **V**. `__original_main` is `main` in C; AssemblyScript inlines more, so its `~start` (the top-level code) leads more often |
 | `profile.memory.initial_bytes`, `profile.memory.peak_bytes`, `profile.memory.grown_bytes` | Size of the linear memory after instantiation, at the end (it never shrinks) and the difference. Moves in steps of 64 KiB | All |
 | `profile.allocations.count`, `profile.allocations.requested_bytes` | Allocations made through the language's allocator, freed ones included; `realloc` counts as one of its new size | C, Rust, AssemblyScript. Go: absent (§6.2 PF4) |
 

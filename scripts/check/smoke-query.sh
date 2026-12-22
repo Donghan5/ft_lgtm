@@ -14,7 +14,7 @@ for uid in mimir loki tempo; do
   printf '{"kind":"health","uid":"%s","body":%s}\n' "$uid" \
     "$(query "$grafana/api/datasources/uid/$uid/health" || echo null)"
 done
-for uid in ft-lgtm-executions ft-lgtm-traces ft-lgtm-infrastructure; do
+for uid in ft-lgtm-executions ft-lgtm-traces ft-lgtm-infrastructure ft-lgtm-profiling; do
   printf '{"kind":"dashboard","uid":"%s","body":%s}\n' "$uid" "$(query "$grafana/api/dashboards/uid/$uid" || echo null)"
 done
 # Only samples since BACKEND_START, which excludes the previous backend pod: a restarted backend continues the same
@@ -50,6 +50,9 @@ while IFS= read -r expr; do
     "$grafana/api/datasources/proxy/uid/mimir/api/v1/query" --data-urlencode "query=$expr" || echo null)"
   index=$((index + 1))
 done </scripts/panel-queries.txt
+
+printf '{"kind":"profiling_query","body":%s}\n' "$(query -H 'Content-Type: application/json' \
+  --data @/scripts/profiling-query.json "$grafana/api/ds/query" || echo null)"
 
 print_trace() {
   printf '{"kind":"%s","hash":"%s","body":%s}\n' "$1" "$2" \

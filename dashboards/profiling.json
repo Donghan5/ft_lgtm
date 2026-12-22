@@ -1,0 +1,629 @@
+{
+  "uid": "ft-lgtm-profiling",
+  "title": "Profiling",
+  "tags": [
+    "ft_lgtm"
+  ],
+  "schemaVersion": 41,
+  "editable": false,
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "refresh": "10s",
+  "panels": [
+    {
+      "id": 1,
+      "type": "table",
+      "title": "Recent runs",
+      "description": "Guest CPU time, hot functions, linear memory and allocations of each run, from its execution span. Hot functions: share of the 10 ms samples in which the function itself ran; empty for a run too short for a sample. Allocations are not counted in Go. The Trace column opens the span.",
+      "datasource": {
+        "type": "tempo",
+        "uid": "tempo"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 12
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "tempo",
+            "uid": "tempo"
+          },
+          "queryType": "traceql",
+          "query": "{ span:name = \"execution\" && span.profile.status != \"\" } | select(span.language, span.profile.status, span.profile.cpu_time_us, span.profile.samples, span.profile.hot_functions, span.profile.memory.peak_bytes, span.profile.memory.grown_bytes, span.profile.allocations.count, span.profile.allocations.requested_bytes)",
+          "limit": 5000,
+          "tableType": "spans"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "convertFieldType",
+          "options": {
+            "fields": {},
+            "conversions": [
+              {
+                "targetField": "profile.cpu_time_us",
+                "destinationType": "number"
+              },
+              {
+                "targetField": "profile.samples",
+                "destinationType": "number"
+              },
+              {
+                "targetField": "profile.memory.peak_bytes",
+                "destinationType": "number"
+              },
+              {
+                "targetField": "profile.memory.grown_bytes",
+                "destinationType": "number"
+              },
+              {
+                "targetField": "profile.allocations.count",
+                "destinationType": "number"
+              },
+              {
+                "targetField": "profile.allocations.requested_bytes",
+                "destinationType": "number"
+              }
+            ]
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "fields": {},
+            "sort": [
+              {
+                "field": "Start time",
+                "desc": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Trace Service": true,
+              "Trace Name": true,
+              "Name": true
+            },
+            "indexByName": {
+              "Start time": 0,
+              "language": 1,
+              "profile.cpu_time_us": 2,
+              "profile.hot_functions": 3,
+              "profile.samples": 4,
+              "profile.memory.peak_bytes": 5,
+              "profile.memory.grown_bytes": 6,
+              "profile.allocations.count": 7,
+              "profile.allocations.requested_bytes": 8,
+              "profile.status": 9,
+              "Duration": 10,
+              "Span ID": 11
+            },
+            "renameByName": {
+              "language": "Language",
+              "profile.cpu_time_us": "CPU time",
+              "profile.hot_functions": "Hot functions",
+              "profile.samples": "Samples",
+              "profile.memory.peak_bytes": "Peak memory",
+              "profile.memory.grown_bytes": "Memory growth",
+              "profile.allocations.count": "Allocations",
+              "profile.allocations.requested_bytes": "Allocated bytes",
+              "profile.status": "Profile",
+              "Duration": "Execution time",
+              "Span ID": "Trace"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "–"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "CPU time"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "µs"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Peak memory"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Memory growth"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Allocated bytes"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Allocations"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "short"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Hot functions"
+            },
+            "properties": [
+              {
+                "id": "custom.minWidth",
+                "value": 320
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true
+      }
+    },
+    {
+      "id": 2,
+      "type": "table",
+      "title": "Most CPU time",
+      "description": "The ten runs with the most guest CPU time in the time range. The bar ends at the 5 s limit.",
+      "datasource": {
+        "type": "tempo",
+        "uid": "tempo"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 12,
+        "h": 11
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "tempo",
+            "uid": "tempo"
+          },
+          "queryType": "traceql",
+          "query": "{ span:name = \"execution\" && span.profile.status != \"\" } | select(span.language, span.profile.status, span.profile.cpu_time_us, span.profile.samples, span.profile.hot_functions, span.profile.memory.peak_bytes, span.profile.memory.grown_bytes, span.profile.allocations.count, span.profile.allocations.requested_bytes)",
+          "limit": 5000,
+          "tableType": "spans"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "convertFieldType",
+          "options": {
+            "fields": {},
+            "conversions": [
+              {
+                "targetField": "profile.cpu_time_us",
+                "destinationType": "number"
+              },
+              {
+                "targetField": "profile.samples",
+                "destinationType": "number"
+              },
+              {
+                "targetField": "profile.memory.peak_bytes",
+                "destinationType": "number"
+              },
+              {
+                "targetField": "profile.memory.grown_bytes",
+                "destinationType": "number"
+              },
+              {
+                "targetField": "profile.allocations.count",
+                "destinationType": "number"
+              },
+              {
+                "targetField": "profile.allocations.requested_bytes",
+                "destinationType": "number"
+              }
+            ]
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "fields": {},
+            "sort": [
+              {
+                "field": "profile.cpu_time_us",
+                "desc": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "limit",
+          "options": {
+            "limitField": 10
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Trace Service": true,
+              "Trace Name": true,
+              "Name": true,
+              "profile.memory.peak_bytes": true,
+              "profile.memory.grown_bytes": true,
+              "profile.allocations.count": true,
+              "profile.allocations.requested_bytes": true,
+              "profile.status": true,
+              "Duration": true,
+              "Start time": true
+            },
+            "indexByName": {
+              "language": 0,
+              "profile.cpu_time_us": 1,
+              "profile.hot_functions": 2,
+              "profile.samples": 3,
+              "Span ID": 4
+            },
+            "renameByName": {
+              "language": "Language",
+              "profile.cpu_time_us": "CPU time",
+              "profile.hot_functions": "Hot functions",
+              "profile.samples": "Samples",
+              "Span ID": "Trace"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "–"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "CPU time"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "µs"
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "max",
+                "value": 5000000
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Peak memory"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Memory growth"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Allocated bytes"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Allocations"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "short"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Hot functions"
+            },
+            "properties": [
+              {
+                "id": "custom.minWidth",
+                "value": 320
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true
+      }
+    },
+    {
+      "id": 3,
+      "type": "table",
+      "title": "Most memory",
+      "description": "The ten runs with the largest linear memory in the time range. The bar ends at the 10 MB limit.",
+      "datasource": {
+        "type": "tempo",
+        "uid": "tempo"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 12,
+        "w": 12,
+        "h": 11
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "tempo",
+            "uid": "tempo"
+          },
+          "queryType": "traceql",
+          "query": "{ span:name = \"execution\" && span.profile.status != \"\" } | select(span.language, span.profile.status, span.profile.cpu_time_us, span.profile.samples, span.profile.hot_functions, span.profile.memory.peak_bytes, span.profile.memory.grown_bytes, span.profile.allocations.count, span.profile.allocations.requested_bytes)",
+          "limit": 5000,
+          "tableType": "spans"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "convertFieldType",
+          "options": {
+            "fields": {},
+            "conversions": [
+              {
+                "targetField": "profile.cpu_time_us",
+                "destinationType": "number"
+              },
+              {
+                "targetField": "profile.samples",
+                "destinationType": "number"
+              },
+              {
+                "targetField": "profile.memory.peak_bytes",
+                "destinationType": "number"
+              },
+              {
+                "targetField": "profile.memory.grown_bytes",
+                "destinationType": "number"
+              },
+              {
+                "targetField": "profile.allocations.count",
+                "destinationType": "number"
+              },
+              {
+                "targetField": "profile.allocations.requested_bytes",
+                "destinationType": "number"
+              }
+            ]
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "fields": {},
+            "sort": [
+              {
+                "field": "profile.memory.peak_bytes",
+                "desc": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "limit",
+          "options": {
+            "limitField": 10
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Trace Service": true,
+              "Trace Name": true,
+              "Name": true,
+              "profile.cpu_time_us": true,
+              "profile.samples": true,
+              "profile.hot_functions": true,
+              "profile.status": true,
+              "Duration": true,
+              "Start time": true
+            },
+            "indexByName": {
+              "language": 0,
+              "profile.memory.peak_bytes": 1,
+              "profile.memory.grown_bytes": 2,
+              "profile.allocations.count": 3,
+              "profile.allocations.requested_bytes": 4,
+              "Span ID": 5
+            },
+            "renameByName": {
+              "language": "Language",
+              "profile.memory.peak_bytes": "Peak memory",
+              "profile.memory.grown_bytes": "Memory growth",
+              "profile.allocations.count": "Allocations",
+              "profile.allocations.requested_bytes": "Allocated bytes",
+              "Span ID": "Trace"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "–"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "CPU time"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "µs"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Peak memory"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "max",
+                "value": 10485760
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Memory growth"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Allocated bytes"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Allocations"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "short"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Hot functions"
+            },
+            "properties": [
+              {
+                "id": "custom.minWidth",
+                "value": 320
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true
+      }
+    }
+  ]
+}

@@ -19,6 +19,7 @@ readonly TELEMETRY_PAUSE=10
 # pod, which can fall in the same second as the start, and before its own first export at 10 s.
 readonly COUNTER_WINDOW_OFFSET=5
 readonly INFRASTRUCTURE_DASHBOARD=dashboards/infrastructure.json
+readonly PROFILING_DASHBOARD=dashboards/profiling.json
 readonly INFRASTRUCTURE_JOBS='["kube-state-metrics", "kubelet-cadvisor", "node-exporter"]'
 # Newest sample of each infrastructure source (docs/milestones.md §5.3 DEC-10).
 readonly INFRASTRUCTURE_MAX_AGE=60
@@ -152,8 +153,11 @@ query_telemetry() {
   # The dashboard's range queries are evaluated once, with the rate window Grafana uses at the 15 s scrape interval.
   jq -r '.panels[].targets[].expr | gsub("\\$__rate_interval"; "1m")' "$INFRASTRUCTURE_DASHBOARD" \
     >"$work/panel-queries.txt" || return 1
+  jq --arg from "${SEARCH_START}000" '{from: $from, to: "now", queries: [.panels[0].targets[0]]}' "$PROFILING_DASHBOARD" \
+    >"$work/profiling-query.json" || return 1
   kube -n observability create configmap smoke-query --from-file=scripts/check/smoke-query.sh \
-    --from-file=panel-queries.txt="$work/panel-queries.txt" >/dev/null || return 1
+    --from-file=panel-queries.txt="$work/panel-queries.txt" \
+    --from-file=profiling-query.json="$work/profiling-query.json" >/dev/null || return 1
   sed -e "s/SOURCE_HASHES_PLACEHOLDER/$hashes/" -e "s/SEARCH_START_PLACEHOLDER/$SEARCH_START/" \
     -e "s/BACKEND_START_PLACEHOLDER/$BACKEND_START/" -e "s/SHORT_ID_PLACEHOLDER/$RESOLVED_SHORT_ID/" \
     -e "s/VERIFIED_CID_PLACEHOLDER/${VERIFIED_CID:-}/" \
@@ -221,14 +225,26 @@ all_trace_spans() {
 }
 
 # The profile.* attributes of a run's execution span (observability.md §7) match a jq condition; .profile holds them without
-# the prefix, integers as numbers and the hot functions as a list. A run without a profile has an empty object.
+# the prefix and integers as numbers. A run without a profile has an empty object.
 profile_matches() {
   trace_spans "$(source_hash "$1")" | jq -e "
     map(select(.name == \"execution\")) | first
     | {profile: (.attributes | with_entries(select(.key | startswith(\"profile.\"))
         | .key |= ltrimstr(\"profile.\")
-        | .value |= (if type == \"object\" then [.values[].stringValue] else (tonumber? // .) end)))}
+        | .value |= (tonumber? // .)))}
     | $2" >/dev/null
+}
+
+# The profiling dashboard's query, sent the way the dashboard sends it, returns a run that fills every column. Grafana's
+# Tempo plugin fails the whole query when one value is a list (observability.md §7).
+profiling_dashboard_shows_runs() {
+  jq -se 'map(select(.kind == "profiling_query")) | first | .body.results.A.frames[0]
+    | [.schema.fields[].name] as $names
+    | ["language", "profile.status", "profile.cpu_time_us", "profile.hot_functions", "profile.memory.peak_bytes",
+      "profile.allocations.count", "profile.allocations.requested_bytes"] as $columns
+    | ($columns - $names == [])
+    and ([.data.values[$columns[] as $column | $names | index($column)]] | transpose | any(.[]; all(.[]; . != null)))' \
+    "$work/telemetry.jsonl" >/dev/null
 }
 
 # Kubo spans of the IPFS node join the trace of a run as children of its ipfs.upload span (observability.md §3.3, DI2).

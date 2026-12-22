@@ -57,7 +57,7 @@ func TestProfileIsOnTheExecutionSpan(t *testing.T) {
 		HotFunctions: []HotFunction{{Name: "fill", Share: 2.0 / 3}, {Name: "main", Share: 1.0 / 3}},
 		Allocations:  &Allocations{Count: 5, RequestedBytes: 40},
 	}
-	want := map[string]string{"status": "complete", "cpu_time_us": "1500", "samples": "3", "hot_functions": `["fill 67%","main 33%"]`,
+	want := map[string]string{"status": "complete", "cpu_time_us": "1500", "samples": "3", "hot_functions": "fill 67%, main 33%",
 		"memory.initial_bytes": "100", "memory.peak_bytes": "250", "memory.grown_bytes": "150",
 		"allocations.count": "5", "allocations.requested_bytes": "40"}
 	for name, runErr := range map[string]error{"success": nil, "time limit": &RuntimeError{Limit: LimitTime}} {

@@ -160,7 +160,7 @@ resolutions_are_counted() {
 # The three dashboards are provisioned with their panels (rules/testing.md §4, Dashboards row).
 dashboards_are_provisioned() {
   jq -se 'map(select(.kind == "dashboard")) | map({key: .uid, value: (.body.dashboard.panels // [] | length)})
-    | from_entries == {"ft-lgtm-executions": 9, "ft-lgtm-traces": 4, "ft-lgtm-infrastructure": 5}' \
+    | from_entries == {"ft-lgtm-executions": 9, "ft-lgtm-traces": 4, "ft-lgtm-infrastructure": 5, "ft-lgtm-profiling": 3}' \
     "$work/telemetry.jsonl" >/dev/null
 }
 
@@ -454,13 +454,14 @@ main() {
   step "short URL: generation and resolutions are counted" resolutions_are_counted
   step "short URL: the resolution has its own trace and log record" resolution_is_traced
   step "profile: the endless loop was sampled for 5 s and names its hot function" profile_matches time \
-    '.profile | .status == "complete" and .samples > 400 and .cpu_time_us > 4000000 and (.hot_functions[0] | startswith("__original_main "))'
+    '.profile | .status == "complete" and .samples > 400 and .cpu_time_us > 4000000 and (.hot_functions | startswith("__original_main "))'
   step "profile: a module refused for its memory has none" profile_matches memory '.profile == {}'
   step "TS16 exemplar: a duration exemplar leads to its trace" exemplar_opens_a_trace
   step "DI2: Kubo spans of the IPFS node join the success trace under ipfs.upload" kubo_joins_the_upload success
   step "verification: the success CID has its own trace linked to its upload, counted, with an exemplar (<= ${VERIFICATION_WAIT} s)" \
     verification_arrived "$hashes"
-  step "dashboards provisioned: 9, 4 and 5 panels" dashboards_are_provisioned
+  step "dashboards provisioned: 9, 4, 5 and 3 panels" dashboards_are_provisioned
+  step "profiling: the dashboard query returns runs with every column" profiling_dashboard_shows_runs
   step "infrastructure: up = 1 for the three sources, newest sample under ${INFRASTRUCTURE_MAX_AGE} s" infrastructure_is_fresh
   step "infrastructure: the stored metric names are the allow-list" infrastructure_names_are_allowed
   step "infrastructure: every panel query of the dashboard returns data" panel_queries_return_data

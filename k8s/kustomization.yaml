@@ -27,4 +27,4 @@ configMapGenerator:
     files: [observability/config/datasources.yaml, observability/config/dashboards.yaml]
   - name: grafana-dashboards
     namespace: observability
-    files: [../dashboards/executions.json, ../dashboards/traces.json, ../dashboards/infrastructure.json]
+    files: [../dashboards/executions.json, ../dashboards/traces.json, ../dashboards/infrastructure.json, ../dashboards/profiling.json]
