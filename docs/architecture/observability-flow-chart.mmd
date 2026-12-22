@@ -6,7 +6,7 @@ flowchart LR
         App["Backend — OpenTelemetry SDK<br/>traces · metrics · logs"]
         Kubo["Kubo IPFS node + verification peer<br/>internal spans, to validate"]
         Infra["Node Exporter · kube-state-metrics ·<br/>Kubelet / cAdvisor"]
-        Prof["Execution profiler<br/>proposed"]
+        Prof["Execution profiler<br/>CPU · memory · hot functions"]
     end
 
     subgraph Col["OpenTelemetry Collector"]
@@ -19,7 +19,6 @@ flowchart LR
         Tempo[("Tempo — traces")]
         Loki[("Loki — logs")]
         Mimir[("Mimir — metrics + exemplars")]
-        Pyro[("Pyroscope — profiles<br/>proposed")]
     end
 
     subgraph Grafana["Grafana — grafana.lgtm.local"]
@@ -27,11 +26,10 @@ flowchart LR
         Exemplar["Exemplar on duration /<br/>availability latency graphs"]
         Trace["Trace details"]
         Logs["Correlated logs"]
-        Flame["Span flame graph<br/>to validate"]
     end
 
     App -->|"W3C traceparent over RPC"| Kubo
-    App -.->|"active span context"| Prof
+    Prof -.->|"execution span attributes"| App
     App -->|OTLP| OTLPR
     Kubo -.->|"OTLP, version-specific"| OTLPR
     Infra -->|"scraped by receiver"| PromR
@@ -40,7 +38,6 @@ flowchart LR
     Pipes -->|OTLP| Tempo
     Pipes -->|"OTLP HTTP"| Loki
     Pipes -->|"remote write"| Mimir
-    Prof -.->|"async push, protocol to validate"| Pyro
 
     Dash -->|PromQL| Mimir
     Dash -->|TraceQL| Tempo
@@ -49,5 +46,3 @@ flowchart LR
     Trace -->|lookup| Tempo
     Trace -->|"trace ID / span ID"| Logs
     Logs -->|LogQL| Loki
-    Trace -.->|"span ID"| Flame
-    Flame -.->|"profile query"| Pyro

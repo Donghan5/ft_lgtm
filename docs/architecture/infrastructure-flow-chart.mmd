@@ -22,7 +22,6 @@ flowchart TB
             subgraph Obs["Observability Layer"]
                 Col["OpenTelemetry Collector"]
                 LGTM["Mimir · Loki · Tempo"]
-                Pyro["Pyroscope<br/>proposed"]
                 Graf["Grafana"]
             end
 
@@ -50,10 +49,7 @@ flowchart TB
     Peer -.->|"OTLP spans,<br/>version-specific, to validate"| Col
     Col -->|scrape| Exporters
     Col --> LGTM
-    BE -.->|"profiles, proposed"| Pyro
     Graf -->|query| LGTM
-    Graf -.->|query| Pyro
 
     BE -->|"PVC: SQLite short URLs"| Disk
     Kubo -->|"PVC: IPFS repository"| Disk
-    Pyro -.->|PVC| Disk
