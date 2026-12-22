@@ -251,8 +251,7 @@ When a task is complete, report in the `AGENTS.md` §9 format (2026-12-13). The 
 - Turn recurring mistakes into lint rules, types, compiler flags or CI checks so machines block them.
   - Project tool set: `rules/clean-code.md` §4
 - Lint error messages state what is forbidden and what to do instead.
-- Do not add comments to new code. The only exception is a "why" that code cannot express
-  (external constraints, invariants, security or concurrency caveats).
+- Code comments: `AGENTS.md` §10.
 - Do not write workaround code or comments that justify it
   (TODO/HACK, sleeps that hide races, warning-suppression pragmas, `type: ignore`,
   `eslint-disable`, `noqa`). Fix the root cause, or stop and report.

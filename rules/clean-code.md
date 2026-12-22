@@ -2,7 +2,7 @@
 
 Code quality rules for the Go backend and the TypeScript frontend. C applies only to guest example programs (§4).
 Severity: **MUST** (a violation blocks acceptance) / **SHOULD** (a deviation is justified in the final summary) /
-**MAY**. Enforcement status: §5. Comment rules: `agent-workflow.md` §9.
+**MAY**. Enforcement status: §5. Comment rules: `AGENTS.md` §10.
 YAGNI and scope: `AGENTS.md` §4 and `agent-workflow.md` §10. Interface rules: `rules/clean-architecture.md`.
 
 Passing every automated check does not make code clean; review-only rules block acceptance equally.

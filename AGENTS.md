@@ -30,7 +30,7 @@ The human is the technical decision-maker. Agent roles, review flow and reviewer
 | `lgtm.pdf` | Subject: mandatory and bonus requirements, evaluation and README rules |
 | `docs/architecture/*.mmd` | Approved design baseline (application, infrastructure, observability). Rendered `.png` files are derived |
 | `docs/specifications/*.md` | Detailed behaviour, status tags (legend: `application.md`), open questions, timeouts (`application.md` §6.1) |
-| `agent-workflow.md` | Roles, reviewer triggers, review pipeline, reviewer READ-ONLY enforcement, code-comment rules, constraints |
+| `agent-workflow.md` | Roles, reviewer triggers, review pipeline, reviewer READ-ONLY enforcement, checks over documents, constraints |
 | `DESIGN.md` | Frontend design constraints |
 | `rules/clean-code.md`, `rules/clean-architecture.md`, `rules/security.md`, `rules/testing.md` | Engineering rules and their enforcement mechanisms |
 | `docs/validation.md` | Human-recorded manual evidence, gate runs and PoC verdicts (agents never fill in results) |
@@ -103,6 +103,7 @@ Prose does not guarantee compliance. Current state of the main rules:
 | Architecture gates | `rules/clean-architecture.md` §8 | Go and the TypeScript `fetch` boundary configured (`make lint`); runs on the backend and the frontend (2026-12-14) |
 | Security gates | `rules/security.md` §10 | Partly configured (`make lint`, `make test`, `make test-integration`, `make scan`); see §10 |
 | Testing gates | `rules/testing.md` | `go test -race` and Vitest (`make test`), the J1 wire-name contract test, and the L2 integration tests in the backend image (`make test-integration`) run (2026-12-14); the cluster smoke, TS16 and N1–N3 / TS19 deny tests run in `make check` (2026-12-14) |
+| Code comments (§10) | None: self-check before completion and review | Instruction only |
 
 ## 9. Reporting
 
@@ -120,3 +121,36 @@ Prose does not guarantee compliance. Current state of the main rules:
 | `[DECISION]` | Issue / Options, each with its trade-off (what it gains, what it costs) / Recommendation |
 | `[BLOCKER]` | Cause / Impact / Required action |
 | `[RISK]` | Risk / Impact / Mitigation |
+
+## 10. Code comments
+
+Applies to every agent and to all source code, tests and scripts included. Naming and structure: `rules/clean-code.md` §3.
+
+| ID | Rule | Severity |
+|---|---|---|
+| CM1 | Code explains itself through names, types, structure and control flow. Default to zero inline comments, also where the surrounding code has many. Refactor unclear code within the task scope before commenting it, but add no abstraction only to avoid a comment | MUST |
+| CM2 | A comment exists only for what the code cannot express: a non-obvious decision, trade-off or business rule; an external API, protocol, compatibility or performance constraint; concurrency and lock ordering; ownership and lifetime; a security invariant; a mathematical or algorithmic assumption. These categories permit a comment, they never require one | MUST |
+| CM3 | Never write a comment that restates code, names or language constructs; narrates steps, routine setup, cleanup or error handling; decorates sections; summarizes a trivial private function; teaches; or excuses poor naming, complexity or a workaround (`agent-workflow.md` §9) | MUST |
+| CM4 | Never mention earlier implementations without current relevance, progress, milestones, tickets, plans, prompts, conversations, user requests or AI agents. No commented-out code (`rules/clean-code.md` F12) | MUST |
+| CM5 | A comment states one specific, verified fact, constraint or reason, and stays accurate and understandable without the conversation. Never invent a reason for existing code. A reference to a specification section or rule ID is allowed when it locates the constraint | MUST |
+| CM6 | An inline comment takes one or two lines unless more detail is necessary | SHOULD |
+| CM7 | Keep language and tool conventions: documentation of Go exported identifiers and public APIs, build constraints, compiler, generate and embed directives, tool annotations, license headers, generated-file markers, and the opening line of guest examples (`DESIGN.md`). Never remove or alter a functional directive as cleanup. A new lint suppression stays forbidden (`rules/clean-code.md` F13) | MUST |
+| CM8 | Leave unrelated comments and those of uncertain purpose unchanged; no repository-wide or pattern-based cleanup unless requested. Update a comment that the current change makes inaccurate | MUST |
+
+```go
+// Bad: narrates the code.
+// Create a context with timeout
+ctx, cancel := context.WithTimeout(ctx, timeout)
+
+// Good: a constraint that the code cannot show.
+// Acquire locks in ascending order to prevent deadlocks.
+```
+
+Other information goes elsewhere: decisions and behaviour to `docs/specifications/`, setup and usage to `README.md`,
+history to the commit or PR description, progress to `docs/milestones.md`, explanations and walkthroughs to the
+conversation. A request for a detailed explanation is not a request for comments. Create or change a document only when the
+task requires it.
+
+Before completing an implementation task, check every comment the change adds: what is lost without it, whether a name, type
+or structure can say it, whether it is verified, useful without the conversation and lasting, and whether it belongs
+elsewhere. Remove or shorten each one that fails, unless CM7 requires it. Do this silently; no separate report.
