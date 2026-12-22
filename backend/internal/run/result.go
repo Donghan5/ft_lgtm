@@ -93,6 +93,8 @@ type Execution struct {
 	Stdout    []byte
 	Stderr    []byte
 	Truncated bool
+	// Profile is nil when profiling is off or the module never ran.
+	Profile *Profile
 }
 
 // Result is the classified outcome of one request. Execution, Limit and Trap apply to success and runtime errors;

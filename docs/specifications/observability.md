@@ -136,7 +136,7 @@ root span `GET /s/{short_id}` (2026-12-16); with Deep IPFS the root `ipfs.verifi
 | Short URL generation | `result`, `short_url.collisions`; `short_url.id` after a success; `source.hash` and `language` as every stage | C (2026-12-16) |
 | `GET /s/<short_id>` | `result`: found / not_found / invalid / error; `short_url.id` unless invalid. One log record, event `resolution` | C (2026-12-16) |
 | `ipfs.verification`, `ipfs.provider_discovery` (bonus) | `ipfs.cid`; one span link from the root to the run's `ipfs.upload` span; error status on both on a timeout or an error. One log record at the end of `ipfs.provider_discovery`, none for `ipfs.verification`; a skipped verification has no span and writes one warning in the run's `ipfs.upload` span (§6.2) | C (human decision 2026-12-19; log records 2026-12-21; `docs/milestones.md` §5.4) |
-| Execution, profiling (bonus) | `profile.*`, §7 | C (human decision 2026-12-22); not implemented |
+| Execution, profiling (bonus) | `profile.*`, §7 | C (human decision 2026-12-22); implemented, PF1–PF6 in the product not yet validated |
 | Any failing span | Error status set on the span where the failure occurs. The root span follows the HTTP server convention: error status only for a 5xx response (internal error), as in [application.md §3.2](application.md#32-post-apirun-response-semantics); it carries `run.outcome` so every failing run is searchable (C, 2026-12-14) | C (subject) |
 
 Source hash, CID and short ID are allowed as span attributes; §2.3 restricts metric and Loki index labels only.
@@ -282,7 +282,7 @@ not compile or execute code.
 | Backend logs are structured and emitted through the OpenTelemetry SDK | C |
 | Every log record emitted inside a span carries trace ID and span ID | C |
 | Trace → "Logs for this span" in Grafana resolves via trace ID / span ID to Loki | C |
-| Log fields beyond trace and span IDs: `event`, `outcome`, `language`, `source.hash`, `ipfs.cid`, stage durations (ms), output sizes, `exit_code`, `limit`, error kind. One record at the end of each stage and one at the end of each request. Provider discovery (bonus) is a stage: `event`, `ipfs.cid`, duration and, on a timeout or an error, the error kind; a skipped verification records `ipfs.cid` and `reason` (2026-12-21). Never source code, diagnostics, stdout / stderr, client IP or User-Agent ([`rules/security.md`](../../rules/security.md) X5, X6) | C (2026-12-14) |
+| Log fields beyond trace and span IDs: `event`, `outcome`, `language`, `source.hash`, `ipfs.cid`, stage durations (ms), output sizes, `exit_code`, `limit`, error kind. One record at the end of each stage and one at the end of each request. Provider discovery (bonus) is a stage: `event`, `ipfs.cid`, duration and, on a timeout or an error, the error kind; a skipped verification records `ipfs.cid` and `reason` (2026-12-21). A lost profile (bonus) writes one warning without `event` in the `execution` span (2026-12-22). Never source code, diagnostics, stdout / stderr, client IP or User-Agent ([`rules/security.md`](../../rules/security.md) X5, X6) | C (2026-12-14) |
 | Loki index labels: `service_name` only; every other attribute is structured metadata | C (2026-12-14) |
 
 ### 6.3 Trace → profile (bonus)
@@ -298,17 +298,17 @@ the `execution` span, sent over the existing OTLP path to Tempo. No Pyroscope, n
 
 | Attribute | Meaning | Languages |
 |---|---|---|
-| `profile.status` | `complete`; `truncated`: sampling stopped at its memory bound; `unavailable`: the profile was lost, no other `profile.*` attribute is set. Absent when profiling is off | All |
+| `profile.status` | `complete`; `truncated`: sampling stopped at its memory bound; `unavailable`: the profile was lost, no other `profile.*` attribute is set. Absent when profiling is off and for a module refused at instantiation | All |
 | `profile.cpu_time_us` | CPU time of the thread that runs the guest, from before instantiation to its end, in whole microseconds: Tempo finds a decimal value only with a decimal number in the query (PoC) | All |
 | `profile.samples` | Number of stack samples, one every 10 ms. 0 for a program too short for a sample | All |
-| `profile.hot_functions` | At most five function names with their share of the samples in which they ran themselves, highest first, ties by name. Absent without a sample | All; names in Go, Rust and AssemblyScript **V** |
+| `profile.hot_functions` | At most five function names with their share of the samples in which they ran themselves, highest first, ties by name. Absent without a sample | All; names in Go, Rust and AssemblyScript **V**. `__original_main` is `main` in C; AssemblyScript inlines more, so its `~start` (the top-level code) leads more often |
 | `profile.memory.initial_bytes`, `profile.memory.peak_bytes`, `profile.memory.grown_bytes` | Size of the linear memory after instantiation, at the end (it never shrinks) and the difference. Moves in steps of 64 KiB | All |
 | `profile.allocations.count`, `profile.allocations.requested_bytes` | Allocations made through the language's allocator, freed ones included; `realloc` counts as one of its new size | C, Rust, AssemblyScript. Go: absent (§6.2 PF4) |
 
 | Rule |
 |---|
 | Function names and allocation counters come from the guest and are untrusted: a guest can forge them, for its own run only. The host checks every address and index it reads |
-| A function name is cut to 64 characters, and characters outside printable ASCII are replaced |
+| A function name is cut to 64 characters, characters outside printable ASCII are replaced, and the crate hash that rustc adds is removed. Functions with the same resulting name are counted together |
 | `profile.*` values are never a metric label or a Loki index label (§2.3), and the raw profile is never stored or logged |
 | Optimised builds inline small functions into their caller and remove useless allocations; the profile shows the program that ran |
 

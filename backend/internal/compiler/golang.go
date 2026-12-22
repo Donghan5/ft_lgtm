@@ -13,7 +13,12 @@ const goCrash = `(?m)^(\S+: )?internal compiler error: |^(fatal error|panic|runt
 // the backend image builds from backend/toolchains/go. -trimpath keeps the workspace out of diagnostics and panics.
 func NewGo(config Config) (*Compiler, error) {
 	tool := func(name string) string { return filepath.Join(config.ToolchainDir, name) }
-	link := []string{tool("link"), "-importcfg", tool("importcfg.link"), "-buildmode=exe", "-s", "-w", "-o", moduleFile, objectFile}
+	link := []string{tool("link"), "-importcfg", tool("importcfg.link"), "-buildmode=exe", "-w"}
+	if !config.Profiling {
+		// -s removes the function names.
+		link = append(link, "-s")
+	}
+	link = append(link, "-o", moduleFile, objectFile)
 	crash := regexp.MustCompile(goCrash)
 	return newCompiler(config, strategy{
 		sourceFile:  "main.go",

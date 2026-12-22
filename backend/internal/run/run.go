@@ -320,6 +320,7 @@ func (p *Pipeline) execute(ctx context.Context, code []attribute.KeyValue, modul
 	if errors.As(err, &runtimeErr) {
 		execution = runtimeErr.Execution
 	}
+	p.recordProfile(ctx, stage, execution.Profile)
 	p.endStage(ctx, stage, err, outputAttributes(execution, err)...)
 	if err != nil {
 		return Execution{}, err

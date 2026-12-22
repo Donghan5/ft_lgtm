@@ -78,7 +78,7 @@ func TestCompilerLimits(t *testing.T) {
 		t.Fatalf("file size limit: %v %q, want the fixed crash message", result.Outcome, result.Diagnostics)
 	}
 	impatient := map[run.Language]run.Compiler{"c": setup.cCompiler(t, time.Millisecond)}
-	result = runC(t, setup.pipelineWith(t, runtimeConfig(), impatient), "int main(void) {}\n")
+	result = runC(t, setup.pipelineWith(t, runtimeConfig(setup.env), impatient), "int main(void) {}\n")
 	if result.Outcome != run.OutcomeCompileError || !strings.Contains(result.Diagnostics, "time limit") {
 		t.Fatalf("compile timeout: %v %q, want the time limit message", result.Outcome, result.Diagnostics)
 	}
@@ -86,9 +86,10 @@ func TestCompilerLimits(t *testing.T) {
 }
 
 // TestDirectLinkMatchesTheDriver checks that the wasm-ld argv taken from `clang -###` builds the same module as a
-// link through the clang driver (application.md §4).
+// link through the clang driver (application.md §4). Profiling only appends arguments to that argv.
 func TestDirectLinkMatchesTheDriver(t *testing.T) {
 	setup := newIntegration(t)
+	setup.env.profiling = false
 	workspace := t.TempDir()
 	source := "#include <stdio.h>\n#include <time.h>\nint main(void) { printf(\"%ld\\n\", (long)clock()); }\n"
 	direct, err := setup.cCompiler(t, compileTimeout).Compile(t.Context(), workspace, source)

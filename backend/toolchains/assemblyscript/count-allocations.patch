@@ -1,0 +1,27 @@
+--- a/rt/tlsf.ts
++++ b/rt/tlsf.ts
+@@ -489,5 +489,8 @@
+   ROOT = root;
+ }
+ 
++export let allocationCount: u64 = 0;
++export let allocationBytes: u64 = 0;
++
+ /** Allocates a block of the specified size. */
+ export function allocateBlock(root: Root, size: usize): Block {
+@@ -570,5 +573,7 @@
+ @global @unsafe
+ export function __alloc(size: usize): usize {
++  allocationCount++;
++  allocationBytes += size;
+   if (!ROOT) initialize();
+   return changetype<usize>(allocateBlock(ROOT, size)) + BLOCK_OVERHEAD;
+ }
+@@ -577,5 +582,7 @@
+ @global @unsafe
+ export function __realloc(ptr: usize, size: usize): usize {
++  allocationCount++;
++  allocationBytes += size;
+   if (!ROOT) initialize();
+   return (ptr < __heap_base
+     ? changetype<usize>(moveBlock(ROOT, checkUsedBlock(ptr), size))

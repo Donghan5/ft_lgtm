@@ -31,6 +31,8 @@ type Config struct {
 	Limits            ProcessLimits
 	OutputLimit       int
 	WaitDelay         time.Duration
+	// Profiling keeps function names in the module and counts allocations (application.md §10).
+	Profiling bool
 }
 
 // strategy is what differs between languages: fixed names, fixed argv and a fixed environment (B1-B3).

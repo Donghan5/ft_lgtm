@@ -15,6 +15,8 @@ RUN curl -fsSL -o /tmp/wasi-sdk.tar.gz "$WASI_SDK_URL" \
  && rm -r experimental-coop-threads lib/wasm32-wasip1-threads lib/wasm32-wasip2 lib/wasm32-wasip3 \
     include/wasm32-wasip1-threads include/wasm32-wasip2 include/wasm32-wasip3 \
  && LGTM_TOOLCHAIN_DIR=/opt/wasi-sdk link-command.sh > /opt/wasi-sdk/link-command
+COPY toolchains/c/allocations.c /tmp/allocations.c
+RUN /opt/wasi-sdk/bin/clang --target=wasm32-wasip1 -O2 -Wall -Wextra -Werror -c /tmp/allocations.c -o /opt/wasi-sdk/allocations.o
 
 FROM golang:1.27.5-trixie@sha256:0927a69e8e51ee2a7c8a9eebd81faf0dc9b363f3192a7e84f8c9b41635565f3c AS go-guest
 COPY toolchains/go /tmp/toolchain
@@ -26,11 +28,17 @@ ARG RUST_STD_SHA256=3f5e4a1afdba4d8bba2f0b3298f0594221809ca4697b9d42b1d70a4ca20e
 ADD --checksum=sha256:$RUST_STD_SHA256 $RUST_STD_URL /tmp/rust-std.tar.gz
 COPY toolchains/rust/build.sh /tmp/build.sh
 RUN /tmp/build.sh /tmp/rust-std.tar.gz /opt/rust
+COPY --from=toolchain /opt/wasi-sdk/allocations.o /opt/rust/
 
-FROM node:26.15.0-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS assemblyscript-guest
+FROM node:26.15.0-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS assemblyscript-packages
 WORKDIR /opt/assemblyscript
 COPY toolchains/assemblyscript/package.json toolchains/assemblyscript/package-lock.json ./
 RUN npm ci --ignore-scripts --no-audit --no-fund && rm -r node_modules/binaryen/bin && cp /usr/local/bin/node .
+
+FROM golang:1.27.5-trixie@sha256:0927a69e8e51ee2a7c8a9eebd81faf0dc9b363f3192a7e84f8c9b41635565f3c AS assemblyscript-guest
+COPY --from=assemblyscript-packages /opt/assemblyscript /opt/assemblyscript
+COPY toolchains/assemblyscript /tmp/toolchain
+RUN /tmp/toolchain/build-runtime.sh /opt/assemblyscript
 
 FROM golang:1.27.5-trixie@sha256:0927a69e8e51ee2a7c8a9eebd81faf0dc9b363f3192a7e84f8c9b41635565f3c AS build
 ENV GOFLAGS=-mod=readonly GOTOOLCHAIN=local

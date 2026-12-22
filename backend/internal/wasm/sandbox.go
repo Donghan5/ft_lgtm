@@ -2,6 +2,7 @@ package wasm
 
 import (
 	"errors"
+	"runtime"
 	"time"
 
 	"github.com/bytecodealliance/wasmtime-go/v51"
@@ -52,6 +53,8 @@ type guestRun struct {
 	Trap     string
 	Stdout   []byte
 	Stderr   []byte
+	// Usage is set when a profiler was attached and the module was instantiated.
+	Usage *guestUsage
 }
 
 // sandbox is the single construction point of the Wasmtime configuration, linker and store limits
@@ -123,8 +126,8 @@ func (s *sandbox) compile(module []byte) (*wasmtime.Module, error) {
 }
 
 // run instantiates and starts the module in a fresh store: no preopens, no inherited stdin, environment or
-// arguments (rules/security.md I4).
-func (s *sandbox) run(module *wasmtime.Module) guestRun {
+// arguments (rules/security.md I4). A profiler, or nil, changes only how the time limit is enforced (I5).
+func (s *sandbox) run(module *wasmtime.Module, profiler *guestProfiler) guestRun {
 	output := newCappedOutput(s.limits.OutputBytes)
 	store := wasmtime.NewStoreWithData(s.engine, output)
 	defer store.Close()
@@ -132,13 +135,44 @@ func (s *sandbox) run(module *wasmtime.Module) guestRun {
 	wasi.SetArgv([]string{guestProgram})
 	store.SetWasi(wasi)
 	store.Limiter(s.limits.MemoryBytes, tableElements, instanceLimit, tableLimit, memoryLimit)
-	store.SetEpochDeadline(s.deadlineTicks())
-	result := start(store, s.linker, module)
+	var result guestRun
+	if profiler == nil {
+		result = s.startUnprofiled(store, module)
+	} else {
+		result = s.startProfiled(store, module, profiler)
+	}
 	if output.exceeded {
-		result = guestRun{Ending: endingOutputExceeded}
+		result = guestRun{Ending: endingOutputExceeded, Usage: result.Usage}
 	}
 	result.Stdout = output.stdout
 	result.Stderr = output.stderr
+	return result
+}
+
+func (s *sandbox) startUnprofiled(store *wasmtime.Store, module *wasmtime.Module) guestRun {
+	store.SetEpochDeadline(s.deadlineTicks())
+	return start(store, s.linker, module, nil)
+}
+
+// startProfiled keeps the goroutine on one thread, whose CPU time is the guest's. A profiler that cannot measure keeps
+// its error and loses the profile, never the run (application.md §10).
+func (s *sandbox) startProfiled(store *wasmtime.Store, module *wasmtime.Module, profiler *guestProfiler) guestRun {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	if profiler.err = profiler.attach(store, s.limits.Execution); profiler.err != nil {
+		return s.startUnprofiled(store, module)
+	}
+	usage := &guestUsage{}
+	result := start(store, s.linker, module, usage)
+	if profiler.timedOut {
+		result.Ending, result.Trap = endingTimedOut, ""
+	}
+	cpu, err := profiler.cpuTime()
+	if profiler.err = errors.Join(profiler.err, err); profiler.err != nil {
+		result.Usage = nil
+		return result
+	}
+	usage.CPUNanos, usage.Samples, usage.Truncated = cpu.Nanoseconds(), profiler.samples, profiler.truncated
 	return result
 }
 
@@ -151,7 +185,8 @@ func (s *sandbox) deadlineTicks() uint64 {
 	return uint64(ticks)
 }
 
-func start(store *wasmtime.Store, linker *wasmtime.Linker, module *wasmtime.Module) guestRun {
+// start instantiates the module and calls its entry point. A usage, or nil, receives the guest's memory and allocations.
+func start(store *wasmtime.Store, linker *wasmtime.Linker, module *wasmtime.Module, usage *guestUsage) guestRun {
 	instance, err := linker.Instantiate(store, module)
 	if err != nil {
 		return classifyInstantiation(err)
@@ -160,8 +195,18 @@ func start(store *wasmtime.Store, linker *wasmtime.Linker, module *wasmtime.Modu
 	if entry == nil {
 		return guestRun{Ending: endingTrapped, Trap: trapNoEntryPoint}
 	}
+	if usage != nil {
+		usage.InitialMemoryBytes = uint64(len(linearMemory(store, instance)))
+	}
 	_, err = entry.Call(store)
-	return classifyCall(err)
+	result := classifyCall(err)
+	if usage != nil {
+		memory := linearMemory(store, instance)
+		usage.PeakMemoryBytes = uint64(len(memory))
+		usage.Allocations = readAllocations(store, instance, memory)
+		result.Usage = usage
+	}
+	return result
 }
 
 // classifyInstantiation treats an instantiation failure that is not a trap from the start section as a refused

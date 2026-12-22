@@ -102,9 +102,9 @@ func TestFourConcurrentRuns(t *testing.T) {
 // TestInitializationTimeoutIsAnInternalError: a child that does not report ready within the initialization timeout
 // is killed, and the request fails as an internal error, not as a time limit (application.md §6.1 A10).
 func TestInitializationTimeoutIsAnInternalError(t *testing.T) {
-	config := runtimeConfig()
-	config.Initialization = time.Nanosecond
 	setup := newIntegration(t)
+	config := runtimeConfig(setup.env)
+	config.Initialization = time.Nanosecond
 	pipeline := setup.pipelineWith(t, config, setup.compilers(t))
 	result, err := pipeline.Run(t.Context(), run.Request{Language: "c", Source: "int main(void) { return 0; }\n"})
 	if err == nil {

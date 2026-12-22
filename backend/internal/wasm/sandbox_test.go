@@ -42,7 +42,7 @@ func TestSandboxRefusesModulesOverTheStoreLimits(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer module.Close()
-			if got := box.run(module); got.Ending != endingRefused {
+			if got := box.run(module, nil); got.Ending != endingRefused {
 				t.Fatalf("ending %d, want refused", got.Ending)
 			}
 		})
@@ -52,7 +52,7 @@ func TestSandboxRefusesModulesOverTheStoreLimits(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer module.Close()
-	if got := box.run(module); got.Ending != endingExited {
+	if got := box.run(module, nil); got.Ending != endingExited {
 		t.Fatalf("module at the limits: ending %d, want exited", got.Ending)
 	}
 }

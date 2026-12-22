@@ -5,6 +5,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"io"
 	"log/slog"
 	"os"
@@ -29,6 +30,10 @@ import (
 func TestMain(m *testing.M) {
 	if len(os.Args) > 1 && (os.Args[1] == compiler.HelperCommand || os.Args[1] == wasm.ChildCommand) {
 		os.Exit(runSubcommand(os.Args[1:]))
+	}
+	if err := boundThreadStacks(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(failedStatus)
 	}
 	goleak.VerifyTestMain(m)
 }
@@ -56,6 +61,7 @@ func newIntegration(t *testing.T) integration {
 		assemblyScriptDir: toolchainVariable(t, "LGTM_ASSEMBLYSCRIPT_DIR"),
 		linkCommandFile:   filepath.Join(directory, "link-command"),
 		systemLibraryDirs: []string{"/usr/lib", "/usr/lib64"},
+		profiling:         true,
 	}
 	return integration{env: env}
 }
@@ -83,7 +89,7 @@ func (i integration) cCompiler(t *testing.T, timeout time.Duration) *compiler.Co
 
 func (i integration) pipeline(t *testing.T) *run.Pipeline {
 	t.Helper()
-	return i.pipelineWith(t, runtimeConfig(), i.compilers(t))
+	return i.pipelineWith(t, runtimeConfig(i.env), i.compilers(t))
 }
 
 func (i integration) compilers(t *testing.T) map[run.Language]run.Compiler {

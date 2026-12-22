@@ -220,6 +220,17 @@ all_trace_spans() {
     "$work/telemetry.jsonl"
 }
 
+# The profile.* attributes of a run's execution span (observability.md §7) match a jq condition; .profile holds them without
+# the prefix, integers as numbers and the hot functions as a list. A run without a profile has an empty object.
+profile_matches() {
+  trace_spans "$(source_hash "$1")" | jq -e "
+    map(select(.name == \"execution\")) | first
+    | {profile: (.attributes | with_entries(select(.key | startswith(\"profile.\"))
+        | .key |= ltrimstr(\"profile.\")
+        | .value |= (if type == \"object\" then [.values[].stringValue] else (tonumber? // .) end)))}
+    | $2" >/dev/null
+}
+
 # Kubo spans of the IPFS node join the trace of a run as children of its ipfs.upload span (observability.md §3.3, DI2).
 kubo_joins_the_upload() {
   all_trace_spans "$(source_hash "$1")" | jq -e '

@@ -22,14 +22,21 @@ import (
 	"ft_lgtm/backend/internal/wasm"
 )
 
-const failedStatus = 1
+const (
+	failedStatus     = 1
+	threadStackBytes = 8 << 20
+)
 
 func main() {
 	if len(os.Args) > 1 {
 		os.Exit(runSubcommand(os.Args[1:]))
 	}
 	logger := slog.New(slog.NewJSONHandler(os.Stderr, nil))
-	if err := serve(logger); err != nil {
+	err := boundThreadStacks()
+	if err == nil {
+		err = serve(logger)
+	}
+	if err != nil {
 		logger.Error("server stopped", slog.String("error", err.Error()))
 		os.Exit(failedStatus)
 	}
@@ -51,6 +58,23 @@ func runSubcommand(args []string) int {
 	}
 	fmt.Fprintln(os.Stderr, "unknown subcommand")
 	return failedStatus
+}
+
+// boundThreadStacks lowers the default thread stack size that the child processes inherit. In the wasm child, thread stacks
+// count against its memory limit (application.md §5).
+func boundThreadStacks() error {
+	var limit syscall.Rlimit
+	if err := syscall.Getrlimit(syscall.RLIMIT_STACK, &limit); err != nil {
+		return fmt.Errorf("read stack limit: %w", err)
+	}
+	if limit.Cur <= threadStackBytes {
+		return nil
+	}
+	limit.Cur = threadStackBytes
+	if err := syscall.Setrlimit(syscall.RLIMIT_STACK, &limit); err != nil {
+		return fmt.Errorf("lower stack limit: %w", err)
+	}
+	return nil
 }
 
 func serve(logger *slog.Logger) (err error) {
@@ -141,7 +165,7 @@ func newServer(env environment, shortURLs run.ShortURLStore, telemetry *telemetr
 	}
 	ports := run.Ports{
 		Compilers: compilers,
-		Runtime:   wasm.NewRuntime(runtimeConfig()),
+		Runtime:   wasm.NewRuntime(runtimeConfig(env)),
 		Uploader:  uploader,
 		ShortURLs: shortURLs,
 		Verifier:  verifier,

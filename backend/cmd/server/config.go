@@ -53,6 +53,7 @@ const (
 	epochTick        = 10 * time.Millisecond
 	childDataBytes   = 256 * mebibyte
 	childGrace       = time.Second
+	profileBytes     = 8 * mebibyte
 
 	compilerCPUSeconds = 15
 	compilerDataBytes  = 1 * gibibyte
@@ -76,9 +77,26 @@ type environment struct {
 	verificationURL   string
 	shortURLDatabase  string
 	systemLibraryDirs []string
+	profiling         bool
+}
+
+// readProfiling returns the global profiling setting: on unless LGTM_PROFILING is "off" (application.md §10).
+func readProfiling() (bool, error) {
+	switch setting := os.Getenv("LGTM_PROFILING"); setting {
+	case "", "on":
+		return true, nil
+	case "off":
+		return false, nil
+	default:
+		return false, fmt.Errorf("LGTM_PROFILING must be on or off, not %q", setting)
+	}
 }
 
 func readEnvironment() (environment, error) {
+	profiling, err := readProfiling()
+	if err != nil {
+		return environment{}, err
+	}
 	env := environment{
 		listenAddress:     os.Getenv("LGTM_LISTEN_ADDRESS"),
 		workspaceRoot:     os.Getenv("LGTM_WORKSPACE_ROOT"),
@@ -91,6 +109,7 @@ func readEnvironment() (environment, error) {
 		verificationURL:   os.Getenv("LGTM_VERIFICATION_PEER_RPC_URL"),
 		shortURLDatabase:  os.Getenv("LGTM_SHORT_URL_DATABASE"),
 		systemLibraryDirs: []string{"/usr/lib", "/usr/lib64"},
+		profiling:         profiling,
 	}
 	if slices.Contains([]string{env.listenAddress, env.workspaceRoot, env.toolchainDir, env.linkCommandFile, env.rustDir,
 		env.goDir, env.assemblyScriptDir, env.ipfsRPCURL, env.verificationURL, env.shortURLDatabase}, "") {
@@ -130,6 +149,7 @@ func compilerConfig(env environment, toolchainDir string) compiler.Config {
 		},
 		OutputLimit: diagnosticsLimit,
 		WaitDelay:   compilerWaitDelay,
+		Profiling:   env.profiling,
 	}
 }
 
@@ -150,8 +170,8 @@ func newCompilers(env environment) (map[run.Language]run.Compiler, error) {
 	return map[run.Language]run.Compiler{"c": c, "rust": rust, "go": golang, "assemblyscript": assemblyScript}, nil
 }
 
-func runtimeConfig() wasm.Config {
-	return wasm.Config{
+func runtimeConfig(env environment) wasm.Config {
+	config := wasm.Config{
 		Limits: wasm.Limits{
 			MemoryBytes: guestMemoryBytes,
 			OutputBytes: guestOutputBytes,
@@ -162,6 +182,10 @@ func runtimeConfig() wasm.Config {
 		Initialization: initTimeout,
 		Grace:          childGrace,
 	}
+	if env.profiling {
+		config.ProfileBytes = profileBytes
+	}
+	return config
 }
 
 func httpConfig() httpapi.Config {

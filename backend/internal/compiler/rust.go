@@ -14,6 +14,11 @@ const rustcPanicStatus = 101
 func NewRust(config Config) (*Compiler, error) {
 	compile := []string{filepath.Join(config.ToolchainDir, "bin", "rustc"), wasmTarget, "--edition=2024", "--crate-name=main",
 		"-Copt-level=2", "-Ccodegen-units=1", "-Cstrip=debuginfo", "-Clink-arg=--threads=1", "-o", moduleFile, "main.rs"}
+	if config.Profiling {
+		for _, argument := range countingLinkArguments(config.ToolchainDir) {
+			compile = append(compile, "-Clink-arg="+argument)
+		}
+	}
 	return newCompiler(config, strategy{
 		sourceFile:      "main.rs",
 		environment:     []string{"TMPDIR=.", "RUSTC_ICE=0"},

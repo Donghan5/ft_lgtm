@@ -24,6 +24,9 @@ func NewC(config Config, linkCommand string) (*Compiler, error) {
 	if err != nil {
 		return nil, err
 	}
+	if config.Profiling {
+		link = append(link, countingLinkArguments(config.ToolchainDir)...)
+	}
 	compile := []string{filepath.Join(config.ToolchainDir, "bin", "clang"), wasmTarget, "-O2", "-std=gnu23",
 		"-fno-crash-diagnostics", "-D_WASI_EMULATED_PROCESS_CLOCKS", "-c", "main.c", "-o", objectFile}
 	return newCompiler(config, strategy{

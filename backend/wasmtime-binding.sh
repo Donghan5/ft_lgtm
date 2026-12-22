@@ -10,7 +10,22 @@ readonly CAPI_SHA256=a568e7d5e9beb8cd46960dd704409c7ca25d66933549601d3a4351daf4c
 readonly CAPI_LIBRARY_SHA256=719b6cbaa8213794bad8122ce2d89913e2165c176b4a1c83b67befb71e40ce74
 readonly BINDING=github.com/bytecodealliance/wasmtime-go/v51@v51.0.0
 readonly BINDING_SUM=h1:Sg6AZ6Q83fq58wA/WaolAs1vfsBndkw9Eakc7UJStiM=
-readonly STAMP="$BINDING_SUM $CAPI_SHA256"
+# The profiler of internal/wasm calls the C API with these objects; the binding keeps their addresses private.
+readonly ACCESSORS='package wasmtime
+
+import "C"
+
+import "unsafe"
+
+// NativeAddress returns the address of the C engine, which stays valid until Close.
+func (engine *Engine) NativeAddress() uintptr { return uintptr(unsafe.Pointer(engine.ptr())) }
+
+// NativeAddress returns the address of the C module, which stays valid until Close.
+func (m *Module) NativeAddress() uintptr { return uintptr(unsafe.Pointer(m.ptr())) }
+
+// NativeAddress returns the address of the C store, which stays valid until Close.
+func (store *Store) NativeAddress() uintptr { return uintptr(unsafe.Pointer(store.ptr())) }'
+readonly STAMP="$BINDING_SUM $CAPI_SHA256 $(sha256sum <<<"$ACCESSORS")"
 readonly LIBRARY=build/linux-x86_64/libwasmtime.a
 download=""
 
@@ -58,6 +73,7 @@ main() {
   tar -C "$source" --exclude=libwasmtime.a --mode=u+w -cf - . | tar -C "$staging" -xf -
   cp "$download/capi/lib/libwasmtime.a" "$staging/$LIBRARY"
   cp -rT "$download/capi/include" "$staging/build/include"
+  echo "$ACCESSORS" >"$staging/native_address.go"
   library_is_patched "$staging"
   echo "$STAMP" >"$staging/.patched"
   rm -rf "$target"

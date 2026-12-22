@@ -17,13 +17,15 @@ import (
 	"ft_lgtm/backend/internal/run"
 )
 
-var polyglotCases = []struct {
+type outcomeCase struct {
 	language run.Language
 	name     string
 	source   string
 	want     run.Result
 	text     string
-}{
+}
+
+var polyglotCases = []outcomeCase{
 	{"rust", "success", "fn main() { println!(\"hello {}\", [1, 2, 3].iter().sum::<i32>()); }",
 		run.Result{Outcome: run.OutcomeSuccess}, "hello 6\n"},
 	{"rust", "compile error", "fn main() { let x: i32 = \"text\"; }", run.Result{Outcome: run.OutcomeCompileError}, "main.rs:1:26"},

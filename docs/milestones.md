@@ -512,5 +512,11 @@ Plan written by Codex, approved by the human on 2026-12-22. Target: done by 2026
 | 4 | Claude, human | Evidence to `docs/poc/`, PoC removed (TS22), every gate, MS13-M1–M5 by the human, Codex and Gemini review | 12-28 |
 | 5 | Human | Merge approval | 12-28 |
 
+Progress: steps 1 and 2 done and step 3 implemented on 2026-12-22. In the test stage of the backend image on a school
+computer, the unit and integration tests pass and the overhead of the whole child process is +0.3 % to +3.7 % (programs that
+only allocate: C +14.5 %, Rust +10.3 %, AssemblyScript +1.2 %). A Go guest could
+exceed the child's 256 MB when the host allows 16 MB stacks (10 of 120 runs, with and without profiling); with stacks bounded
+to 8 MB, none of 120 did. Open: every gate on the VM, MS13-M1–M5.
+
 Out of scope: Pyroscope, flame graph, pprof, host profiling, a per-request switch, added imports, relaxed limits.
 Accepted risk: "hot paths" is a ranking of functions, without the call path.
