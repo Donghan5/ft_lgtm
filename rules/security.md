@@ -94,7 +94,7 @@ The verification peer is kept from connecting to the IPFS node by its egress pol
 |---|---|---|
 | X1 | The backend holds no secret in environment variables, files or mounts. The compiler runs under the same UID and can read `/proc/1/environ` until B5 is implemented | MUST |
 | X2 | The Kubo RPC API has no auth token (it would violate X1); it is protected by N1 only | MUST |
-| X3 | Secrets are never committed. The Makefile generates them at deploy time into Kubernetes Secrets; values are never printed or logged | MUST |
+| X3 | Secrets are never committed. The Makefile generates them at deploy time into Kubernetes Secrets; values are never printed or logged. Exception (human decision 2026-12-22): `make`, `make re` and `make password`, run by the user on the host, show the Grafana password on a terminal; output that is not a terminal never gets it | MUST |
 | X4 | SQLite stores only short ID → CID. Queries are parameterized; no SQL built from strings. Database file mode `0600`; the PVC is mounted by the backend only | MUST |
 | X5 | Compiler diagnostics and guest stdout / stderr are never recorded in logs, spans or metrics (diagnostics quote source lines). Only sizes, truncation flag, exit code and outcome are recorded | MUST |
 | X6 | Client IP and User-Agent are not recorded; HTTP instrumentation defaults (`client.address`, `user_agent.original`) are removed (where: decided at implementation) | MUST |

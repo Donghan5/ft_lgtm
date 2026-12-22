@@ -30,7 +30,7 @@ Status tags (**C** confirmed · **P** proposed · **V** requires technical valid
 | Cluster | Local Kubernetes cluster inside the VM; distribution k3s | C (2026-12-09) |
 | Name resolution | Local DNS / hosts entries map the three hostnames to the ingress. `make` adds them to the VM's `/etc/hosts` (host-only address `192.168.56.10`); setting up the host machine is documented in the README | C; mechanism C (2026-12-12) |
 | `make` on a fresh VM | The base box has no `make`; the `Vagrantfile` shell provisioner installs it on `vagrant up` | C (2026-12-12) |
-| `make` on the host | The host may have no root (42 school computers, 2026-12-14). Outside `/vagrant` every target except `browser` runs `vagrant up`, then the same target inside the VM through `vagrant ssh`; nothing is installed on the host | C (human decision 2026-12-14) |
+| `make` on the host | The host may have no root (42 school computers, 2026-12-14). Outside `/vagrant` every target except `browser` and `password` runs `vagrant up`, then the same target inside the VM through `vagrant ssh`; nothing is installed on the host. After a successful `make` or `make re` the host shows the Grafana login (§7) and opens `http://lgtm.local` in Firefox; without Firefox or a display it prints a hint instead | C (human decisions 2026-12-14, 2026-12-22) |
 | Cloud services | None | C |
 
 ## 3. Workloads
@@ -249,7 +249,8 @@ The backend has no health endpoint; a `GET /healthz` is added only if a hang is 
 
 Grafana admin password ([`rules/security.md`](../../rules/security.md) X3, X8; C, 2026-12-14): `make deploy` generates
 it with `openssl rand` into the Secret `grafana-admin` only when the Secret does not exist; it is never written to Git
-or logs. The README gives the `kubectl` command that reads it.
+or logs. On the host, `make`, `make re` and `make password` show it on a terminal, never in redirected output (human
+decision 2026-12-22).
 
 Third workloads keep upstream security defaults; deviations from K1 are listed in [`rules/security.md`](../../rules/security.md) §4.
 

@@ -76,14 +76,15 @@ From the repository on the host (no root needed there):
 
 ```sh
 make          # start the VM, then inside it: install packages, Docker Engine and k3s, add the hostnames to the VM's
-              # /etc/hosts, build and deploy
+              # /etc/hosts, build and deploy; then on the host: show the Grafana login and open http://lgtm.local in
+              # Firefox. It returns when Firefox closes
 make check    # smoke runs, telemetry and network policy checks against the cluster
 make check-failures   # after make check: stops Kubo, then the OpenTelemetry Collector, checks the behaviour and restores each
 make clean    # remove build output, build caches and unused Docker images in the VM; the cluster, its data and the installed tools stay
 make re       # make clean, then make: rebuild both images from scratch and deploy them
 ```
 
-Run on the host, every target except `make browser` starts the VM with `vagrant up` and runs inside it through
+Run on the host, every target except `make browser` and `make password` starts the VM with `vagrant up` and runs inside it through
 `vagrant ssh`; the `sudo` the scripts use is the VM's. Inside the VM (`vagrant ssh`, then `cd /vagrant`) the same
 targets run directly.
 
@@ -111,7 +112,7 @@ To open the sites from the host machine, the three hostnames must resolve to `19
   holds the three hostnames (`make` adds them). Run on the host, from the repository, once `make` has deployed:
 
   ```sh
-  make browser                                      # opens http://lgtm.local
+  make browser                                      # what make does at the end: opens http://lgtm.local
   make browser URL=http://grafana.lgtm.local        # or any other URL (same as scripts/browser.sh <url>)
   ```
 
@@ -121,11 +122,8 @@ To open the sites from the host machine, the three hostnames must resolve to `19
   `LGTM_FIREFOX_PROFILE` change the port and the profile directory.
 
 Then open `http://lgtm.local`, run the example program, and follow the IPFS link in the result.
-Grafana is at `http://grafana.lgtm.local`, user `admin`. `make` generates the password; read it from the host with:
-
-```sh
-vagrant ssh -c "sudo k3s kubectl -n observability get secret grafana-admin -o jsonpath='{.data.password}' | base64 -d; echo"
-```
+Grafana is at `http://grafana.lgtm.local`, user `admin`. `make` generates the password and shows it at the end;
+`make password` on the host shows it again. Both show it on a terminal only, never in redirected output.
 
 Development gates (from the host or inside the VM): `make tools` once (Go, Node.js and the gate tools, checksum-verified), then
 `make lint`, `make test`, `make test-integration` and `make scan`.
