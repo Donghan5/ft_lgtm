@@ -516,7 +516,14 @@ Progress: steps 1 and 2 done and step 3 implemented on 2026-12-22. In the test s
 computer, the unit and integration tests pass and the overhead of the whole child process is +0.3 % to +3.7 % (programs that
 only allocate: C +14.5 %, Rust +10.3 %, AssemblyScript +1.2 %). A Go guest could
 exceed the child's 256 MB when the host allows 16 MB stacks (10 of 120 runs, with and without profiling); with stacks bounded
-to 8 MB, none of 120 did. Open: every gate on the VM, MS13-M1–M5.
+to 8 MB, none of 120 did.
+
+VM of the school computer, 2026-12-22: `make lint`, `test`, `test-integration`, `scan`, `check` and `check-failures` exit 0;
+60 of 60 runs succeed four at a time (Go, AssemblyScript, Rust); the soft stack limit of the pod is 8 MB. Overhead of the
+whole child process: -1.0 % to +4.1 % (only allocations: C +13.7 %, Rust +9.1 %, AssemblyScript +2.4 %).
+`test-integration` first failed twice: once with the VM disk on `/sgoinfre`, where synchronous writes took over 1 s (moved
+to `/goinfre`), once because a test program printed a number of lines that depends on the CPU speed (corrected).
+Open: MS13-M1–M5, the PoC removal and the review before the merge.
 
 Out of scope: Pyroscope, flame graph, pprof, host profiling, a per-request switch, added imports, relaxed limits.
 Accepted risk: "hot paths" is a ranking of functions, without the call path.

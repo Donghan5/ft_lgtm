@@ -69,7 +69,7 @@ var polyglotCases = []outcomeCase{
 		run.Result{Outcome: run.OutcomeCompileError}, "main.ts(1,16)"},
 	{"assemblyscript", "out of range", "const v = new Array<i32>(); console.log(v[v.length].toString());",
 		run.Result{Outcome: run.OutcomeRuntimeError, Trap: "unknown"}, "Index out of range"},
-	{"assemblyscript", "time", "let n: i32 = 0; while (true) { n++; if (n == -1) console.log(\"wrap\"); }",
+	{"assemblyscript", "time", "let n: i64 = 0; while (true) { n++; if (n == -1) console.log(\"wrap\"); }",
 		run.Result{Outcome: run.OutcomeRuntimeError, Limit: run.LimitTime}, ""},
 	{"assemblyscript", "output", "while (true) console.log(\"x\");",
 		run.Result{Outcome: run.OutcomeRuntimeError, Limit: run.LimitOutput}, "x\n"},

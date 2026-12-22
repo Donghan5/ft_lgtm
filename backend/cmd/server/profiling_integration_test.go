@@ -186,8 +186,9 @@ func TestProfilingChangesNoOutcome(t *testing.T) {
 			}
 			if on.Outcome != off.Outcome || on.Limit != off.Limit || on.Trap != off.Trap || on.Diagnostics != off.Diagnostics ||
 				on.Execution.ExitCode != off.Execution.ExitCode || !bytes.Equal(on.Execution.Stdout, off.Execution.Stdout) {
-				t.Fatalf("with profiling %v %q %q %q, without %v %q %q %q", on.Outcome, on.Limit, on.Trap, on.Diagnostics,
-					off.Outcome, off.Limit, off.Trap, off.Diagnostics)
+				t.Fatalf("with profiling %v %q %q %q exit %d stdout %.200q, without %v %q %q %q exit %d stdout %.200q",
+					on.Outcome, on.Limit, on.Trap, on.Diagnostics, on.Execution.ExitCode, on.Execution.Stdout,
+					off.Outcome, off.Limit, off.Trap, off.Diagnostics, off.Execution.ExitCode, off.Execution.Stdout)
 			}
 		})
 	}
