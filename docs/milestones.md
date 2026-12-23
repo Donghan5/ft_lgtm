@@ -541,7 +541,7 @@ the guest, `observability.md` §3.4 names the call paths. Not applied:
 | Codex, med: a profile with an empty thread counts as complete | Deferred: Wasmtime writes the profile, not the guest |
 | Codex, med: a failure to close the profile pipe after a missed deadline is logged, not counted (`rules/clean-code.md` R6) | Deferred: for the human to decide |
 | Gemini, med: the import comparison test scans bytes instead of parsing the import section | Deferred: the import check of the product already refuses other modules |
-| Gemini: the Profiling dashboard in the observability diagram, outdated PNG files | Proposed for MS14-A; needs the human's approval |
+| Gemini: the Profiling dashboard in the observability diagram, outdated PNG files | Done (2026-12-23), §6.3 |
 
 MS13-M1–M5 and PF1–PF6 of the product pass (`validation.md` §1.3, §3).
 Exception to TS6 (human, 2026-12-23): merged before the image steps of `make scan`, which download 2 to 3 GB and are
@@ -550,3 +550,48 @@ planned on the school network. A finding is fixed on `main`. The **V** tags beca
 Out of scope: Pyroscope, flame graph, pprof, host profiling, a per-request switch, added imports, relaxed limits.
 Changed by the human on 2026-12-22: a Profiling dashboard (`observability.md` §5.4), and the call paths next to the ranking of
 functions (`profile.hot_paths`), which was an accepted risk before.
+
+### 6.2 Integration of wasm-playground (2026-12-23)
+
+Plan written by Codex, approved by the human on 2026-12-23 as an extension of MS14-A: the UI, dashboard features and Rust
+examples of the team's earlier wasm-playground, on `feat/playground-integration`, without any change of the architecture. The other team
+member agreed to the use of the source and to the gradients. The features are rewritten for this code base, not copied.
+
+| Decision | Value (human, 2026-12-23) |
+|---|---|
+| UI depth | The original look, gradients included; CID, local gateway, public gateway and short URL all stay (`DESIGN.md`) |
+| Prometheus and Mimir | Selectable data source, Mimir by default; no Prometheus server (`observability.md` §5) |
+| Dashboards | Executions and Traces extended with existing telemetry; UIDs and earlier panels kept |
+| Rust examples | Five added: prime sieve, exit code, endless allocation, 6 MB of output, use the network; the other five of the source repeat existing ones |
+
+Left out because each needs a decision:
+
+| Feature of the source | What it would change |
+|---|---|
+| Stage progress (queue, compile, execute, publish) | The API answers once, at the end: a streamed response is needed |
+| Stage durations, WASM size and fuel in the result | New fields in the response of `POST /api/run` |
+| Recent runs on the page | A new endpoint and stored run data; Grafana lists the latest executions |
+| Opening a shared program from its CID | A read path from IPFS to the page |
+| Link to the trace of each run | The trace ID in every response, today only for an internal error |
+| Draft kept in the browser | User code in `localStorage` |
+| Sharing failed runs | The contract that only successful runs are published |
+| Failures by reason; compile, execution and publish durations as metrics | A new metric label and new histograms |
+| Scatter plot, mean per stage and per-minute maximum in Traces | TraceQL metrics, not validated with the deployed Tempo |
+| A Prometheus server next to Mimir | Architecture diagram, collection path, network policy, memory of the 8 GB VM |
+
+Open: `make test-integration`, `scan`, `deploy` and `check` with this change, planned on the school network; then the
+browser checks M3, M4, M6 and M7 again, by the human.
+Exception to TS6 (human, 2026-12-23): committed and pushed on the branch before `test-integration` and `scan`. The merge into
+`main` waits for them.
+
+### 6.3 Diagrams (MS14-A4, A5; 2026-12-23)
+
+Started by the human on 2026-12-23. The sources now match the deployed system; no component or data path of the system changed.
+
+| Diagram | Correction |
+|---|---|
+| Infrastructure | Kubo span export drawn as validated (DI1–DI5); the volumes of Mimir, Loki and Tempo added (`infrastructure.md` §5) |
+| Observability | Kubo span export and profiler drawn as validated; Profiling dashboard, LogQL from the dashboards (backend logs panel) and the name public provider discovery latency added |
+| Application | Source unchanged; image regenerated |
+
+The three PNG files are regenerated from the sources; `infra-flow-chart.png` is now `infrastructure-flow-chart.png`.

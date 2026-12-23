@@ -45,11 +45,12 @@ flowchart TB
     Peer <-->|"P2P provider discovery (public routing only)"| Ext
 
     BE -->|OTLP| Col
-    Kubo -.->|"OTLP spans,<br/>version-specific, to validate"| Col
-    Peer -.->|"OTLP spans,<br/>version-specific, to validate"| Col
+    Kubo -->|"OTLP spans"| Col
+    Peer -->|"OTLP spans"| Col
     Col -->|scrape| Exporters
     Col --> LGTM
     Graf -->|query| LGTM
 
     BE -->|"PVC: SQLite short URLs"| Disk
     Kubo -->|"PVC: IPFS repository"| Disk
+    LGTM -->|"PVC each: metrics, logs, traces"| Disk

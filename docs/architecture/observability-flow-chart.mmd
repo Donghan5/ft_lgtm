@@ -4,7 +4,7 @@
 flowchart LR
     subgraph Sources["Telemetry Sources"]
         App["Backend — OpenTelemetry SDK<br/>traces · metrics · logs"]
-        Kubo["Kubo IPFS node + verification peer<br/>internal spans, to validate"]
+        Kubo["Kubo IPFS node + verification peer<br/>internal spans"]
         Infra["Node Exporter · kube-state-metrics ·<br/>Kubelet / cAdvisor"]
         Prof["Execution profiler<br/>CPU · memory · hot functions"]
     end
@@ -22,16 +22,16 @@ flowchart LR
     end
 
     subgraph Grafana["Grafana — grafana.lgtm.local"]
-        Dash["Dashboards<br/>Metrics · Traces · Infrastructure"]
-        Exemplar["Exemplar on duration /<br/>availability latency graphs"]
+        Dash["Dashboards<br/>Metrics · Traces ·<br/>Infrastructure · Profiling"]
+        Exemplar["Exemplar on duration /<br/>provider discovery latency graphs"]
         Trace["Trace details"]
         Logs["Correlated logs"]
     end
 
     App -->|"W3C traceparent over RPC"| Kubo
-    Prof -.->|"execution span attributes"| App
+    Prof -->|"execution span attributes"| App
     App -->|OTLP| OTLPR
-    Kubo -.->|"OTLP, version-specific"| OTLPR
+    Kubo -->|"OTLP, traces only"| OTLPR
     Infra -->|"scraped by receiver"| PromR
     OTLPR --> Pipes
     PromR --> Pipes
@@ -41,6 +41,7 @@ flowchart LR
 
     Dash -->|PromQL| Mimir
     Dash -->|TraceQL| Tempo
+    Dash -->|LogQL| Loki
     Dash --> Exemplar
     Exemplar -->|"trace ID"| Trace
     Trace -->|lookup| Tempo
