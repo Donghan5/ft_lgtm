@@ -1,0 +1,25 @@
+.error,
+.marker {
+  color: var(--color-error);
+}
+
+.error,
+.warning {
+  font-weight: var(--weight-medium);
+}
+
+.warning {
+  color: var(--color-warning);
+}
+
+.note {
+  color: var(--color-link);
+}
+
+.location {
+  color: var(--color-text-secondary);
+}
+
+.plain {
+  color: var(--color-text);
+}

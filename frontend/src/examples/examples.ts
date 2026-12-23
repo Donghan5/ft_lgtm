@@ -4,6 +4,7 @@ import catalog from "./examples.json";
 export interface Example {
   readonly id: string;
   readonly title: string;
+  readonly description: string;
   readonly source: string;
 }
 
@@ -14,9 +15,12 @@ export interface ExampleGroup {
 
 export interface LanguageExamples {
   readonly label: string;
+  readonly fileName: string;
   readonly groups: readonly ExampleGroup[];
   readonly initialSource: string;
 }
+
+export const INITIAL_EXAMPLE_ID = "language_tour";
 
 // AssemblyScript sources end in .as here, so that the frontend's TypeScript tools leave them alone.
 export const EXAMPLE_FILES: Readonly<Record<string, string>> = import.meta.glob<string>("./*.{c,rs,go,as}", {
@@ -33,6 +37,19 @@ function sourceOf(id: string, extension: string): string {
   return source;
 }
 
+function descriptionOf(id: string, source: string): string {
+  const description = /^\/\/ (.+)/.exec(source)?.[1];
+  if (description === undefined) {
+    throw new Error(`the example ${id} does not open with a comment line`);
+  }
+  return description;
+}
+
+function exampleOf({ id, title }: { readonly id: string; readonly title: string }, extension: string): Example {
+  const source = sourceOf(id, extension);
+  return { id, title, source, description: descriptionOf(id, source) };
+}
+
 function examplesOf(language: Language): LanguageExamples {
   const entry = catalog.languages.find(({ id }) => id === language);
   if (entry === undefined) {
@@ -40,11 +57,12 @@ function examplesOf(language: Language): LanguageExamples {
   }
   return {
     label: entry.label,
+    fileName: `main.${entry.extension.replace(/^as$/, "ts")}`,
     groups: entry.groups.map(({ label, examples }) => ({
       label,
-      examples: examples.map(({ id, title }) => ({ id, title, source: sourceOf(id, entry.extension) })),
+      examples: examples.map((example) => exampleOf(example, entry.extension)),
     })),
-    initialSource: sourceOf("language_tour", entry.extension),
+    initialSource: sourceOf(INITIAL_EXAMPLE_ID, entry.extension),
   };
 }
 

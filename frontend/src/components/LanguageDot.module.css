@@ -1,0 +1,21 @@
+.dot {
+  width: var(--size-dot);
+  height: var(--size-dot);
+  border-radius: 50%;
+}
+
+.c {
+  background: var(--color-language-c);
+}
+
+.rust {
+  background: var(--color-language-rust);
+}
+
+.go {
+  background: var(--color-language-go);
+}
+
+.assemblyscript {
+  background: var(--color-language-assemblyscript);
+}

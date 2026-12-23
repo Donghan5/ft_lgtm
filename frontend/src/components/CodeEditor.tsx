@@ -5,7 +5,7 @@ import { javascript } from "@codemirror/lang-javascript";
 import { rust } from "@codemirror/lang-rust";
 import { bracketMatching, indentOnInput, syntaxHighlighting } from "@codemirror/language";
 import { EditorState, Prec, type Extension } from "@codemirror/state";
-import { EditorView, highlightActiveLineGutter, keymap, lineNumbers } from "@codemirror/view";
+import { EditorView, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers } from "@codemirror/view";
 import { useEffect, useRef, useState } from "react";
 
 import type { Language } from "../api/runApi";
@@ -46,6 +46,7 @@ function editorExtensions(language: Language, onRun: () => void, onChange: (sour
       ]),
     ),
     lineNumbers(),
+    highlightActiveLine(),
     highlightActiveLineGutter(),
     history(),
     indentOnInput(),
@@ -119,9 +120,5 @@ export function CodeEditor({ language, source, onChange, onRun }: CodeEditorProp
     }
   }, [source]);
 
-  return (
-    <section className={styles.editor} aria-label="Editor">
-      <div ref={host} className={styles.host} />
-    </section>
-  );
+  return <div ref={host} className={styles.host} />;
 }

@@ -1,22 +1,18 @@
-.icon {
+.stroke,
+.solid {
   flex: none;
   width: var(--size-icon);
   height: var(--size-icon);
+}
+
+.stroke {
   fill: none;
   stroke: currentcolor;
-  stroke-width: 2;
+  stroke-width: 2.5;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
-.success {
-  color: var(--color-success);
-}
-
-.error {
-  color: var(--color-error);
-}
-
-.warning {
-  color: var(--color-warning);
+.solid {
+  fill: currentcolor;
 }

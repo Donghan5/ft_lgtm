@@ -93,7 +93,8 @@ interface ShareLinksProps {
 export function ShareLinks({ share, shortUrl }: ShareLinksProps) {
   const publicUrl = `${PUBLIC_GATEWAY_URL}${share.cid}`;
   return (
-    <div className={styles.share}>
+    <section className={styles.share} aria-label="Sharing">
+      <h2 className={styles.title}>Shared on IPFS</h2>
       <CopyRow label="CID" value={share.cid}>
         <span className={styles.cid} title={share.cid}>
           {middleTruncate(share.cid)}
@@ -119,6 +120,6 @@ export function ShareLinks({ share, shortUrl }: ShareLinksProps) {
           </a>
         </CopyRow>
       )}
-    </div>
+    </section>
   );
 }

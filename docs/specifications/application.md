@@ -51,6 +51,7 @@ Status of every row: **C** (decision approved 2026-12-09).
 | Code editor | CodeMirror 6 (decision approved 2026-12-09) | C |
 | Pre-loaded example | Example that demonstrates the selected language | C (subject) |
 | Example selector | Successful, failing and limit-exceeding programs; catalog with expected results in `frontend/src/examples/` (`DESIGN.md` §4) | C (human decision 2026-12-15) |
+| Reset, example description, sandbox limits, links to the Grafana dashboards | Restores the chosen example; the rest is static text and links (`DESIGN.md` §2, §4) | C (human decision 2026-12-23) |
 | Language selector | C, Rust, Go, AssemblyScript | C |
 | Run | Sends `POST /api/run` with source and language | C |
 | Loading state | Shown from request start until response is parsed | C |

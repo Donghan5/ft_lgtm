@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { gatewayText, middleTruncate, withoutScheme } from "./shareText";
+import { byteLabel, gatewayText, middleTruncate, withoutScheme } from "./shareText";
 
 const CID = "bafybeidg3cqvhprsbpyg2kv6j5evbphuksdtrbsvq5rxcp6huem6naesqm";
 
@@ -21,4 +21,9 @@ test.each([
 
 test("a short URL is shown whole, without its scheme", () => {
   expect(withoutScheme("http://lgtm.local/s/0aB9zZ4xYk")).toBe("lgtm.local/s/0aB9zZ4xYk");
+});
+
+test("byte counts are those of the UTF-8 encoding", () => {
+  expect(byteLabel("é\n")).toBe("3 B");
+  expect(byteLabel("x".repeat(10_240))).toBe("10,240 B");
 });

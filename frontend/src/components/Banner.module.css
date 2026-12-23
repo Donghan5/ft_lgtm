@@ -1,0 +1,87 @@
+.banner {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--size-badge);
+  height: var(--size-badge);
+  color: var(--color-on-status);
+  border-radius: 50%;
+}
+
+.text {
+  min-width: 0;
+}
+
+.title,
+.detail {
+  margin: 0;
+}
+
+.title {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+}
+
+.detail {
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+}
+
+.success {
+  background: var(--tint-success);
+  border-color: var(--color-border-success);
+}
+
+.success .icon {
+  background: var(--color-success);
+}
+
+.error {
+  background: var(--tint-error);
+  border-color: var(--color-border-error);
+}
+
+.error .icon {
+  background: var(--color-error);
+}
+
+.warning {
+  background: var(--tint-warning);
+  border-color: var(--color-border-warning);
+}
+
+.warning .icon {
+  background: var(--color-warning);
+}
+
+.running {
+  background: var(--tint-accent);
+  border-color: var(--color-border-accent);
+}
+
+.running .icon {
+  border: var(--focus-width) solid var(--color-accent);
+  border-top-color: transparent;
+  animation: spin 900ms linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .running .icon {
+    display: none;
+  }
+}

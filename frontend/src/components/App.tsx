@@ -1,28 +1,44 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 
 import { requestRun, type Language } from "../api/runApi";
-import { findExample, LANGUAGE_EXAMPLES } from "../examples/examples";
+import {
+  findExample,
+  findExampleBySource,
+  INITIAL_EXAMPLE_ID,
+  LANGUAGE_EXAMPLES,
+  type Example,
+} from "../examples/examples";
 import { initialRunState, isRunning, reduceRunState } from "../state/runState";
 import styles from "./App.module.css";
-import { CodeEditor } from "./CodeEditor";
+import { EditorPanel } from "./EditorPanel";
+import { Footer } from "./Footer";
+import { Header } from "./Header";
 import { ResultPanel } from "./ResultPanel";
-import { Toolbar } from "./Toolbar";
 
 function isRunShortcut(event: KeyboardEvent): boolean {
   return event.key === "Enter" && (event.ctrlKey || event.metaKey) && !event.defaultPrevented;
 }
 
-const INITIAL_SOURCES: Readonly<Record<Language, string>> = {
-  c: LANGUAGE_EXAMPLES.c.initialSource,
-  rust: LANGUAGE_EXAMPLES.rust.initialSource,
-  go: LANGUAGE_EXAMPLES.go.initialSource,
-  assemblyscript: LANGUAGE_EXAMPLES.assemblyscript.initialSource,
-};
+function perLanguage<T>(valueOf: (language: Language) => T): Readonly<Record<Language, T>> {
+  return { c: valueOf("c"), rust: valueOf("rust"), go: valueOf("go"), assemblyscript: valueOf("assemblyscript") };
+}
+
+function initialExample(language: Language): Example {
+  const example = findExample(language, INITIAL_EXAMPLE_ID);
+  if (example === undefined) {
+    throw new Error(`${language} has no example ${INITIAL_EXAMPLE_ID}`);
+  }
+  return example;
+}
+
+const INITIAL_EXAMPLES = perLanguage(initialExample);
+const INITIAL_SOURCES = perLanguage((language) => LANGUAGE_EXAMPLES[language].initialSource);
 
 export function App() {
   const [state, dispatch] = useReducer(reduceRunState, initialRunState);
   const [language, setLanguage] = useState<Language>("c");
   const [sources, setSources] = useState(INITIAL_SOURCES);
+  const [chosenExamples, setChosenExamples] = useState(INITIAL_EXAMPLES);
   const source = sources[language];
   const running = isRunning(state);
 
@@ -46,6 +62,10 @@ export function App() {
   const setSource = useCallback(
     (edited: string) => {
       setSources((current) => ({ ...current, [language]: edited }));
+      const example = findExampleBySource(language, edited);
+      if (example !== undefined) {
+        setChosenExamples((current) => ({ ...current, [language]: example }));
+      }
     },
     [language],
   );
@@ -75,18 +95,21 @@ export function App() {
 
   return (
     <div className={styles.app}>
-      <Toolbar
-        running={running}
-        language={language}
-        source={source}
-        onSelectLanguage={setLanguage}
-        onSelectExample={loadExample}
-        onRun={startRun}
-      />
+      <Header />
       <main className={styles.panels}>
-        <CodeEditor key={language} language={language} source={source} onChange={setSource} onRun={startRun} />
+        <EditorPanel
+          running={running}
+          language={language}
+          source={source}
+          example={chosenExamples[language]}
+          onSelectLanguage={setLanguage}
+          onSelectExample={loadExample}
+          onChange={setSource}
+          onRun={startRun}
+        />
         <ResultPanel state={state} currentLanguage={language} currentSource={source} />
       </main>
+      <Footer />
     </div>
   );
 }

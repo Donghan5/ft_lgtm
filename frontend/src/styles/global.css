@@ -16,8 +16,7 @@ body,
 }
 
 body {
-  min-width: var(--size-min-width);
-  background: var(--color-bg-base);
+  background: var(--gradient-page);
   color: var(--color-text);
   font-family: var(--font-ui);
   font-size: var(--text-md);
@@ -25,11 +24,23 @@ body {
 }
 
 :focus-visible {
-  outline: var(--focus-width) solid var(--color-accent);
+  outline: var(--focus-width) solid var(--color-link);
+  outline-offset: var(--focus-width);
 }
 
 a {
-  color: var(--color-accent);
+  color: var(--color-link);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+code,
+kbd,
+pre {
+  font-family: var(--font-mono);
 }
 
 @media (prefers-reduced-motion: reduce) {

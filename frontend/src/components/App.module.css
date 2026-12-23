@@ -1,22 +1,30 @@
 .app {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-4);
+  max-width: var(--size-page);
   height: 100%;
-  padding: var(--space-2);
+  margin: 0 auto;
+  padding: var(--space-5);
 }
 
 .panels {
   display: grid;
-  flex: 1;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-2);
+  flex: 1 0 var(--size-panel);
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  gap: var(--space-4);
   min-height: 0;
 }
 
-@media (max-width: 56.25em) {
+@media (max-width: 62.5em) {
+  .app {
+    height: auto;
+  }
+
   .panels {
-    grid-template-rows: 1fr 1fr;
-    grid-template-columns: 1fr;
+    flex: none;
+    grid-template-rows: repeat(2, var(--size-panel));
+    grid-template-columns: minmax(0, 1fr);
   }
 }

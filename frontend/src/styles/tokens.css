@@ -1,40 +1,97 @@
 :root {
-  --color-bg-base: #1a1a1a;
-  --color-bg-panel: #262626;
-  --color-bg-elevated: #333333;
-  --color-border: #404040;
-  --color-text: #ebebeb;
-  --color-text-secondary: #a6a6a6;
-  --color-text-muted: #8c8c8c;
-  --color-accent: #f0883e;
-  --color-accent-hover: #f5a05f;
-  --color-on-accent: #1a1a1a;
-  --color-success: #4cc274;
-  --color-error: #f47067;
-  --color-warning: #e2c044;
-  --color-syntax-keyword: #c586c0;
-  --color-syntax-type: #82aaff;
-  --color-syntax-string: #e8a5d0;
-  --color-syntax-number: #9cdcfe;
+  --color-bg-base: #0b0e14;
+  --color-bg-panel: #131722;
+  --color-bg-inset: #0f131c;
+  --color-bg-output: #090c12;
+  --color-border: #232838;
+  --color-text: #e6e9f0;
+  --color-text-secondary: #8992a8;
+  --color-text-muted: #7d88a3;
+  --color-accent: #7c5cff;
+  --color-link: #a996ff;
+  --color-on-accent: #ffffff;
+  --color-on-status: #0b0e14;
+  --color-success: #33d6a6;
+  --color-error: #ff5c7c;
+  --color-error-text: #ffc2cf;
+  --color-warning: #ffb454;
+  --color-syntax-keyword: #c792ea;
+  --color-syntax-type: #ffcb6b;
+  --color-syntax-string: #c3e88d;
+  --color-syntax-number: #f78c6c;
+  --color-syntax-function: #82aaff;
+  --color-language-c: #659ad2;
+  --color-language-rust: #f74c00;
+  --color-language-go: #00add8;
+  --color-language-assemblyscript: #3178c6;
+
+  --color-border-accent: rgba(124, 92, 255, 0.45);
+  --color-border-success: rgba(51, 214, 166, 0.45);
+  --color-border-error: rgba(255, 92, 124, 0.45);
+  --color-border-warning: rgba(255, 180, 84, 0.45);
+  --tint-accent: rgba(124, 92, 255, 0.16);
+  --tint-success: rgba(51, 214, 166, 0.12);
+  --tint-error: rgba(255, 92, 124, 0.12);
+  --tint-warning: rgba(255, 180, 84, 0.12);
+  --tint-selection: rgba(124, 92, 255, 0.32);
+  --tint-active-line: rgba(124, 92, 255, 0.07);
+  --tint-bracket: rgba(51, 214, 166, 0.25);
+  --tint-shade: rgba(0, 0, 0, 0.25);
+
+  --gradient-page:
+    radial-gradient(900px 500px at 10% -10%, rgba(124, 92, 255, 0.18), transparent 60%) fixed,
+    radial-gradient(700px 400px at 100% 0%, rgba(51, 214, 166, 0.08), transparent 60%) fixed, var(--color-bg-base);
+  --gradient-panel: linear-gradient(180deg, rgba(255, 255, 255, 0.018), transparent 120px), var(--color-bg-panel);
+  --gradient-brand: linear-gradient(135deg, #7c5cff, #4f8bff 60%, #33d6a6);
+  --gradient-run: linear-gradient(135deg, #7a5af5, #6d4df0 45%, #5a3fe0);
+  --gradient-run-hover: linear-gradient(135deg, #7455f0, #6343ea 45%, #5035d6);
+  --gradient-run-busy: linear-gradient(135deg, #5b4bb0, #46398f);
+  --gradient-share: linear-gradient(135deg, rgba(51, 214, 166, 0.1), rgba(124, 92, 255, 0.08));
+  --gradient-select:
+    linear-gradient(45deg, transparent 50%, var(--color-text-secondary) 50%) calc(100% - 15px) 50% / 5px 5px no-repeat,
+    linear-gradient(135deg, var(--color-text-secondary) 50%, transparent 50%) calc(100% - 10px) 50% / 5px 5px no-repeat,
+    var(--color-bg-inset);
+  --shadow-panel: 0 12px 40px rgba(0, 0, 0, 0.35);
+  --shadow-brand: 0 8px 24px rgba(124, 92, 255, 0.35);
+  --shadow-run: 0 8px 26px rgba(124, 92, 255, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  --shadow-run-hover: 0 10px 32px rgba(124, 92, 255, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.25);
 
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
   --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 30px;
   --size-control: 32px;
-  --size-toolbar: 44px;
+  --size-run: 42px;
+  --size-run-width: 148px;
+  --size-brand: 44px;
+  --size-badge: 26px;
+  --size-hero: 54px;
+  --size-dot: 9px;
   --size-icon: 16px;
-  --size-min-width: 360px;
-  --radius: 6px;
+  --size-output: 340px;
+  --size-panel: 560px;
+  --size-page: 1360px;
+  --size-readable: 430px;
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 11px;
+  --radius-lg: 14px;
+  --radius-pill: 999px;
   --border-width: 1px;
   --focus-width: 2px;
   --duration: 150ms;
 
   --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --font-mono:
+    "JetBrains Mono", ui-monospace, SFMono-Regular, "Cascadia Code", Menlo, Consolas, "Liberation Mono", monospace;
   --text-sm: 12px;
   --text-md: 14px;
   --text-lg: 16px;
+  --text-xl: 20px;
+  --text-brand: 26px;
   --weight-regular: 400;
-  --weight-medium: 500;
+  --weight-medium: 600;
+  --weight-bold: 700;
 }

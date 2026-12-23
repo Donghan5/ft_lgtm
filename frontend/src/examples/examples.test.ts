@@ -26,6 +26,23 @@ describe("example catalog", () => {
   });
 });
 
+describe("example presentation", () => {
+  test("the description is the opening comment of the source", () => {
+    expect(findExample("rust", "infinite_loop")?.description).toBe(
+      "The sandbox stops the program after 5 seconds and keeps what it printed.",
+    );
+  });
+
+  test("the file name is the one published on IPFS", () => {
+    expect(LANGUAGES.map((language) => LANGUAGE_EXAMPLES[language].fileName)).toEqual([
+      "main.c",
+      "main.rs",
+      "main.go",
+      "main.ts",
+    ]);
+  });
+});
+
 describe("example lookup", () => {
   test.each(EXAMPLES)("$language $example.id is found by its id and by its source", ({ language, example }) => {
     expect(findExample(language, example.id)).toBe(example);
