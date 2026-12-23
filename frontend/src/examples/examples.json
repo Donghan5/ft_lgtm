@@ -187,6 +187,14 @@
                 "outcome": "success",
                 "stdout_contains": "hello, world\n"
               }
+            },
+            {
+              "id": "prime_sieve",
+              "title": "Prime sieve",
+              "expected": {
+                "outcome": "success",
+                "stdout_contains": "216816 primes up to 3000000\n"
+              }
             }
           ]
         },
@@ -209,6 +217,15 @@
                 "stdout_contains": "prime 3 is 7\n",
                 "trap": "unreachable"
               }
+            },
+            {
+              "id": "exit_code",
+              "title": "Exit code 3",
+              "expected": {
+                "outcome": "runtime_error",
+                "exit_code": 3,
+                "stdout_contains": "reading settings\n"
+              }
             }
           ]
         },
@@ -225,11 +242,37 @@
               }
             },
             {
+              "id": "memory_bomb",
+              "title": "Endless allocation",
+              "expected": {
+                "outcome": "runtime_error",
+                "trap": "unreachable",
+                "stdout_contains": "allocated 8 MB so far\n"
+              }
+            },
+            {
+              "id": "output_flood",
+              "title": "6 MB of output",
+              "expected": {
+                "outcome": "runtime_error",
+                "limit": "output",
+                "stdout_bytes": 10240
+              }
+            },
+            {
               "id": "read_file",
               "title": "Read a file",
               "expected": {
                 "outcome": "compile_error",
                 "diagnostics_contain": "path_open"
+              }
+            },
+            {
+              "id": "network_denied",
+              "title": "Use the network",
+              "expected": {
+                "outcome": "compile_error",
+                "diagnostics_contain": "fd_prestat_get"
               }
             }
           ]
