@@ -98,6 +98,9 @@ func parseProfile(raw []byte) (*firefoxProfile, error) {
 	if err := json.Unmarshal(raw, profile); err != nil {
 		return nil, errMalformedProfile
 	}
+	if len(profile.Threads) == 0 {
+		return nil, fmt.Errorf("%w: no thread", errMalformedProfile)
+	}
 	for _, thread := range profile.Threads {
 		for i, name := range thread.Strings {
 			thread.Strings[i] = displayName(name)

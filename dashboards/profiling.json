@@ -16,7 +16,7 @@
       "id": 1,
       "type": "table",
       "title": "Recent runs",
-      "description": "Guest CPU time, hot functions, linear memory and allocations of each run, from its execution span. Hot functions: share of the 10 ms samples in which the function itself ran; empty for a run too short for a sample. Allocations are not counted in Go. The Trace column opens the span.",
+      "description": "Guest CPU time, hot functions, linear memory and allocations of each run, from its execution span. Hot functions: share of the 10 ms samples in which the function itself ran; empty for a run too short for a sample. Allocations are counted inside the guest, which can forge them; linear memory is measured by the host. Allocations are not counted in Go. The Trace column opens the span.",
       "datasource": {
         "type": "tempo",
         "uid": "tempo"
@@ -433,7 +433,7 @@
       "id": 3,
       "type": "table",
       "title": "Most memory",
-      "description": "The ten runs with the largest linear memory in the time range. The bar ends at the 10 MB limit.",
+      "description": "The ten runs with the largest linear memory in the time range. The bar ends at the 10 MB limit. Linear memory is measured by the host; allocations are counted inside the guest, which can forge them.",
       "datasource": {
         "type": "tempo",
         "uid": "tempo"

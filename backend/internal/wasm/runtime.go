@@ -86,10 +86,11 @@ func (r *Runtime) Execute(ctx context.Context, module []byte) (run.Execution, er
 	if followErr != nil {
 		kill(followErr)
 	}
-	exitErr := errors.Join(child.exit(r.config.Grace), child.closeProfile())
+	exitErr, closeErr := child.exit(r.config.Grace), child.closeProfile()
 	if errors.Is(followErr, errExecutionStuck) {
-		return run.Execution{}, &run.RuntimeError{Limit: run.LimitTime, Execution: run.Execution{Profile: r.stuckProfile()}}
+		return run.Execution{}, &run.RuntimeError{Limit: run.LimitTime, Execution: run.Execution{Profile: r.stuckProfile(closeErr)}}
 	}
+	exitErr = errors.Join(exitErr, closeErr)
 	if followErr != nil {
 		return run.Execution{}, errors.Join(context.Cause(ctx), exitErr)
 	}
@@ -129,11 +130,11 @@ func toProfiledExecution(report guestRun, raw []byte, lost error) (run.Execution
 	return execution, err
 }
 
-func (r *Runtime) stuckProfile() *run.Profile {
+func (r *Runtime) stuckProfile(closeErr error) *run.Profile {
 	if r.config.ProfileBytes <= 0 {
 		return nil
 	}
-	return &run.Profile{Err: errExecutionStuck}
+	return &run.Profile{Err: errors.Join(errExecutionStuck, closeErr)}
 }
 
 // childEnvironment bounds the helper threads of the Go and Tokio runtimes. Their number otherwise follows the CPUs of the

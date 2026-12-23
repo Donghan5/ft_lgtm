@@ -136,7 +136,7 @@ root span `GET /s/{short_id}` (2026-12-16); with Deep IPFS the root `ipfs.verifi
 | Short URL generation | `result`, `short_url.collisions`; `short_url.id` after a success; `source.hash` and `language` as every stage | C (2026-12-16) |
 | `GET /s/<short_id>` | `result`: found / not_found / invalid / error; `short_url.id` unless invalid. One log record, event `resolution` | C (2026-12-16) |
 | `ipfs.verification`, `ipfs.provider_discovery` (bonus) | `ipfs.cid`; one span link from the root to the run's `ipfs.upload` span; error status on both on a timeout or an error. One log record at the end of `ipfs.provider_discovery`, none for `ipfs.verification`; a skipped verification has no span and writes one warning in the run's `ipfs.upload` span (§6.2) | C (human decision 2026-12-19; log records 2026-12-21; `docs/milestones.md` §5.4) |
-| Execution, profiling (bonus) | `profile.*`, §7 | C (human decision 2026-12-22); implemented, PF1–PF6 in the product not yet validated |
+| Execution, profiling (bonus) | `profile.*`, §7 | C (human decision 2026-12-22); PF1–PF6 pass in the product (2026-12-23) |
 | Any failing span | Error status set on the span where the failure occurs. The root span follows the HTTP server convention: error status only for a 5xx response (internal error), as in [application.md §3.2](application.md#32-post-apirun-response-semantics); it carries `run.outcome` so every failing run is searchable (C, 2026-12-14) | C (subject) |
 
 Source hash, CID and short ID are allowed as span attributes; §2.3 restricts metric and Loki index labels only.
@@ -150,7 +150,7 @@ Status of every rule: **C** (decision approved 2026-12-09).
 | Primary identifier: SHA-256 hash of the validated source code, computed before compilation → `source.hash` |
 | `ipfs.cid` is an additional content identifier, recorded only after a successful IPFS upload |
 | `source.hash` is recorded even when compilation, execution or IPFS upload fails; it identifies the code when no CID exists |
-| Raw source code and code snippets are never recorded in telemetry. This includes compiler diagnostics (they quote source lines) and guest stdout / stderr; only sizes, truncation flag, exit code and outcome are recorded (2026-12-09). Exception (bonus, human decision 2026-12-22): at most five function names in `profile.hot_functions`, bounded as in §7 |
+| Raw source code and code snippets are never recorded in telemetry. This includes compiler diagnostics (they quote source lines) and guest stdout / stderr; only sizes, truncation flag, exit code and outcome are recorded (2026-12-09). Exception (bonus, human decision 2026-12-22): at most five function names in `profile.hot_functions` and at most three call paths of at most eight function names in `profile.hot_paths`, bounded as in §7 |
 | Client IP and User-Agent are not recorded; HTTP instrumentation defaults `client.address` and `user_agent.original` are removed (2026-12-09) |
 | Individual execution requests are distinguished by trace ID, not by `source.hash` (identical code yields the same hash) |
 
@@ -302,8 +302,8 @@ Trace details → execution span → `profile.*` attributes (§7), and the dashb
 
 ## 7. Profiling
 
-Bonus. Design: **C** (human decision 2026-12-22, `docs/milestones.md` §6.1); not a working capability until PF1–PF6 pass
-([`rules/testing.md` §6.2](../../rules/testing.md#62-performance-profiling-pinned-wasmtime-version)). Lifecycle and
+Bonus. Design: **C** (human decision 2026-12-22, `docs/milestones.md` §6.1); PF1–PF6 pass in the product (2026-12-23,
+[`rules/testing.md` §6.2](../../rules/testing.md#62-performance-profiling-pinned-wasmtime-version)). Lifecycle and
 failure isolation: [application.md §10](application.md#10-profiling-lifecycle-bonus). The profile is a set of attributes of
 the `execution` span, sent over the existing OTLP path to Tempo. No Pyroscope, no flame graph, no host profiling.
 
@@ -312,7 +312,7 @@ the `execution` span, sent over the existing OTLP path to Tempo. No Pyroscope, n
 | `profile.status` | `complete`; `truncated`: sampling stopped at its memory bound; `unavailable`: the profile was lost, no other `profile.*` attribute is set. Absent when profiling is off and for a module refused at instantiation | All |
 | `profile.cpu_time_us` | CPU time of the thread that runs the guest, from before instantiation to its end, in whole microseconds: Tempo finds a decimal value only with a decimal number in the query (PoC) | All |
 | `profile.samples` | Number of stack samples, one every 10 ms. 0 for a program too short for a sample | All |
-| `profile.hot_functions` | One string: at most five function names with their share of the samples in which they ran themselves, highest first, ties by name (`fold 55%, mix 45%`). Not a list: one list value makes Grafana's Tempo plugin fail the whole span table (`grafana-tempo-datasource` issue 315). Absent without a sample | All; names in Go, Rust and AssemblyScript **V**. AssemblyScript inlines more, so its `~start` (the top-level code) leads more often |
+| `profile.hot_functions` | One string: at most five function names with their share of the samples in which they ran themselves, highest first, ties by name (`fold 55%, mix 45%`). Not a list: one list value makes Grafana's Tempo plugin fail the whole span table (`grafana-tempo-datasource` issue 315). Absent without a sample | All; names in Go, Rust and AssemblyScript C (human decision 2026-12-23). AssemblyScript inlines more, so its `~start` (the top-level code) leads more often |
 | `profile.hot_paths` | One string: at most three call paths with their share of the samples, highest first (`main → fold 55%; main → mix 45%`). A path runs from the program's main function, or from the entry point for code outside it, to the function that ran. A function that calls itself appears once; a path of more than eight functions keeps the innermost eight after `…` (2026-12-22). Absent without a sample | All |
 | `profile.memory.initial_bytes`, `profile.memory.peak_bytes`, `profile.memory.grown_bytes` | Size of the linear memory after instantiation, at the end (it never shrinks) and the difference. Moves in steps of 64 KiB | All |
 | `profile.allocations.count`, `profile.allocations.requested_bytes` | Allocations made through the language's allocator, freed ones included; `realloc` counts as one of its new size | C, Rust, AssemblyScript. Go: absent (§6.2 PF4) |

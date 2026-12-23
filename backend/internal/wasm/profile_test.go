@@ -61,6 +61,9 @@ func TestHotFunctionsRejectBrokenProfiles(t *testing.T) {
 		"function index":  strings.Replace(sampledProfile, `"func":[0,1]`, `"func":[7,1]`, 1),
 		"name index":      strings.Replace(sampledProfile, `"name":[1,0]`, `"name":[7,0]`, 1),
 		"empty transport": "",
+		"no profile":      "null",
+		"no thread table": "{}",
+		"no thread":       `{"threads":[]}`,
 	} {
 		if _, err := parseHotFunctions(raw); !errors.Is(err, errMalformedProfile) {
 			t.Errorf("%s: %v, want errMalformedProfile", name, err)
@@ -191,5 +194,16 @@ func TestSampleMemoryLeavesTheGuestItsReserve(t *testing.T) {
 				t.Fatalf("got %d, want %d", got, test.want)
 			}
 		})
+	}
+}
+
+func TestStuckProfileKeepsTheCloseError(t *testing.T) {
+	errClose := errors.New("close failed")
+	profile := NewRuntime(Config{ProfileBytes: 1}).stuckProfile(errClose)
+	if profile == nil || !errors.Is(profile.Err, errExecutionStuck) || !errors.Is(profile.Err, errClose) {
+		t.Fatalf("got %+v; want the missed deadline and the close error", profile)
+	}
+	if NewRuntime(Config{}).stuckProfile(errClose) != nil {
+		t.Fatal("profile without profiling")
 	}
 }

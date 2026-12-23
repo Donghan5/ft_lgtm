@@ -139,7 +139,7 @@ int main(void) {
 static char heap[1024]; static size_t used;
 void *malloc(size_t n) { void *p = heap + used; used += n; return p; }
 void free(void *p) { (void)p; }
-int main(void) { char *volatile p = malloc(10); p[0] = 0; free(p); return p[0]; }
+int main(void) { char *volatile p = malloc(10); p[0] = 0; int first = p[0]; free(p); return first; }
 `, run.Allocations{}},
 	}
 	for name, test := range tests {
