@@ -86,7 +86,7 @@ A requirement is complete (L3) only when every evidence item in its row is satis
 | Traces | Root, compilation, execution and IPFS upload spans; errors marked; code identifier | Tempo through Grafana (TS16): span names, error status on a failing run, `source.hash` on every run including failures, `ipfs.cid` on successful uploads | A |
 | Traces | An error of a failing service is marked too, e.g. IPFS being down (subject 1.2) | `make check-failures`: with Kubo stopped, only the `ipfs.upload` span has the error status | A |
 | Metrics | Successful, failed and total executions | Mimir through Grafana (TS16): values change by the expected delta across the smoke runs | A |
-| Dashboards | Dashboard 1 (3 panels, 2 by language, 2 for short URLs, 2 for Deep IPFS verification), Dashboard 2 (4 panels) | Dashboards provisioned (A); every panel shows data (M) | A + M |
+| Dashboards | Dashboard 1 (3 panels, 2 by language, 2 for short URLs, 2 for Deep IPFS verification, 4 of 2026-12-23), Dashboard 2 (4 panels, 2 of 2026-12-23) | Dashboards provisioned (A); every panel shows data (M) | A + M |
 | Correlation | "Logs for this span"; exemplar on a duration graph opens the trace | Through Grafana (TS16): every backend span of the smoke traces has a log record with its span ID (Kubo spans have no log record and are checked apart: at least one IPFS node span is a child of `ipfs.upload`, DEC-09, 2026-12-19), and an exemplar of the duration histogram leads to its trace (A); both clicked in Grafana (M) | A + M |
 | Stack | Grafana, Loki, Tempo, Mimir and OpenTelemetry Collector deployed | All five workloads Ready | A |
 | Constraints | No cloud services; everything runs inside the VM | Manual checklist | M |

@@ -157,10 +157,10 @@ resolutions_are_counted() {
     "$work/telemetry.jsonl" >/dev/null
 }
 
-# The three dashboards are provisioned with their panels (rules/testing.md §4, Dashboards row).
+# The dashboards are provisioned with their panels (rules/testing.md §4, Dashboards row).
 dashboards_are_provisioned() {
   jq -se 'map(select(.kind == "dashboard")) | map({key: .uid, value: (.body.dashboard.panels // [] | length)})
-    | from_entries == {"ft-lgtm-executions": 9, "ft-lgtm-traces": 4, "ft-lgtm-infrastructure": 5, "ft-lgtm-profiling": 3}' \
+    | from_entries == {"ft-lgtm-executions": 13, "ft-lgtm-traces": 6, "ft-lgtm-infrastructure": 5, "ft-lgtm-profiling": 3}' \
     "$work/telemetry.jsonl" >/dev/null
 }
 
@@ -460,7 +460,7 @@ main() {
   step "DI2: Kubo spans of the IPFS node join the success trace under ipfs.upload" kubo_joins_the_upload success
   step "verification: the success CID has its own trace linked to its upload, counted, with an exemplar (<= ${VERIFICATION_WAIT} s)" \
     verification_arrived "$hashes"
-  step "dashboards provisioned: 9, 4, 5 and 3 panels" dashboards_are_provisioned
+  step "dashboards provisioned: 13, 6, 5 and 3 panels" dashboards_are_provisioned
   step "profiling: the dashboard query returns runs with every column" profiling_dashboard_shows_runs
   step "infrastructure: up = 1 for the three sources, newest sample under ${INFRASTRUCTURE_MAX_AGE} s" infrastructure_is_fresh
   step "infrastructure: the stored metric names are the allow-list" infrastructure_names_are_allowed

@@ -193,6 +193,10 @@ Scrape endpoints and RBAC: [infrastructure.md §7–8](infrastructure.md#8-infra
 Grafana is reached at `grafana.lgtm.local`. Data sources: Mimir (PromQL), Tempo (TraceQL), Loki (LogQL). Dashboard JSON lives in `dashboards/`; provisioning (C, 2026-12-14): a kustomize ConfigMap generated from
 `dashboards/*.json`, loaded by Grafana file provisioning (deployed with MS7).
 
+Metric panels take their data source from the dashboard variable `metrics` (*Metrics source*), which lists every Grafana data source of
+type `prometheus` and defaults to Mimir (C, human decision 2026-12-23). A Prometheus server that holds the same metric names and labels can
+thus be selected without changing a dashboard. None is deployed, so this is **V** for a real Prometheus; Mimir stays the metrics store.
+
 ### 5.1 Metrics dashboard (mandatory)
 
 | Panel | Source | Status |
@@ -206,6 +210,14 @@ Grafana is reached at `grafana.lgtm.local`. Data sources: Mimir (PromQL), Tempo 
 
 The three mandatory panels are time series of the cumulative counters since the backend started: green, red and purple,
 as in the subject's reference image (C, 2026-12-15).
+
+Added on 2026-12-23 (human decision, `docs/milestones.md` §6.2), from the existing telemetry only. Status: C.
+
+| Panel | Source |
+|---|---|
+| Success rate, since the backend started; executions per minute by status | Mimir: `code_executions_total` |
+| Execution duration distribution | Mimir: buckets of `code_execution_request_duration`, `status!="rejected"` |
+| Backend logs | Loki: `service_name="backend"` |
 
 Execution slots in use and execution rejections are defined metrics (§2.1) without an assigned panel.
 
@@ -227,7 +239,10 @@ Sources (C, 2026-12-14); every panel measures the root span (§2.2):
 | Slowest executions | Tempo: TraceQL search of root spans sorted by duration, one trace link per row |
 | Longest execution duration | Tempo: the maximum duration of the same search, as one number; a histogram cannot give an exact maximum. Its trace is the first row of the slowest executions (C, 2026-12-15) |
 
-Tempo returns the first matches it finds, not the slowest, so both Tempo panels are exact up to their search limit of
+Added on 2026-12-23 (human decision, `docs/milestones.md` §6.2). Status: C. p99 next to p50 and p95; *Failed executions* and
+*Latest executions*: the 20 newest root spans with outcome, language, duration and a trace link, from Tempo.
+
+Tempo returns the first matches it finds, not the slowest or newest, so its panels are exact up to their search limit of
 5000 executions in the time range.
 
 ### 5.3 Infrastructure dashboard (bonus)

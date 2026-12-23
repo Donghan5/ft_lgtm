@@ -11,15 +11,33 @@
     "to": "now"
   },
   "refresh": "10s",
+  "templating": {
+    "list": [
+      {
+        "name": "metrics",
+        "label": "Metrics source",
+        "type": "datasource",
+        "query": "prometheus",
+        "regex": "",
+        "refresh": 1,
+        "multi": false,
+        "includeAll": false,
+        "current": {
+          "text": "Mimir",
+          "value": "mimir"
+        }
+      }
+    ]
+  },
   "panels": [
     {
       "id": 1,
       "type": "timeseries",
       "title": "Successful executions",
-      "description": "Counted since the backend process started (code_executions_total, observability.md \u00a72.2).",
+      "description": "Counted since the backend process started (code_executions_total, observability.md §2.2).",
       "datasource": {
         "type": "prometheus",
-        "uid": "mimir"
+        "uid": "${metrics}"
       },
       "gridPos": {
         "x": 0,
@@ -63,7 +81,7 @@
           "refId": "A",
           "datasource": {
             "type": "prometheus",
-            "uid": "mimir"
+            "uid": "${metrics}"
           },
           "expr": "sum(code_executions_total{status=\"success\"}) or vector(0)",
           "instant": false,
@@ -76,10 +94,10 @@
       "id": 2,
       "type": "timeseries",
       "title": "Failed executions",
-      "description": "Counted since the backend process started (code_executions_total, observability.md \u00a72.2).",
+      "description": "Counted since the backend process started (code_executions_total, observability.md §2.2).",
       "datasource": {
         "type": "prometheus",
-        "uid": "mimir"
+        "uid": "${metrics}"
       },
       "gridPos": {
         "x": 12,
@@ -123,7 +141,7 @@
           "refId": "A",
           "datasource": {
             "type": "prometheus",
-            "uid": "mimir"
+            "uid": "${metrics}"
           },
           "expr": "sum(code_executions_total{status=\"failure\"}) or vector(0)",
           "instant": false,
@@ -136,10 +154,10 @@
       "id": 3,
       "type": "timeseries",
       "title": "Total executions",
-      "description": "Counted since the backend process started (code_executions_total, observability.md \u00a72.2). Total = successful + failed.",
+      "description": "Counted since the backend process started (code_executions_total, observability.md §2.2). Total = successful + failed.",
       "datasource": {
         "type": "prometheus",
-        "uid": "mimir"
+        "uid": "${metrics}"
       },
       "gridPos": {
         "x": 0,
@@ -183,7 +201,7 @@
           "refId": "A",
           "datasource": {
             "type": "prometheus",
-            "uid": "mimir"
+            "uid": "${metrics}"
           },
           "expr": "sum(code_executions_total) or vector(0)",
           "instant": false,
@@ -193,17 +211,172 @@
       ]
     },
     {
-      "id": 4,
-      "type": "timeseries",
-      "title": "Executions by language",
-      "description": "Counted since the backend process started (code_executions_total, observability.md \u00a72.2).",
+      "id": 10,
+      "type": "stat",
+      "title": "Success rate",
+      "description": "Successful / all executions since the backend process started (code_executions_total, observability.md §2.2). Rejected requests are not executions.",
       "datasource": {
         "type": "prometheus",
-        "uid": "mimir"
+        "uid": "${metrics}"
       },
       "gridPos": {
         "x": 0,
         "y": 19,
+        "w": 8,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "decimals": 1,
+          "min": 0,
+          "max": 1,
+          "noValue": "–",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 0.5
+              },
+              {
+                "color": "green",
+                "value": 0.8
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "value"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${metrics}"
+          },
+          "expr": "(sum(code_executions_total{status=\"success\"}) or vector(0)) / sum(code_executions_total)",
+          "instant": false,
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Executions per minute",
+      "description": "Rate of code_executions_total by status, per minute.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${metrics}"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 19,
+        "w": 16,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 70,
+            "lineWidth": 1,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "success"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "failure"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi"
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${metrics}"
+          },
+          "expr": "60 * sum by (status) (rate(code_executions_total[$__rate_interval]))",
+          "instant": false,
+          "range": true,
+          "legendFormat": "{{status}}"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Executions by language",
+      "description": "Counted since the backend process started (code_executions_total, observability.md §2.2).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${metrics}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 28,
         "w": 12,
         "h": 9
       },
@@ -242,7 +415,7 @@
           "refId": "A",
           "datasource": {
             "type": "prometheus",
-            "uid": "mimir"
+            "uid": "${metrics}"
           },
           "expr": "sum by (language) (code_executions_total)",
           "instant": false,
@@ -255,14 +428,14 @@
       "id": 5,
       "type": "timeseries",
       "title": "Mean execution duration by language",
-      "description": "Whole request, since the backend process started (code_execution_request_duration_seconds, observability.md \u00a72.1). Rejected requests are excluded.",
+      "description": "Whole request, since the backend process started (code_execution_request_duration_seconds, observability.md §2.1). Rejected requests are excluded.",
       "datasource": {
         "type": "prometheus",
-        "uid": "mimir"
+        "uid": "${metrics}"
       },
       "gridPos": {
         "x": 12,
-        "y": 19,
+        "y": 28,
         "w": 12,
         "h": 9
       },
@@ -301,7 +474,7 @@
           "refId": "A",
           "datasource": {
             "type": "prometheus",
-            "uid": "mimir"
+            "uid": "${metrics}"
           },
           "expr": "sum by (language) (code_execution_request_duration_seconds_sum{status!=\"rejected\"}) / sum by (language) (code_execution_request_duration_seconds_count{status!=\"rejected\"})",
           "instant": false,
@@ -314,14 +487,14 @@
       "id": 6,
       "type": "timeseries",
       "title": "Short URL generations",
-      "description": "By result, counted since the backend process started (short_url_generations_total, observability.md \u00a72.1).",
+      "description": "By result, counted since the backend process started (short_url_generations_total, observability.md §2.1).",
       "datasource": {
         "type": "prometheus",
-        "uid": "mimir"
+        "uid": "${metrics}"
       },
       "gridPos": {
         "x": 0,
-        "y": 28,
+        "y": 37,
         "w": 12,
         "h": 9
       },
@@ -360,7 +533,7 @@
           "refId": "A",
           "datasource": {
             "type": "prometheus",
-            "uid": "mimir"
+            "uid": "${metrics}"
           },
           "expr": "sum by (result) (short_url_generations_total)",
           "instant": false,
@@ -373,14 +546,14 @@
       "id": 7,
       "type": "timeseries",
       "title": "Short URL resolutions",
-      "description": "By result, counted since the backend process started (short_url_resolutions_total, observability.md \u00a72.1).",
+      "description": "By result, counted since the backend process started (short_url_resolutions_total, observability.md §2.1).",
       "datasource": {
         "type": "prometheus",
-        "uid": "mimir"
+        "uid": "${metrics}"
       },
       "gridPos": {
         "x": 12,
-        "y": 28,
+        "y": 37,
         "w": 12,
         "h": 9
       },
@@ -419,7 +592,7 @@
           "refId": "A",
           "datasource": {
             "type": "prometheus",
-            "uid": "mimir"
+            "uid": "${metrics}"
           },
           "expr": "sum by (result) (short_url_resolutions_total)",
           "instant": false,
@@ -432,14 +605,14 @@
       "id": 8,
       "type": "timeseries",
       "title": "Public provider discovery latency",
-      "description": "Time until the verification peer finds the IPFS node as a provider through public routing (DHT and delegated HTTP router), with no connection to it (application.md \u00a78.2). Not retrieval time, not global propagation time. Successful verifications only; points open the verification trace (exemplars).",
+      "description": "Time until the verification peer finds the IPFS node as a provider through public routing (DHT and delegated HTTP router), with no connection to it (application.md §8.2). Not retrieval time, not global propagation time. Successful verifications only; points open the verification trace (exemplars).",
       "datasource": {
         "type": "prometheus",
-        "uid": "mimir"
+        "uid": "${metrics}"
       },
       "gridPos": {
         "x": 0,
-        "y": 37,
+        "y": 46,
         "w": 12,
         "h": 9
       },
@@ -478,7 +651,7 @@
           "refId": "A",
           "datasource": {
             "type": "prometheus",
-            "uid": "mimir"
+            "uid": "${metrics}"
           },
           "expr": "(histogram_quantile(0.5, sum by (le) (rate(ipfs_provider_discovery_duration_seconds_bucket{result=\"success\"}[$__rate_interval]))) >= 0) or histogram_quantile(0.5, sum by (le) (ipfs_provider_discovery_duration_seconds_bucket{result=\"success\"}))",
           "legendFormat": "p50",
@@ -489,7 +662,7 @@
           "refId": "B",
           "datasource": {
             "type": "prometheus",
-            "uid": "mimir"
+            "uid": "${metrics}"
           },
           "expr": "(histogram_quantile(0.95, sum by (le) (rate(ipfs_provider_discovery_duration_seconds_bucket{result=\"success\"}[$__rate_interval]))) >= 0) or histogram_quantile(0.95, sum by (le) (ipfs_provider_discovery_duration_seconds_bucket{result=\"success\"}))",
           "legendFormat": "p95",
@@ -502,14 +675,14 @@
       "id": 9,
       "type": "timeseries",
       "title": "Availability verifications by result",
-      "description": "Verifications of uploaded runs since the backend process started (ipfs_provider_discovery_duration_seconds_count, observability.md \u00a72.1): success, timeout (180 s), error, skipped (4 already running).",
+      "description": "Verifications of uploaded runs since the backend process started (ipfs_provider_discovery_duration_seconds_count, observability.md §2.1): success, timeout (180 s), error, skipped (4 already running).",
       "datasource": {
         "type": "prometheus",
-        "uid": "mimir"
+        "uid": "${metrics}"
       },
       "gridPos": {
         "x": 12,
-        "y": 37,
+        "y": 46,
         "w": 12,
         "h": 9
       },
@@ -548,12 +721,112 @@
           "refId": "A",
           "datasource": {
             "type": "prometheus",
-            "uid": "mimir"
+            "uid": "${metrics}"
           },
           "expr": "sum by (result) (ipfs_provider_discovery_duration_seconds_count)",
           "instant": false,
           "range": true,
           "legendFormat": "{{result}}"
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "type": "heatmap",
+      "title": "Execution duration distribution",
+      "description": "Whole request (code_execution_request_duration_seconds, observability.md §2.1), executions per duration bucket. Rejected requests are excluded.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${metrics}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 55,
+        "w": 12,
+        "h": 10
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "calculate": false,
+        "cellGap": 1,
+        "color": {
+          "mode": "scheme",
+          "scheme": "Purples",
+          "steps": 32,
+          "exponent": 0.5,
+          "fill": "dark-purple"
+        },
+        "filterValues": {
+          "le": 1e-09
+        },
+        "yAxis": {
+          "unit": "s",
+          "axisPlacement": "left"
+        },
+        "rowsFrame": {
+          "layout": "auto"
+        },
+        "tooltip": {
+          "mode": "single",
+          "yHistogram": false
+        },
+        "legend": {
+          "show": true
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${metrics}"
+          },
+          "expr": "sum by (le) (increase(code_execution_request_duration_seconds_bucket{status!=\"rejected\"}[$__rate_interval]))",
+          "format": "heatmap",
+          "instant": false,
+          "range": true,
+          "legendFormat": "{{le}}"
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "type": "logs",
+      "title": "Backend logs",
+      "description": "Structured logs of the backend, newest first. Source code, diagnostics and program output are never logged.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 55,
+        "w": 12,
+        "h": 10
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "enableLogDetails": true,
+        "sortOrder": "Descending",
+        "dedupStrategy": "none"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "{service_name=\"backend\"}",
+          "queryType": "range"
         }
       ]
     }

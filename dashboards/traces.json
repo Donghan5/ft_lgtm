@@ -11,15 +11,33 @@
     "to": "now"
   },
   "refresh": "10s",
+  "templating": {
+    "list": [
+      {
+        "name": "metrics",
+        "label": "Metrics source",
+        "type": "datasource",
+        "query": "prometheus",
+        "regex": "",
+        "refresh": 1,
+        "multi": false,
+        "includeAll": false,
+        "current": {
+          "text": "Mimir",
+          "value": "mimir"
+        }
+      }
+    ]
+  },
   "panels": [
     {
       "id": 1,
       "type": "timeseries",
       "title": "Execution duration over time",
-      "description": "Root span (POST /api/run) duration, p50 and p95 estimated from the histogram buckets of code_execution_request_duration, so a line can lie above the longest run. Points are exemplars: click one to open its trace. While there are no requests, the lines show the percentiles since the backend started.",
+      "description": "Root span (POST /api/run) duration, p50, p95 and p99 estimated from the histogram buckets of code_execution_request_duration, so a line can lie above the longest run. Points are exemplars: click one to open its trace. While there are no requests, the lines show the percentiles since the backend started.",
       "datasource": {
         "type": "prometheus",
-        "uid": "mimir"
+        "uid": "${metrics}"
       },
       "gridPos": {
         "x": 0,
@@ -65,6 +83,21 @@
                 }
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "p99"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
           }
         ]
       },
@@ -82,7 +115,7 @@
           "refId": "A",
           "datasource": {
             "type": "prometheus",
-            "uid": "mimir"
+            "uid": "${metrics}"
           },
           "expr": "(histogram_quantile(0.5, sum by (le) (rate(code_execution_request_duration_seconds_bucket{status!=\"rejected\"}[$__rate_interval]))) >= 0) or histogram_quantile(0.5, sum by (le) (code_execution_request_duration_seconds_bucket{status!=\"rejected\"}))",
           "legendFormat": "p50",
@@ -93,10 +126,21 @@
           "refId": "B",
           "datasource": {
             "type": "prometheus",
-            "uid": "mimir"
+            "uid": "${metrics}"
           },
           "expr": "(histogram_quantile(0.95, sum by (le) (rate(code_execution_request_duration_seconds_bucket{status!=\"rejected\"}[$__rate_interval]))) >= 0) or histogram_quantile(0.95, sum by (le) (code_execution_request_duration_seconds_bucket{status!=\"rejected\"}))",
           "legendFormat": "p95",
+          "range": true,
+          "exemplar": true
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${metrics}"
+          },
+          "expr": "(histogram_quantile(0.99, sum by (le) (rate(code_execution_request_duration_seconds_bucket{status!=\"rejected\"}[$__rate_interval]))) >= 0) or histogram_quantile(0.99, sum by (le) (code_execution_request_duration_seconds_bucket{status!=\"rejected\"}))",
+          "legendFormat": "p99",
           "range": true,
           "exemplar": true
         }
@@ -109,7 +153,7 @@
       "description": "Mean root span duration of admitted executions since the backend started (sum / count of code_execution_request_duration, status != rejected).",
       "datasource": {
         "type": "prometheus",
-        "uid": "mimir"
+        "uid": "${metrics}"
       },
       "gridPos": {
         "x": 16,
@@ -145,7 +189,7 @@
           "refId": "A",
           "datasource": {
             "type": "prometheus",
-            "uid": "mimir"
+            "uid": "${metrics}"
           },
           "instant": true,
           "range": false,
@@ -249,6 +293,162 @@
           "id": "limit",
           "options": {
             "limitField": 10
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true
+      }
+    },
+    {
+      "id": 5,
+      "type": "table",
+      "title": "Failed executions",
+      "description": "The 20 newest root spans of failed executions in the time range, from Tempo. The Trace column opens the span. Rejected requests are not executions. Exact up to 5000 failed executions in the range.",
+      "datasource": {
+        "type": "tempo",
+        "uid": "tempo"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 11
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "tempo",
+            "uid": "tempo"
+          },
+          "queryType": "traceql",
+          "query": "{ span:name = \"POST /api/run\" && span.run.outcome =~ \"compile_error|runtime_error|internal_error\" } | select(span.run.outcome, span.language)",
+          "limit": 5000,
+          "tableType": "spans"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "sortBy",
+          "options": {
+            "fields": {},
+            "sort": [
+              {
+                "field": "Start time",
+                "desc": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "limit",
+          "options": {
+            "limitField": 20
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Trace Service": true,
+              "Trace Name": true,
+              "Name": true
+            },
+            "indexByName": {
+              "Start time": 0,
+              "run.outcome": 1,
+              "language": 2,
+              "Duration": 3,
+              "Span ID": 4
+            },
+            "renameByName": {
+              "run.outcome": "Outcome",
+              "language": "Language",
+              "Span ID": "Trace"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true
+      }
+    },
+    {
+      "id": 6,
+      "type": "table",
+      "title": "Latest executions",
+      "description": "The 20 newest root spans in the time range, from Tempo. The Trace column opens the span. Exact up to 5000 executions in the range.",
+      "datasource": {
+        "type": "tempo",
+        "uid": "tempo"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 24,
+        "w": 12,
+        "h": 11
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "tempo",
+            "uid": "tempo"
+          },
+          "queryType": "traceql",
+          "query": "{ span:name = \"POST /api/run\" && span.run.outcome != \"invalid_request\" && span.run.outcome != \"busy\" } | select(span.run.outcome, span.language)",
+          "limit": 5000,
+          "tableType": "spans"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "sortBy",
+          "options": {
+            "fields": {},
+            "sort": [
+              {
+                "field": "Start time",
+                "desc": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "limit",
+          "options": {
+            "limitField": 20
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Trace Service": true,
+              "Trace Name": true,
+              "Name": true
+            },
+            "indexByName": {
+              "Start time": 0,
+              "run.outcome": 1,
+              "language": 2,
+              "Duration": 3,
+              "Span ID": 4
+            },
+            "renameByName": {
+              "run.outcome": "Outcome",
+              "language": "Language",
+              "Span ID": "Trace"
+            }
           }
         }
       ],

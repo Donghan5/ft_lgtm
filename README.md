@@ -13,9 +13,9 @@ Every request is instrumented with OpenTelemetry. The OpenTelemetry Collector se
 
 - **Loki**: logs, correlated with traces through the trace ID
 - **Grafana**: four provisioned dashboards. *Executions* shows successful, failed and total runs,
-  runs and duration by language, short URLs created and opened, and how long a new upload takes to become findable on
+  the success rate, runs per minute, runs and duration by language, the distribution of durations, the backend logs, short URLs created and opened, and how long a new upload takes to become findable on
   the public IPFS network (below). *Traces* shows duration
-  over time, the mean, the longest and the slowest runs, and its exemplars open the matching trace.
+  over time, the mean, the longest, the slowest, the failed and the latest runs, and its exemplars open the matching trace.
   *Infrastructure* shows node CPU and memory, container CPU and memory, Deployment replicas, pod and Deployment health,
   and container restarts. *Profiling* shows the CPU time, memory, allocations and hot functions of each run, with a link to
   its trace.

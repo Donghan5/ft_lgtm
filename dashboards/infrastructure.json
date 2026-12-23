@@ -11,6 +11,24 @@
     "to": "now"
   },
   "refresh": "30s",
+  "templating": {
+    "list": [
+      {
+        "name": "metrics",
+        "label": "Metrics source",
+        "type": "datasource",
+        "query": "prometheus",
+        "regex": "",
+        "refresh": 1,
+        "multi": false,
+        "includeAll": false,
+        "current": {
+          "text": "Mimir",
+          "value": "mimir"
+        }
+      }
+    ]
+  },
   "panels": [
     {
       "id": 1,
@@ -19,7 +37,7 @@
       "description": "Share of the node's CPU time not idle and of its memory not available (Node Exporter, host values).",
       "datasource": {
         "type": "prometheus",
-        "uid": "mimir"
+        "uid": "${metrics}"
       },
       "gridPos": {
         "x": 0,
@@ -58,7 +76,7 @@
           "refId": "A",
           "datasource": {
             "type": "prometheus",
-            "uid": "mimir"
+            "uid": "${metrics}"
           },
           "expr": "1 - avg by (node) (rate(node_cpu_seconds_total{mode=\"idle\"}[$__rate_interval]))",
           "instant": false,
@@ -69,7 +87,7 @@
           "refId": "B",
           "datasource": {
             "type": "prometheus",
-            "uid": "mimir"
+            "uid": "${metrics}"
           },
           "expr": "1 - sum by (node) (node_memory_MemAvailable_bytes) / sum by (node) (node_memory_MemTotal_bytes)",
           "instant": false,
@@ -85,7 +103,7 @@
       "description": "Pods by phase, running pods that are not Ready, and Deployments whose Available condition does not hold (kube-state-metrics).",
       "datasource": {
         "type": "prometheus",
-        "uid": "mimir"
+        "uid": "${metrics}"
       },
       "gridPos": {
         "x": 12,
@@ -184,7 +202,7 @@
           "refId": "A",
           "datasource": {
             "type": "prometheus",
-            "uid": "mimir"
+            "uid": "${metrics}"
           },
           "expr": "sum by (phase) (kube_pod_status_phase)",
           "instant": false,
@@ -195,7 +213,7 @@
           "refId": "B",
           "datasource": {
             "type": "prometheus",
-            "uid": "mimir"
+            "uid": "${metrics}"
           },
           "expr": "sum((1 - kube_pod_status_ready{condition=\"true\"}) * on (namespace, pod) group_left () (kube_pod_status_phase{phase=\"Running\"} == 1))",
           "instant": false,
@@ -206,7 +224,7 @@
           "refId": "C",
           "datasource": {
             "type": "prometheus",
-            "uid": "mimir"
+            "uid": "${metrics}"
           },
           "expr": "sum(1 - kube_deployment_status_condition{condition=\"Available\"})",
           "instant": false,
@@ -222,7 +240,7 @@
       "description": "CPU cores and memory working set per container (Kubelet / cAdvisor), at the end of the time range.",
       "datasource": {
         "type": "prometheus",
-        "uid": "mimir"
+        "uid": "${metrics}"
       },
       "gridPos": {
         "x": 0,
@@ -305,7 +323,7 @@
           "refId": "A",
           "datasource": {
             "type": "prometheus",
-            "uid": "mimir"
+            "uid": "${metrics}"
           },
           "expr": "sum by (namespace, pod, container) (rate(container_cpu_usage_seconds_total[1m]))",
           "instant": true,
@@ -316,7 +334,7 @@
           "refId": "B",
           "datasource": {
             "type": "prometheus",
-            "uid": "mimir"
+            "uid": "${metrics}"
           },
           "expr": "sum by (namespace, pod, container) (container_memory_working_set_bytes)",
           "instant": true,
@@ -332,7 +350,7 @@
       "description": "Replicas in the Deployment spec and replicas available (kube-state-metrics), at the end of the time range.",
       "datasource": {
         "type": "prometheus",
-        "uid": "mimir"
+        "uid": "${metrics}"
       },
       "gridPos": {
         "x": 12,
@@ -415,7 +433,7 @@
           "refId": "A",
           "datasource": {
             "type": "prometheus",
-            "uid": "mimir"
+            "uid": "${metrics}"
           },
           "expr": "sum by (namespace, deployment) (kube_deployment_spec_replicas)",
           "instant": true,
@@ -426,7 +444,7 @@
           "refId": "B",
           "datasource": {
             "type": "prometheus",
-            "uid": "mimir"
+            "uid": "${metrics}"
           },
           "expr": "sum by (namespace, deployment) (kube_deployment_status_replicas_available)",
           "instant": true,
@@ -442,7 +460,7 @@
       "description": "Container restarts since each pod started (kube-state-metrics), at the end of the time range.",
       "datasource": {
         "type": "prometheus",
-        "uid": "mimir"
+        "uid": "${metrics}"
       },
       "gridPos": {
         "x": 0,
@@ -509,7 +527,7 @@
           "refId": "A",
           "datasource": {
             "type": "prometheus",
-            "uid": "mimir"
+            "uid": "${metrics}"
           },
           "expr": "sum by (namespace, pod, container) (kube_pod_container_status_restarts_total)",
           "instant": true,
