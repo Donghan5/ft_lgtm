@@ -68,6 +68,30 @@ the public gateway link. If no short URL can be created, the run still succeeds 
 
 The design is documented in `docs/architecture/` (diagrams) and `docs/specifications/` (behaviour and decisions).
 
+### Architecture
+
+```mermaid
+flowchart LR
+    B[Browser] -->|HTTP| FE[nginx: React editor]
+    B -->|"POST /api/run, GET /s/:id"| API[Go backend]
+    API --> CO[Compiler process]
+    API --> SB[Wasmtime sandbox process]
+    API --> DB[(SQLite: short URLs)]
+    API -->|add and pin| IPFS[Kubo node]
+    API -.->|find providers| PEER[Verification peer]
+    API -->|OTLP| OC[OpenTelemetry Collector]
+    IPFS -->|spans| OC
+    OC --> LGTM[Loki, Tempo, Mimir] --> G[Grafana]
+```
+
+Diagram sources for the application, infrastructure and observability flows are in `docs/architecture/*.mmd`.
+
+### Team and contributions
+
+Two-person team project. My responsibilities (donghank): overall system architecture, backend, frontend
+application flow and UI modularization, observability integration and K3s deployment. Implementation was AI-assisted
+under our direction, as described in [AI usage](#ai-usage).
+
 ## Instructions
 
 Requirements on the host: VirtualBox and Vagrant. The VM uses 6 vCPUs, 8 GB of RAM and up to 31 GB of disk.
