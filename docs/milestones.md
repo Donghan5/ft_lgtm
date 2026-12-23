@@ -1,6 +1,6 @@
 # Milestones
 
-Status as of 2026-12-17. MS0-MS8 approved on 2026-12-11, MS9-MS14 on 2026-12-16.
+Status as of 2026-12-23. MS0-MS8 approved on 2026-12-11, MS9-MS14 on 2026-12-16.
 Completion criteria are owned by [`rules/testing.md`](../rules/testing.md) §4; manual results by
 [`validation.md`](validation.md). The prefix is MS because M1–M10 are manual checklist items.
 
@@ -21,7 +21,7 @@ Completion criteria are owned by [`rules/testing.md`](../rules/testing.md) §4; 
 | MS10 | Social Sharing (bonus) | A persistent short URL opens the IPFS directory of a run | Done (2026-12-17): merged into `main`; share panel checked in a browser by the human; one review finding carried over (§3) |
 | MS11 | Infrastructure Observability (bonus) | The five panels of `observability.md` §5.3 show live data | Done (2026-12-19): merged into `main` after two review cycles (Codex and Gemini); every gate passes on the development VM; MS11-M1–M5 pass (`validation.md` §1.1) |
 | MS12 | Deep IPFS Integration (bonus) | DI1-DI5 pass, then Kubo spans join the application trace | Done (2026-12-21): merged into `main` after two review cycles (Codex and Gemini); every gate passes on the development VM; MS12-M1–M5 pass (`validation.md` §1.2); cause of the 4 discovery timeouts of 2026-12-20 still open (§5.4, D3) |
-| MS13 | Performance Profiling (bonus) | PF1-PF6 pass | In progress (2026-12-22, `bonus/profiling`): PoC passed PF1–PF5 in the backend image, product implementation started (§6.1) |
+| MS13 | Performance Profiling (bonus) | PF1-PF6 pass | Merged into `main` (2026-12-23) after review; MS13-M1–M5 and PF1–PF6 pass (`validation.md` §1.3, §3); open: `make scan` on the merged tree (§6.1) |
 | MS14 | Pre-evaluation (TS8) | Fresh VM: TS8 and every included bonus pass on the submitted revision | Not started |
 
 MS2 so far: Makefile, install and deploy scripts, namespaces with default-deny ingress,
@@ -443,13 +443,15 @@ Status (2026-12-22):
   Accepted risk: losing the VM loses its short URLs, IPFS data and telemetry. Checking the school computers for an old
   VM copy or leftover PoC files is deferred to the next visit.
 - Step 3, MS13: the human approved an isolated PoC only (2026-12-22; about two weeks to the evaluation), without
-  Pyroscope and without a product change, on `bonus/profiling`. Results: `poc/profiling/RESULTS.md`.
+  Pyroscope and without a product change, on `bonus/profiling`. Results: `docs/poc/profiling.md`.
   Decision (human, 2026-12-22): implement it without Pyroscope. CPU time, peak linear memory and the hottest functions go
   into the existing traces; no flame graph. Pyroscope was refused for its risk, stopping after the PoC was refused too.
   Plan written by Codex, its decisions D1–D9 and the document changes approved by the human (2026-12-22), §6.1. The PoC
   passed PF1–PF5 in the backend image and the human approved the start of the product change (2026-12-22).
+- Step 4, MS14-A: waits for A1. The exact evaluation date and the included bonuses are not recorded yet.
 
-Next task: MS14-A, starting with A1, by the human (evaluation date and included bonuses).
+Next task: `make scan` on the school network, by Claude (§6.1); then MS14-A, starting with A1, by the human
+(evaluation date and included bonuses).
 
 ### MS12-D3 result (2026-12-21)
 
@@ -502,7 +504,7 @@ Plan written by Codex, approved by the human on 2026-12-22. Target: done by 2026
 | D6 | `backend/wasmtime-binding.sh` adds a minimal accessor to the installed copy of the pinned binding |
 | D7 | A profiling failure is a bounded status attribute and a warning log; the result, the success rate and the span status do not change |
 | D8 | PF1–PF6 pass in the isolated PoC before the product changes (TS21), then again in the product |
-| D9 | Memory allocation: allocation count and requested bytes counted inside the guest for C, Rust and AssemblyScript, without an added import, plus initial, peak and grown linear memory for every language. Go shows the linear memory only. `rules/testing.md` §6.2 changed accordingly. Codex advised the counters, Gemini the linear memory only; the experiment is in `poc/profiling/RESULTS.md` |
+| D9 | Memory allocation: allocation count and requested bytes counted inside the guest for C, Rust and AssemblyScript, without an added import, plus initial, peak and grown linear memory for every language. Go shows the linear memory only. `rules/testing.md` §6.2 changed accordingly. Codex advised the counters, Gemini the linear memory only; the experiment is in `docs/poc/profiling.md` |
 
 | Step | Owner | Task | Target |
 |---|---|---|---|
@@ -523,7 +525,27 @@ VM of the school computer, 2026-12-22: `make lint`, `test`, `test-integration`, 
 whole child process: -1.0 % to +4.1 % (only allocations: C +13.7 %, Rust +9.1 %, AssemblyScript +2.4 %).
 `test-integration` first failed twice: once with the VM disk on `/sgoinfre`, where synchronous writes took over 1 s (moved
 to `/goinfre`), once because a test program printed a number of lines that depends on the CPU speed (corrected).
-Open: MS13-M1–M5, the PoC removal and the review before the merge.
+
+VM of the human's laptop (D1), 2026-12-23, `25f4098` plus the uncommitted review fixes: `make lint`, `test`,
+`test-integration`, `deploy`, `check` (149 checks) and `check-failures` (42 checks) exit 0. Of `make scan`, only the manifest, secret,
+`govulncheck` and `npm audit` steps were run there, and pass. The overhead was not measured again. A development VM set up before this branch needs `make tools` once: the Wasmtime binding
+changed. The PoC is removed, its results are in `docs/poc/profiling.md`.
+
+Review (Codex two cycles, Gemini one). Applied: a profile without a thread is refused, the error of closing the profile pipe
+after a missed deadline is kept, a test read memory after `free`, the dashboard says that the allocation counts come from
+the guest, `observability.md` §3.4 names the call paths. Not applied:
+
+| Finding | Reason |
+|---|---|
+| Codex, high: a guest that loops in a WebAssembly start section loses its profile | Rejected: the compilers emit no start section (checked in C and AssemblyScript modules, 2026-12-23) |
+| Codex, med: a profile with an empty thread counts as complete | Deferred: Wasmtime writes the profile, not the guest |
+| Codex, med: a failure to close the profile pipe after a missed deadline is logged, not counted (`rules/clean-code.md` R6) | Deferred: for the human to decide |
+| Gemini, med: the import comparison test scans bytes instead of parsing the import section | Deferred: the import check of the product already refuses other modules |
+| Gemini: the Profiling dashboard in the observability diagram, outdated PNG files | Proposed for MS14-A; needs the human's approval |
+
+MS13-M1–M5 and PF1–PF6 of the product pass (`validation.md` §1.3, §3).
+Exception to TS6 (human, 2026-12-23): merged before the image steps of `make scan`, which download 2 to 3 GB and are
+planned on the school network. A finding is fixed on `main`. The **V** tags became C and I5 configured on the human's decision (2026-12-23).
 
 Out of scope: Pyroscope, flame graph, pprof, host profiling, a per-request switch, added imports, relaxed limits.
 Changed by the human on 2026-12-22: a Profiling dashboard (`observability.md` §5.4), and the call paths next to the ranking of

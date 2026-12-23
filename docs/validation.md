@@ -55,6 +55,21 @@ is the day of that report; the day of the test was not stated.
 | MS12-M4 | Click a point of the latency panel | The exemplar opens the verification trace | pass | 2026-12-21 |
 | MS12-M5 | Stop the verification peer (`kubectl -n app scale deploy/verification-peer --replicas=0`), run again, wait 3 minutes, scale back to 1 | The run succeeds with its CID and short URL; the verification is counted as `error` or `timeout`; the next run after the restore is counted as `success` | pass | 2026-12-21 |
 
+## 1.3 Manual checklist — Performance Profiling (bonus, MS13)
+
+Procedure: after `make check`, open the *Profiling* dashboard at `grafana.lgtm.local` (last 1 hour)
+(`docs/specifications/observability.md` §5.4, §7). Procedures and expected results proposed by the agent (2026-12-23).
+MS13-M1–M5 were recorded by the agent on the human's explicit delegation (2026-12-23) after the human reported that all of
+them had passed on a school computer on 2026-12-22, before the review fixes of 2026-12-23 (`docs/milestones.md` §6.1).
+
+| # | Check | Expected result | Result | Date |
+|---|---|---|---|---|
+| MS13-M1 | *Recent runs* | Runs in C, Rust, Go and AssemblyScript with CPU time, linear memory and, except for Go, allocations | pass | 2026-12-22 |
+| MS13-M2 | Run the C example *Infinite loop* in the editor, then look at *Hot paths of the runs with the most CPU time* | The run is listed with about 5 s of CPU time and a hot path that starts with `main` | pass | 2026-12-22 |
+| MS13-M3 | *Most memory* | At most ten runs, largest linear memory first, none above 10 MB | pass | 2026-12-22 |
+| MS13-M4 | Click the *Trace* column of a run | The `execution` span of that run opens and its `profile.*` attributes equal the row | pass | 2026-12-22 |
+| MS13-M5 | Run the C examples *Compilation error* and *12 MB of memory* in the editor | Both are reported as before; a run that never started has no profile and no row in the dashboard | pass | 2026-12-22 |
+
 ## 2. Gate runs
 
 | Gate | Scope | Result | Date | Notes |
@@ -72,7 +87,8 @@ delegation. The A2 row for Rust, Go and AssemblyScript was recorded by the agent
 after the human reviewed the PoC observations (2026-12-18). MS12 DI1–DI5 were recorded by the agent on the human's
 explicit delegation (2026-12-19); DI5 was measured on the development network only. The
 school-network verdict on DI4–DI5 was recorded the same way (2026-12-21). MS13 PF1–PF5 of the PoC were recorded by the agent on
-the human's explicit delegation; the human checked PF3 in Grafana (2026-12-22).
+the human's explicit delegation; the human checked PF3 in Grafana (2026-12-22). PF1–PF6 of the product were recorded the
+same way (2026-12-23).
 
 | Item | Specification | Result | Date |
 |---|---|---|---|
@@ -89,5 +105,5 @@ the human's explicit delegation; the human checked PF3 in Grafana (2026-12-22).
 | MS11 infrastructure metric sources C1–C6 (Node Exporter, kube-state-metrics, Kubelet/cAdvisor, Prometheus receiver, Mimir series, cost) | `infrastructure.md` §8, [`poc/infra-observability.md`](poc/infra-observability.md) | pass | 2026-12-18 |
 | Deep IPFS DI1–DI5 (Kubo v0.43.2; DI4–DI5 against the 2026-12-19 criteria, development network only) | `observability.md` §3.3, `rules/testing.md` §6.1, [`poc/deep-ipfs.md`](poc/deep-ipfs.md) | pass | 2026-12-19 |
 | Deep IPFS DI4–DI5 on the school network (Kubo v0.43.2, 5 of 5 CIDs within 180 s) | `observability.md` §3.3, `rules/testing.md` §6.1, [`poc/deep-ipfs.md`](poc/deep-ipfs.md) | pass | 2026-12-21 |
-| Profiling PF1–PF5 in the isolated PoC (backend image, four languages, school computer) | `observability.md` §7, `rules/testing.md` §6.2, `poc/profiling/RESULTS.md` | pass | 2026-12-22 |
-| Profiling PF1–PF6 in the product | `observability.md` §7, `rules/testing.md` §6.2 | not run | — |
+| Profiling PF1–PF5 in the isolated PoC (backend image, four languages, school computer) | `observability.md` §7, `rules/testing.md` §6.2, [`poc/profiling.md`](poc/profiling.md) | pass | 2026-12-22 |
+| Profiling PF1–PF6 in the product (PF5: overhead -1.0 % to +4.1 %, measured on the VM of the school computer on 2026-12-22, not measured again) | `observability.md` §7, `rules/testing.md` §6.2, `docs/milestones.md` §6.1 | pass | 2026-12-23 |

@@ -342,16 +342,16 @@ Status: C.
 
 ## 10. Profiling lifecycle (bonus)
 
-Design: **C** (human decision 2026-12-22, `docs/milestones.md` §6.1). Not a working capability until PF1–PF6 pass in the
-backend image and in the product ([`rules/testing.md` §6.2](../../rules/testing.md#62-performance-profiling-pinned-wasmtime-version)).
+Design: **C** (human decision 2026-12-22, `docs/milestones.md` §6.1). PF1–PF6 pass in the
+backend image and in the product (2026-12-23, [`rules/testing.md` §6.2](../../rules/testing.md#62-performance-profiling-pinned-wasmtime-version)).
 
 | Stage | Rule | Status |
 |---|---|---|
 | Enablement | Global setting of the backend, on unless `LGTM_PROFILING` is `off`. Off: no profiler, no counters in the module, the epoch trap of §5 | C |
-| Compilation | On: C, Rust and AssemblyScript modules get allocation counters, without an added import; function names are kept (Go: linked without `-s`) | C; toolchain changes **V**: `toolchains/c/allocations.c`, linked with `--wrap` into C and Rust; a copy of the AssemblyScript runtime with counters |
-| Collection | In the child process, during guest execution, every 10 ms. The epoch callback that samples also enforces the 5 s limit, and the parent's kill stays (§5, §6.1). Sampling stops once it has added 32 MB to the child's data segment or less than 32 MB of its limit is left (reserve: human decision 2026-12-22); the guest goes on | C; both values **V** in the backend image |
+| Compilation | On: C, Rust and AssemblyScript modules get allocation counters, without an added import; function names are kept (Go: linked without `-s`) | C, toolchain changes included (human decision 2026-12-23): `toolchains/c/allocations.c`, linked with `--wrap` into C and Rust; a copy of the AssemblyScript runtime with counters |
+| Collection | In the child process, during guest execution, every 10 ms. The epoch callback that samples also enforces the 5 s limit, and the parent's kill stays (§5, §6.1). Sampling stops once it has added 32 MB to the child's data segment or less than 32 MB of its limit is left (reserve: human decision 2026-12-22); the guest goes on | C, both values included (human decision 2026-12-23) |
 | Finalisation | After every outcome that the child reports: success, trap, time or output limit. A module refused at instantiation, an initialization timeout or a killed child has no profile; a child killed after the 5 s limit reports a lost one | C |
-| Transfer | The child returns the raw profile next to its report, through a bounded channel of its own. The parent parses it: parsing in the child exceeded its memory limit in the PoC. Bounds: 8 MiB, and 1 s after the report | C; bounds **V** |
+| Transfer | The child returns the raw profile next to its report, through a bounded channel of its own. The parent parses it: parsing in the child exceeded its memory limit in the PoC. Bounds: 8 MiB, and 1 s after the report | C, bounds included (human decision 2026-12-23) |
 | Export | As attributes of the execution span, before it ends ([observability.md §7](observability.md#7-profiling)); no profile is stored | C |
 | Failure | Profile discarded, status attribute and warning log. The result, the response, the execution counter and the status of the span do not change, also when the child fails after its report | C |
 
@@ -366,7 +366,7 @@ This table is the single source for profiling failure isolation.
 | A3 | `POST /api/run` schema and HTTP status mapping. Requirements from `DESIGN.md`: distinguish limit types (time, memory, output) and runtime exit code; stdout and stderr separately with a truncation flag; diagnostics in a form that does not preclude per-line editor markers | C: resolved → §3.2, §3.3 (2026-12-13) |
 | A4 | Slot count, verification bound, short ID length and retry limit (timeouts resolved → §6.1) | Slot count C: 4 (§6, 2026-12-13); short ID length and retry limit C: 10 characters, 3 retries (§9.1, 2026-12-16); verification bound C: at most 4 at once, never queued; 180 s each (§6.1, human decision 2026-12-19) |
 | A5 | Code identifier in traces for executions that never produce a CID | Resolved → [observability.md §3.4](observability.md#34-source-code-identification) |
-| A6 | Guest profiling feasibility and overhead within the 5 s / 10 MB limits. PoC on a school computer (2026-12-22, `poc/profiling/RESULTS.md`): the Go binding does not expose the guest profiler, its C API works through cgo; repeated in the backend image with the four languages, PF1–PF5 pass (2026-12-22); open until the product passes | **V** |
+| A6 | Guest profiling feasibility and overhead within the 5 s / 10 MB limits. PoC on a school computer (2026-12-22, `docs/poc/profiling.md`): the Go binding does not expose the guest profiler, its C API works through cgo; repeated in the backend image with the four languages, PF1–PF5 pass (2026-12-22) | C: resolved → feasible; PF1–PF6 pass in the product (§10, human decision 2026-12-23) |
 | A7 | Whether availability latency measured from the in-cluster peer reflects public-network propagation | C: resolved → the peer measures public provider discovery, not retrieval (§8.2) (human decision 2026-12-19, MS12 PoC `docs/poc/deep-ipfs.md`) |
 | A8 | How the Wasmtime Go bindings enforce the 10 kB output cap during writes | C: resolved → the host replaces `fd_write` with its own implementation, which counts bytes across stdout and stderr and traps beyond the cap (`poc/wasmtime-go/`, tested with 10 kB as 10,240 bytes; status approved 2026-12-11) |
 | A9 | Whether epoch interruption terminates a guest blocked in a host call; otherwise an outer wall-clock watchdog is required | C: resolved → epochs do not interrupt a blocked host call, but no tested call of the 14 imports allowed by [`rules/security.md`](../../rules/security.md) I1 blocked in the §5 configuration (stdin not inherited, `fd_write` replaced as in A8): every tested loop, 12 at a time included, ended within 5.3 s. No separate watchdog: the parent process kills a child that misses its deadline (§5). Re-test if I1, A8 or the stdin setting changes (`poc/wasmtime-go/`, not tested in the backend container; status approved 2026-12-11) |
