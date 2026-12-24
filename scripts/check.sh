@@ -99,6 +99,23 @@ language_telemetry_arrived() {
   return 1
 }
 
+# Swapped language labels show only when the languages have different numbers of runs, so a language that shares its
+# number with another one runs once more.
+run_counts_differ_by_language() {
+  local again language name file
+  for ((again = 1; again <= 10; again++)); do
+    language=$(runs_by_language | jq -r 'to_entries | group_by(.value) | map(select(length > 1)) | first | .[0].key // ""')
+    [[ -n $language ]] || return 0
+    for name in success "${LANGUAGE_TOURS[@]}"; do
+      file=$(source_file "$name") || return 1
+      [[ ${LANGUAGES[${file##*.}]} != "$language" ]] || break
+    done
+    cp "$file" "$work/again-$again.${file##*.}" || return 1
+    run_returns "again-$again" '.outcome == "success"' || return 1
+  done
+  return 1
+}
+
 check_languages() {
   local before=$1 name hashes
   hashes=$(source_hashes "${LANGUAGE_TOURS[@]}")
@@ -106,6 +123,7 @@ check_languages() {
     step "IPFS: ${name#example-} directory holds its source, stdout and stderr" gateway_holds_the_run "$name"
     step "short URL: ${name#example-} redirects to its directory" short_url_redirects "$name"
   done
+  step "every language has its own number of runs" run_counts_differ_by_language
   step "executions counted by language, traces and logs found for each" language_telemetry_arrived "$before" "$hashes"
   for name in "${LANGUAGE_TOURS[@]}"; do
     step "trace: ${name#example-} has every stage, source.hash and ipfs.cid" trace_matches "$name" \

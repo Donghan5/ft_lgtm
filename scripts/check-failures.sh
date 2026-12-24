@@ -1,10 +1,13 @@
 #!/bin/bash
 # make check-failures: stops one dependency at a time in the cluster, checks the specified behaviour through the ingress
-# and Grafana, and restores it (docs/milestones.md §4, F17 and F18; §5.4 for the verification peer). Run it after make check, never at the same time.
+# and Grafana, and restores it (docs/milestones.md §4, F17 and F18; §5.4 for the verification peer). Then it injects the
+# faults I1 to I5 of scripts/check/faults.sh. Run it after make check, never at the same time. Arguments name the
+# scenarios to run; the default is all of them.
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 source scripts/gate.sh
 source scripts/check/cluster.sh
+source scripts/check/faults.sh
 
 readonly STOP_TIMEOUT=90
 readonly RESTORE_TIMEOUT=180s
@@ -19,12 +22,12 @@ work=$(mktemp -d) || exit 1
 # The workload stopped now, as "<namespace> <deployment>".
 stopped=
 # A second signal must not end the restore, so the first one turns them off.
-trap 'trap "" HUP INT TERM; restore_stopped; delete_smoke_query; rm -rf "$work"' EXIT
+trap 'trap "" HUP INT TERM; undo_faults; restore_stopped; delete_smoke_query; rm -rf "$work"' EXIT
 trap 'trap "" HUP INT TERM; exit 1' HUP INT TERM
 
 # --- Stopping and restoring a workload ---
 
-# The manifests declare one replica for both, so restoring means one replica.
+# The manifests declare one replica for each of them, so restoring means one replica.
 has_one_replica() {
   [[ $(kube -n "$1" get deployment "$2" -o jsonpath='{.spec.replicas}/{.status.readyReplicas}') == 1/1 ]]
 }
@@ -84,12 +87,13 @@ counters() {
     "$work/telemetry.jsonl"
 }
 
-# The counter queries answered too: a query that failed leaves its counters out of counters.
+# The counter queries answered too: a query that failed leaves its counters out of counters. The baseline run was
+# executed, uploaded and given a short URL, so a counter without a series has not reached Mimir yet.
 counters_sampled_after() {
   jq -se --argjson since "$1" '(map(select(.kind == "sampled_at")) | first
     | (.body.data.result[0].value[1] // "0" | tonumber) > $since)
     and (map(select(.kind == "executions" or .kind == "uploads" or .kind == "short_urls")) | length == 3
-      and all(.body.status == "success"))' \
+      and all(.body.status == "success" and (.body.data.result | length > 0)))' \
     "$work/telemetry.jsonl" >/dev/null
 }
 
@@ -213,18 +217,39 @@ verification_peer_stopped() {
   step "verification peer restore: Ready" restore_stopped
 }
 
+# In this order: the last two replace the backend process, which starts its counters from 0 again.
+readonly SCENARIOS=(kubo_stopped collector_stopped verification_peer_stopped kubo_frozen short_url_store_sealed
+  mimir_stopped loki_stopped tempo_stopped backend_deleted backend_killed)
+
+nothing_is_injected() {
+  [[ -z $stopped$frozen_process$sealed_directory ]]
+}
+
+run_scenarios() {
+  local scenario failed_before
+  for scenario in "$@"; do
+    [[ " ${SCENARIOS[*]} " == *" $scenario "* ]] || { step "$scenario is a scenario" false; return; }
+  done
+  for scenario in "$@"; do
+    failed_before=$failures
+    "$scenario" || ((failures > failed_before)) || step "$scenario ran" false
+    nothing_is_injected || { step "$scenario is restored, so the next scenario can start" false; return; }
+  done
+}
+
 main() {
-  step "app/ipfs has its one replica Ready" has_one_replica app ipfs || finish
-  step "observability/collector has its one replica Ready" has_one_replica observability collector || finish
-  step "app/verification-peer has its one replica Ready" has_one_replica app verification-peer || finish
+  local workload
+  for workload in app/{backend,ipfs,verification-peer} observability/{collector,mimir,loki,tempo}; do
+    step "$workload has its one replica Ready" has_one_replica "${workload%/*}" "${workload#*/}" || finish
+  done
   SEARCH_START=$(date +%s)
   BACKEND_START=$(counter_window_start) || { step "read the backend container start time" false; finish; }
   wait_until_after "$BACKEND_START"
   name_run success baseline
   step "before any failure: a run succeeds" timed_run_returns baseline "$RUN_SUCCEEDS" || finish
   step "before any failure: its directory is on the gateway" gateway_holds_the_run baseline || finish
-  kubo_stopped && collector_stopped && verification_peer_stopped
+  run_scenarios "${@:-${SCENARIOS[@]}}"
   finish
 }
 
-main
+main "$@"

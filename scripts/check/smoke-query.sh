@@ -4,10 +4,12 @@
 # environment and is never printed.
 set -u
 grafana=http://grafana:3000
+# A data source named by UNAVAILABLE_SOURCE is not asked: the retries of every query would outlast the Job.
 # The network policy admitting a new pod can take a moment to apply, so a refused connection is retried. Errors go to
 # stderr, which the host keeps apart from the JSON lines. An HTTP error fails the query: its body need not be JSON, e.g.
 # Tempo's 404 for an exemplar whose trace was dropped while the Collector was down (observability.md §8).
 query() {
+  case "$*" in *"/uid/$UNAVAILABLE_SOURCE/"*) return 1 ;; esac
   curl -sSf --max-time 10 --retry 5 --retry-connrefused --retry-delay 2 -u "admin:$GRAFANA_PASSWORD" "$@"
 }
 for uid in mimir loki tempo; do
@@ -51,8 +53,10 @@ while IFS= read -r expr; do
   index=$((index + 1))
 done </scripts/panel-queries.txt
 
-printf '{"kind":"profiling_query","body":%s}\n' "$(query -H 'Content-Type: application/json' \
-  --data @/scripts/profiling-query.json "$grafana/api/ds/query" || echo null)"
+if [ "$UNAVAILABLE_SOURCE" != tempo ]; then
+  printf '{"kind":"profiling_query","body":%s}\n' "$(query -H 'Content-Type: application/json' \
+    --data @/scripts/profiling-query.json "$grafana/api/ds/query" || echo null)"
+fi
 
 print_trace() {
   printf '{"kind":"%s","hash":"%s","body":%s}\n' "$1" "$2" \
@@ -60,6 +64,13 @@ print_trace() {
 }
 # The trace found by a TraceQL query and its logs, printed under a key.
 print_signals() {
+  if [ "$UNAVAILABLE_SOURCE" = tempo ]; then
+    printf '{"kind":"source_logs","hash":"%s","body":%s}\n' "$1" \
+      "$(query -G "$grafana/api/datasources/proxy/uid/loki/loki/api/v1/query_range" --data-urlencode "limit=100" \
+        --data-urlencode "start=$SEARCH_START" --data-urlencode "end=$(($(date +%s) + 60))" \
+        --data-urlencode "query={service_name=\"backend\"} | source_hash=\"$1\"" || echo null)"
+    return
+  fi
   ids=$(query -G "$grafana/api/datasources/proxy/uid/tempo/api/search" --data-urlencode "limit=5" \
     --data-urlencode "start=$SEARCH_START" --data-urlencode "end=$(($(date +%s) + 60))" \
     --data-urlencode "q=$2" | grep -o '"traceID":"[0-9a-f]*"' | head -n 1 | cut -d '"' -f 4)

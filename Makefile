@@ -43,7 +43,7 @@ scan:
 check:
 	scripts/check.sh
 
-# Stops Kubo, then the Collector, and restores each. Run after check, on the development VM.
+# Injects one infrastructure fault at a time and restores it. Run after check, on the development VM.
 check-failures:
 	scripts/check-failures.sh
 

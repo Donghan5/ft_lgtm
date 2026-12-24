@@ -161,6 +161,7 @@ query_telemetry() {
   sed -e "s/SOURCE_HASHES_PLACEHOLDER/$hashes/" -e "s/SEARCH_START_PLACEHOLDER/$SEARCH_START/" \
     -e "s/BACKEND_START_PLACEHOLDER/$BACKEND_START/" -e "s/SHORT_ID_PLACEHOLDER/$RESOLVED_SHORT_ID/" \
     -e "s/VERIFIED_CID_PLACEHOLDER/${VERIFIED_CID:-}/" \
+    -e "s/UNAVAILABLE_SOURCE_PLACEHOLDER/${UNAVAILABLE_SOURCE:-}/" \
     scripts/check/smoke-job.yaml | kube apply -f - >/dev/null || return 1
   kube -n observability wait --for=condition=Complete --timeout=90s job/smoke-query >/dev/null || return 1
   kube -n observability logs job/smoke-query >"$work/smoke-query.log" || return 1
