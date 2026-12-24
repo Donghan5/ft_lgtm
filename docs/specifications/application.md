@@ -228,14 +228,15 @@ One sandbox configuration is shared by all languages. No capability is granted u
 | Slot | Bounded semaphore in the API server; acquisition wait per §6.1 (initial value: immediate rejection) | C; 4 slots (initial, 2026-12-13). Worst case per slot: 1 GiB compiler + 256 MB Wasm child. `RLIMIT_NPROC` counts every process and thread of the backend UID; with single-threaded linking the pod peaked at 61 tasks under 4 concurrent builds; the limit is 128 (§4, 2026-12-14) |
 | Busy | Timeout → "service busy" response; no slot held, no workspace created | C |
 | Workspace | Created after slot acquisition; holds source and build artifacts | C |
-| Cleanup | On every path after slot acquisition (compilation error, runtime error, IPFS failure, short URL success or failure): delete workspace and release slot **before** building the response | C |
+| Cleanup | On every path after slot acquisition (compilation error, runtime error, IPFS failure, short URL success or failure): delete workspace and release slot **before** building the response. A killed process cannot do so, so the backend deletes the workspaces left in its root when it starts (2026-12-25) | C |
 | Background work | Availability verification (§8.2, bonus) runs as a bounded background task outside the response path | C; independent of the execution slots: at most 4 at once, a fifth is not queued and is recorded as `skipped` (human decision 2026-12-19, `docs/milestones.md` §5.4) |
 | Replicas | Single backend replica; the semaphore is process-local | C — see [infrastructure.md §3](infrastructure.md#3-workloads) |
 
 ### 6.1 Timeouts
 
 Single source for timeout values. Status: **C (initial, 2026-12-09)** — initial values to be revised after measurement.
-Values are configuration with defaults, not hard-coded constants.
+The values are set in `backend/cmd/server/config.go` and passed to the packages as configuration; changing one needs a new
+build.
 
 | Timeout | Initial value | Purpose | On expiry |
 |---|---:|---|---|
@@ -246,14 +247,14 @@ Values are configuration with defaults, not hard-coded constants.
 | IPFS upload | 5 s | Bound external dependency latency | Partial success (upload failed) |
 | Short URL generation (bonus) | 1 s | Bound the whole stage, retries included (C, 2026-12-16) | Partial success (short URL unavailable) |
 | Short URL resolution (bonus) | 1 s | Bound the lookup of `GET /s/<short_id>` (C, 2026-12-16) | 503 (§9.3) |
-| HTTP request (`POST /api/run`) | 35 s | Bound the whole synchronous request | Internal error |
+| HTTP request (`POST /api/run`) | 35 s | Bound the whole synchronous request, reading the body included | Internal error |
 | Availability verification (bonus) | 180 s | Bound the asynchronous provider discovery (human decision 2026-12-19, MS12 PoC `docs/poc/deep-ipfs.md`) | Verification failure recorded |
 
 | Rule | Status |
 |---|---|
 | Sum of stage timeouts (15 + 5 + 5 + 5 s, plus 1 s with short URLs) stays below the HTTP request timeout | C |
 | Ingress, backend HTTP server write timeout and frontend request timeout must each exceed the HTTP request timeout. Each outer layer outlasts the inner one, so the most specific error reaches the user: request 35 s < server write 40 s < ingress 45 s < frontend 50 s | C; ingress 45 s (2026-12-12); server write 40 s and frontend 50 s (2026-12-13) |
-| Other backend HTTP server timeouts: `ReadHeaderTimeout` 5 s, `ReadTimeout` 10 s (512 KiB body), `IdleTimeout` 60 s. `WriteTimeout` does not cancel the handler; the 35 s request context does | C (initial, 2026-12-13) |
+| Other backend HTTP server timeouts: `ReadHeaderTimeout` 5 s, `ReadTimeout` 10 s (512 KiB body), `IdleTimeout` 60 s. `WriteTimeout` does not cancel the handler; the 35 s request context does. Shutdown: requests in progress get 35 s, are then cancelled and awaited for 3 s, and the telemetry flush gets 5 s, together below the 45 s termination grace period (2026-12-25) | C (initial, 2026-12-13) |
 | SQLite busy timeout for short URL generation: 250 ms | C (A11, 2026-12-16) |
 | Pins left on the IPFS node after an upload timeout | Left in place; the timeout is recorded (span error, counter, log) and listed as a residual risk ([`rules/security.md`](../../rules/security.md) §9). C (A12, 2026-12-13) |
 
@@ -294,7 +295,7 @@ public-gateway requirement is validated by the manual external check ([infrastru
 | Item | Specification | Status |
 |---|---|---|
 | Trigger | Bounded background task started only after the directory upload and pin succeeded | C |
-| Steps | Record start time → provider discovery via the independent peer, repeated until the IPFS node's peer ID is returned or the bound (§6.1) expires. No content retrieval: a fresh CID has no other holder, so retrieval needs a connection to the IPFS node | C (human decision 2026-12-19, MS12 PoC `docs/poc/deep-ipfs.md`) |
+| Steps | Record start time → provider discovery via the independent peer, repeated until the IPFS node's peer ID is returned or the bound (§6.1) expires; a failed query or lookup of the IPFS node's peer ID is repeated too. One query is bounded at 20 s and followed by a pause of 2 s. No content retrieval: a fresh CID has no other holder, so retrieval needs a connection to the IPFS node | C (human decision 2026-12-19, MS12 PoC `docs/poc/deep-ipfs.md`) |
 | Trace context | Propagated with each provider discovery RPC; telemetry in [observability.md §3](observability.md#3-traces) | C (human decision 2026-12-19, MS12 PoC `docs/poc/deep-ipfs.md`) |
 | Result | IPFS node found as provider before timeout (§6.1) → record provider discovery latency; timeout or failure → record verification failure | C (human decision 2026-12-19, MS12 PoC `docs/poc/deep-ipfs.md`) |
 | Isolation | Never changes the execution result or the API response | C |
@@ -318,7 +319,7 @@ upgrade repeats the check. Telemetry details: [observability.md §3.3](observabi
 | ID | Random short ID: 10 characters of Base62 (`0-9A-Za-z`, about 59.5 bits) from `crypto/rand` | C (2026-12-16) |
 | Persistence | SQLite table mapping short ID → full CID with a `UNIQUE` constraint on the short ID | C |
 | Collision | `UNIQUE` violation → regenerate while retries remain: 3 retries after the first attempt. Any other storage error fails at once | C (2026-12-16) |
-| Failure | Retries exhausted or storage error → short URL unavailable (partial success, §3.2) | C |
+| Failure | Retries exhausted, storage error, or an insertion that succeeds after the bound (§6.1; its mapping stays) → short URL unavailable (partial success, §3.2) | C |
 | Format | `lgtm.local/s/<short_id>` | C |
 | Repeated requests | No idempotency key or deduplication: each Run creates a new short ID, even for the same source | C (2026-12-13) |
 | Alongside the CID | The short URL is added next to the CID, never in its place: the response keeps `cid` and `ipfs_url`, and the page keeps the CID and both gateway links, so the redirect target (§9.3) can be checked against the CID shown | C (human decision 2026-12-15) |

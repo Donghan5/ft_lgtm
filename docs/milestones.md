@@ -1,6 +1,6 @@
 # Milestones
 
-Status as of 2026-12-23. MS0-MS8 approved on 2026-12-11, MS9-MS14 on 2026-12-16.
+Status as of 2026-12-25. MS0-MS8 approved on 2026-12-11, MS9-MS14 on 2026-12-16.
 Completion criteria are owned by [`rules/testing.md`](../rules/testing.md) §4; manual results by
 [`validation.md`](validation.md). The prefix is MS because M1–M10 are manual checklist items.
 
@@ -20,30 +20,30 @@ Completion criteria are owned by [`rules/testing.md`](../rules/testing.md) §4; 
 | MS9 | Polyglot Platform (bonus) | C, Rust, Go and AssemblyScript run under the same limits, each with examples and telemetry | Done (2026-12-17): merged into `main` after review; every gate passes on the development VM; one review finding carried over (§3) |
 | MS10 | Social Sharing (bonus) | A persistent short URL opens the IPFS directory of a run | Done (2026-12-17): merged into `main`; share panel checked in a browser by the human; one review finding carried over (§3) |
 | MS11 | Infrastructure Observability (bonus) | The five panels of `observability.md` §5.3 show live data | Done (2026-12-19): merged into `main` after two review cycles (Codex and Gemini); every gate passes on the development VM; MS11-M1–M5 pass (`validation.md` §1.1) |
-| MS12 | Deep IPFS Integration (bonus) | DI1-DI5 pass, then Kubo spans join the application trace | Done (2026-12-21): merged into `main` after two review cycles (Codex and Gemini); every gate passes on the development VM; MS12-M1–M5 pass (`validation.md` §1.2); cause of the 4 discovery timeouts of 2026-12-20 still open (§5.4, D3) |
+| MS12 | Deep IPFS Integration (bonus) | DI1-DI5 pass, then Kubo spans join the application trace | Done (2026-12-21): merged into `main` after two review cycles (Codex and Gemini); every gate passes on the development VM; MS12-M1–M5 pass (`validation.md` §1.2); cause of the 4 discovery timeouts of 2026-12-20 not determined, risk accepted (§6, MS12-D3) |
 | MS13 | Performance Profiling (bonus) | PF1-PF6 pass | Merged into `main` (2026-12-23) after review; MS13-M1–M5 and PF1–PF6 pass (`validation.md` §1.3, §3); open: `make scan` on the merged tree (§6.1) |
-| MS14 | Pre-evaluation (TS8) | Fresh VM: TS8 and every included bonus pass on the submitted revision | Not started |
+| MS14 | Pre-evaluation (TS8) | Fresh VM: TS8 and every included bonus pass on the submitted revision | In progress: MS14-A (§6) |
 
-MS2 so far: Makefile, install and deploy scripts, namespaces with default-deny ingress,
-hosts entries, `make check`, the gate targets and `.claude/settings.json`; parts without inputs yet report NOT
+MS2 notes (2026-12-12): Makefile, install and deploy scripts, namespaces with default-deny ingress,
+hosts entries, `make check`, the gate targets and `.claude/settings.json`; parts without inputs then reported NOT
 CONFIGURED. Images and Node.js approved 2026-12-12 (`infrastructure.md` §3.1). Frontend lint, Vitest, `npm audit` and the
-third-party image report are wired and run once their inputs exist.
+third-party image report were wired before their inputs existed.
 
-MS3 so far (2026-12-13, uncommitted): `backend/` with the core, the C compiler adapter, the wasm child runtime and
+MS3 notes (2026-12-13): `backend/` with the core, the C compiler adapter, the wasm child runtime and
 the HTTP handler; unit tests (L1) pass; `make test-integration` builds the `test` stage of `backend/Dockerfile` and the L2 tests pass
 there as UID 10050 (toolchain and wasm child inside the image); `make scan` passes on the backend image after the targeted package upgrade (§3).
 Decided 2026-12-13: Docker Engine as the image builder, single-threaded `wasm-ld`
 with `RLIMIT_NPROC` raised after an MS7 measurement, gosec G103 excluded for `landlock.go` only, workspace root `0700`
 (B3), host clock and randomness for guests, no idempotency key for short URLs.
 
-MS5 so far (2026-12-14): `frontend/` with the editor, Run, result panel and sharing links; Vitest (L1),
+MS5 notes (2026-12-14): `frontend/` with the editor, Run, result panel and sharing links; Vitest (L1),
 `make lint` with every TypeScript, ESLint, stylelint, Prettier and contrast check, the J1 wire-name contract test; the
 frontend image (`frontend/Dockerfile`, `nginx.conf`) serves the build as UID 101 on a read-only root with the S6
 headers. Checked through a temporary proxy with the backend image and the PoC Kubo: success (CID), compilation error,
 time limit, exit code and invalid request responses. Decided 2026-12-14: the editor is mounted in a shadow root so
 CodeMirror's styles pass `default-src 'self'` (S6 unchanged), busybox upgraded in the frontend runtime stage, public
 gateway `ipfs.orbitor.dev` (`DESIGN.md` §7), `@lezer/highlight` for the token-based highlight style, with the `--color-syntax-*` tokens of `DESIGN.md` §3. The shadow-root
-styling under the CSP passed a browser check (human, 2026-12-14). Open: the M7 result in `docs/validation.md`.
+styling under the CSP passed a browser check (human, 2026-12-14).
 
 ## 2. Decisions needed first
 
@@ -68,9 +68,10 @@ Runtime dependencies and base images also need approval before use (`AGENTS.md` 
 | Wasmtime must be pinned to 51.0.1: the bindings v51.0.0 ship two critical vulnerabilities (`poc/wasmtime-go/RESULTS.md` §6). Pinned by `backend/wasmtime-binding.sh`; `TestPatchedRuntimeIsLinked` checks the linked version | MS3 |
 | `LGTM_WORKSPACE_ROOT` must name a subdirectory of the workspace emptyDir, not its mount point: the backend refuses an existing root whose mode is not `0700`, and kubelet creates emptyDir mounts `0777` (`infrastructure.md` §5) | MS7 |
 | Frontend runtime image `nginx:1.30.9-alpine`: the 3 fixable HIGH (busybox) are fixed by upgrading only those packages in the runtime stage (2026-12-14, `infrastructure.md` §3.1); drop the upgrade when a newer stable base build is pinned | MS7 |
-| Review finding left after two cycles (Codex, 2026-12-17; deferred by the human): `make check` compares each language's execution delta with the runs posted, so two languages with the same number of runs still pass when their metric labels are swapped. The `language` attribute of every span is checked, which covers a mapping error in the pipeline but not one in the counter alone | MS9 |
-| Review finding left after two cycles (Codex, 2026-12-17; deferred by the human): `make check-failures` accepts an empty but successful `short_urls` query, and `sampled_at` leaves out a counter without a series. No series means no short URL was generated, so 0 is right, but a series that reaches Mimir later than the other counters is not waited for | MS10 |
 | Public gateway: `make check` confirms the run's CID on `ipfs.lgtm.local`; resolution from another network is M2 | MS8 |
+
+Resolved 2026-12-24, not yet run in the cluster: `make check` gives every language its own number of runs, so swapped
+metric labels fail (MS9); `make check-failures` waits until each counter has a series (MS10).
 
 Resolved 2026-12-14: trace context into the Kubo RPC request and the `ipfs.cid` span attribute, counted cleanup
 failures, `trace_id` required on `internal_error`, exemplars on both series (p50, p95) of the duration graph, the full
@@ -341,7 +342,7 @@ recorded on the human's delegation, `validation.md` §3); D3 not possible on thi
   skipped verification no longer breaks the span and log pairing of `make check`; the DI4 check selects the peer by role.
   Not applied: limiting the image cleanup of `make clean` (high, Codex), because the VM serves this project only and
   `make deploy` already does the same cleanup. Every gate exits 0 after the fixes.
-- D11: merged into `main` with the human's approval, D3 still open.
+- D11: merged into `main` with the human's approval; D3 was closed afterwards (§6).
 - The PoC namespace was removed.
 
 Conflicts to settle before the product changes (Codex, 2026-12-19): the smoke check requires the trace's span list to
@@ -434,7 +435,7 @@ Decisions still needed, in order, with Codex's recommendation:
 | 6 | Submission candidate | Fixed after every gate and the review pass |
 | 7 | Ready for the evaluation | After TS8 and every included bonus pass on the fresh VM |
 
-Status (2026-12-22):
+Status (2026-12-25):
 
 - Step 1, MS12-D3: done. Result, follow-up and accepted risk are below.
 - Step 2, development environment: closed. The development VM now runs from the local disk of the human's laptop, and
@@ -448,10 +449,14 @@ Status (2026-12-22):
   into the existing traces; no flame graph. Pyroscope was refused for its risk, stopping after the PoC was refused too.
   Plan written by Codex, its decisions D1–D9 and the document changes approved by the human (2026-12-22), §6.1. The PoC
   passed PF1–PF5 in the backend image and the human approved the start of the product change (2026-12-22).
-- Step 4, MS14-A: waits for A1. The exact evaluation date and the included bonuses are not recorded yet.
+- Step 4, MS14-A: in progress. A1: the evaluation is planned for about 2027-01-10 (human, 2026-12-23), the exact day is not
+  fixed; all five bonuses are included: MS9–MS13 (human, 2026-12-25).
 
-Next task: `make scan` on the school network, by Claude (§6.1); then MS14-A, starting with A1, by the human
-(evaluation date and included bonuses).
+Review before the tests (2026-12-25): documents compared with the code, one Codex and one Gemini review, `make lint` and
+`make test` with 0 failures. Committed to the branch before `make test-integration` and `make scan` (human exception to
+TS6, 2026-12-25); both must pass before the merge into `main`.
+
+Next task: `make test-integration`, `scan`, `deploy`, `check` and `check-failures` on the school network, by Claude (§6.2).
 
 ### MS12-D3 result (2026-12-21)
 
@@ -539,7 +544,7 @@ the guest, `observability.md` §3.4 names the call paths. Not applied:
 |---|---|
 | Codex, high: a guest that loops in a WebAssembly start section loses its profile | Rejected: the compilers emit no start section (checked in C and AssemblyScript modules, 2026-12-23) |
 | Codex, med: a profile with an empty thread counts as complete | Deferred: Wasmtime writes the profile, not the guest |
-| Codex, med: a failure to close the profile pipe after a missed deadline is logged, not counted (`rules/clean-code.md` R6) | Deferred: for the human to decide |
+| Codex, med: a failure to close the profile pipe after a missed deadline is logged, not counted (`rules/clean-code.md` R6) | Fixed (human decision, 2026-12-25): counted as `cleanup_failures{profile_pipe}`; a profile already read is kept |
 | Gemini, med: the import comparison test scans bytes instead of parsing the import section | Deferred: the import check of the product already refuses other modules |
 | Gemini: the Profiling dashboard in the observability diagram, outdated PNG files | Done (2026-12-23), §6.3 |
 

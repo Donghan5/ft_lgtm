@@ -43,7 +43,7 @@ are **P** (labels must come from the allowed set in §2.3). Instrument names and
 | Public provider discovery latency (content availability): `ipfs_provider_discovery_duration`, seconds | Histogram with exemplars | `result` (`success`, `timeout`, `error`, `skipped`) | p50 / p95 latency of successes, verifications by result (Deep IPFS bonus) | C; meaning (human decision 2026-12-19, MS12 PoC `docs/poc/deep-ipfs.md`) |
 | Execution slots in use | Up-down counter | — | Concurrency visibility | C |
 | IPFS uploads | Counter | `result` (`success`, `failure`, `timeout`) | Upload failures, which never change the execution outcome (§2.2) | C (2026-12-14) |
-| Cleanup failures | Counter `cleanup_failures` (`{failure}`) | `reason` (`workspace`, `kubo_response`, `short_url_store`, `verification_response`) | [`rules/clean-code.md`](../../rules/clean-code.md) R6: logged and counted; no panel | Implementation detail (2026-12-14) |
+| Cleanup failures | Counter `cleanup_failures` (`{failure}`) | `reason` (`workspace`, `kubo_response`, `short_url_store`, `verification_response`, `profile_pipe` (2026-12-25)) | [`rules/clean-code.md`](../../rules/clean-code.md) R6: logged and counted; no panel | Implementation detail (2026-12-14) |
 
 #### 2.1.1 Instrument names and units
 
@@ -225,8 +225,8 @@ Execution slots in use and execution rejections are defined metrics (§2.1) with
 
 | Panel | Requirement | Status |
 |---|---|---|
-| Duration over time | Data points open the trace via exemplars (§6.1) | C |
-| Slowest executions | Show the slowest executions; a trace link per entry is **P** | C |
+| Execution duration over time | Data points open the trace via exemplars (§6.1) | C |
+| Slowest executions | Show the slowest executions; one trace link per entry (C, human decision 2026-12-25) | C |
 | Mean execution duration | — | C |
 | Longest execution duration | — | C |
 
@@ -234,7 +234,7 @@ Sources (C, 2026-12-14); every panel measures the root span (§2.2):
 
 | Panel | Source |
 |---|---|
-| Duration over time | Mimir: p50 / p95 of `code_execution_request_duration`, with exemplars |
+| Execution duration over time | Mimir: p50 / p95 of `code_execution_request_duration`, with exemplars |
 | Mean execution duration | Mimir: `sum / count` of the same histogram, `status!="rejected"` |
 | Slowest executions | Tempo: TraceQL search of root spans sorted by duration, one trace link per row |
 | Longest execution duration | Tempo: the maximum duration of the same search, as one number; a histogram cannot give an exact maximum. Its trace is the first row of the slowest executions (C, 2026-12-15) |
@@ -267,7 +267,7 @@ does not hold; container usage, desired and available replicas, and restarts as 
 | Panel | Source |
 |---|---|
 | Recent runs | Tempo: TraceQL search of `execution` spans with a profile (§7), newest first: language, CPU time, hot functions, memory, allocations, and a link to the span |
-| Most CPU time | The same search, ten runs by `profile.cpu_time_us`, against the 5 s limit, with their hot call paths |
+| Hot paths of the runs with the most CPU time | The same search, ten runs by `profile.cpu_time_us`, against the 5 s limit, with their hot call paths |
 | Most memory | The same search, ten runs by `profile.memory.peak_bytes`, against the 10 MB limit |
 
 Status: C (human decision 2026-12-22). Exact up to 5000 executions in the time range, as in §5.2. `make check` sends the query

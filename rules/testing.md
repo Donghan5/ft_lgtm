@@ -38,7 +38,7 @@ says "CI", it means these targets until a CI pipeline exists (Deferred); a futur
 | `make test-integration` | `go test -tags=integration ./...` inside a build stage of the backend Dockerfile | L2 |
 | `make scan` | `govulncheck`, `npm audit --omit=dev`, Trivy image / misconfiguration / secret scan (thresholds: `rules/security.md` §7) | Security gate |
 | `make check` | Cluster smoke script and NetworkPolicy deny tests against the deployed cluster (§5) | L3 automated part |
-| `make check-failures` | Stops Kubo, then the Collector, in the deployed cluster; checks the specified behaviour and restores each ([`docs/milestones.md`](../docs/milestones.md) §4, 2026-12-16). Development VM only, after `make check` | L3 automated part |
+| `make check-failures` | Injects one infrastructure fault at a time in the deployed cluster: a stopped or frozen dependency, a short URL volume that refuses writes, a deleted or killed backend; checks the specified behaviour and restores each ([`docs/milestones.md`](../docs/milestones.md) §4, 2026-12-16; extended 2026-12-24). Development VM only, after `make check` | L3 automated part |
 
 | ID | When | Required targets | Level |
 |---|---|---|---|

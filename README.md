@@ -53,6 +53,13 @@ vagrant ssh -c 'id=$(sudo k3s kubectl -n app exec deploy/ipfs -- ipfs id) && gre
 
 The first check after a start also takes longer (about a minute in our tests).
 
+Other known limits:
+
+- Every successful run is pinned on the IPFS node and published for good. There is no unpinning and no rate limit, so
+  many runs can fill its storage; the source (64 KiB) and output (10 kB) limits bound each upload.
+- When an upload times out after Kubo has already pinned the directory, the pin stays although its CID is never shown.
+- Profiling costs a little time and memory, so a program just below the 5 s or 10 MB limit can exceed it with profiling on.
+
 Everything runs inside one VirtualBox VM on a k3s cluster. No cloud service is used; the only external connection is
 the IPFS node and the verification peer joining the public IPFS network.
 
@@ -79,7 +86,7 @@ make          # start the VM, then inside it: install packages, Docker Engine an
               # /etc/hosts, build and deploy; then on the host: show the Grafana login and open http://lgtm.local in
               # Firefox. It returns when Firefox closes
 make check    # smoke runs, telemetry and network policy checks against the cluster
-make check-failures   # after make check: stops Kubo, then the OpenTelemetry Collector, checks the behaviour and restores each
+make check-failures   # after make check: injects one infrastructure fault at a time, checks the behaviour and restores it
 make clean    # remove build output, build caches and unused Docker images in the VM; the cluster, its data and the installed tools stay
 make re       # make clean, then make: rebuild both images from scratch and deploy them
 ```
