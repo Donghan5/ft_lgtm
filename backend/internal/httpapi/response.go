@@ -79,7 +79,6 @@ func (c Config) responseFor(result run.Result) (int, runResponse) {
 	return http.StatusInternalServerError, internalErrorResponse()
 }
 
-// shareBodyOf returns nil for a run that was not uploaded.
 func (c Config) shareBodyOf(result run.Result) *shareBody {
 	if result.CID == "" {
 		return nil

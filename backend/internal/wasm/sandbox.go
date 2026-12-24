@@ -30,7 +30,6 @@ type Limits struct {
 	EpochTick   time.Duration
 }
 
-// ending is how a guest run ended, as reported by the child process.
 type ending int
 
 const (

@@ -75,7 +75,6 @@ func toolchainVariable(t *testing.T, name string) string {
 	return directory
 }
 
-// cCompiler returns the C strategy with another compile timeout.
 func (i integration) cCompiler(t *testing.T, timeout time.Duration) *compiler.Compiler {
 	t.Helper()
 	config := compilerConfig(i.env, i.env.toolchainDir)
@@ -94,7 +93,7 @@ func (i integration) pipeline(t *testing.T) *run.Pipeline {
 
 func (i integration) compilers(t *testing.T) map[run.Language]run.Compiler {
 	t.Helper()
-	compilers, err := newCompilers(i.env)
+	compilers, err := newCompilers(i.env, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

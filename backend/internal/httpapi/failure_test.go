@@ -3,7 +3,9 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"io"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -70,6 +72,30 @@ func TestRequestTimeoutIsAnInternalError(t *testing.T) {
 	})
 	handler := newHandlerWithTimeout(t, waiting, executes(run.Execution{}, nil), 10*time.Millisecond)
 	recorder := post(t, handler, jsonMediaType, `{"language":"c","source":""}`)
+	if recorder.Code != http.StatusInternalServerError {
+		t.Fatalf("status = %d, want 500", recorder.Code)
+	}
+}
+
+type slowBody struct {
+	io.Reader
+	delay time.Duration
+}
+
+func (b slowBody) Read(chunk []byte) (int, error) {
+	time.Sleep(b.delay)
+	return b.Reader.Read(chunk)
+}
+
+func TestRequestTimeoutIncludesTheBody(t *testing.T) {
+	handler := newHandlerWithTimeout(t, func(ctx context.Context, _ string, _ string) ([]byte, error) {
+		return helloModule, ctx.Err()
+	}, executes(run.Execution{}, nil), 20*time.Millisecond)
+	body := slowBody{strings.NewReader(`{"language":"c","source":""}`), 40 * time.Millisecond}
+	request := httptest.NewRequestWithContext(t.Context(), http.MethodPost, runPath, body)
+	request.Header.Set("Content-Type", jsonMediaType)
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, request)
 	if recorder.Code != http.StatusInternalServerError {
 		t.Fatalf("status = %d, want 500", recorder.Code)
 	}

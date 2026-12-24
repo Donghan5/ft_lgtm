@@ -24,7 +24,6 @@ func (b *cappedBuffer) Write(chunk []byte) (int, error) {
 	return len(chunk), nil
 }
 
-// Bytes returns the kept output, followed by a marker when output was discarded.
 func (b *cappedBuffer) Bytes() []byte {
 	if b.overflowed {
 		return append(b.data[:len(b.data):len(b.data)], "\n[output truncated]\n"...)

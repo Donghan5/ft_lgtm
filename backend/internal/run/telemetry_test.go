@@ -18,7 +18,6 @@ import (
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 )
 
-// observed is a pipeline with in-memory telemetry.
 type observed struct {
 	pipeline *Pipeline
 	spans    *tracetest.InMemoryExporter

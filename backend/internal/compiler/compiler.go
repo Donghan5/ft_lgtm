@@ -5,6 +5,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"time"
@@ -33,6 +35,10 @@ type Config struct {
 	WaitDelay         time.Duration
 	// Profiling keeps function names in the module and counts allocations (application.md §10).
 	Profiling bool
+	// OnCleanupFailure counts a workspace that fails to close (rules/clean-code.md R6); nil counts nothing.
+	OnCleanupFailure func(context.Context)
+	// Logger records such a failure; nil discards the record.
+	Logger *slog.Logger
 }
 
 // strategy is what differs between languages: fixed names, fixed argv and a fixed environment (B1-B3).
@@ -57,6 +63,9 @@ func newCompiler(config Config, language strategy) (*Compiler, error) {
 	if !filepath.IsAbs(config.ToolchainDir) {
 		return nil, fmt.Errorf("toolchain directory must be absolute: %q", config.ToolchainDir)
 	}
+	if config.Logger == nil {
+		config.Logger = slog.New(slog.DiscardHandler)
+	}
 	return &Compiler{config: config, strategy: language}, nil
 }
 
@@ -66,7 +75,7 @@ func (c *Compiler) SourceName() string {
 }
 
 // Compile writes the source into the workspace, runs the steps of the language on it, and returns the module.
-func (c *Compiler) Compile(ctx context.Context, workspace string, source string) (module []byte, err error) {
+func (c *Compiler) Compile(ctx context.Context, workspace string, source string) ([]byte, error) {
 	steps, err := c.strategy.steps(workspace)
 	if err != nil {
 		return nil, err
@@ -75,7 +84,7 @@ func (c *Compiler) Compile(ctx context.Context, workspace string, source string)
 	if err != nil {
 		return nil, fmt.Errorf("open workspace: %w", err)
 	}
-	defer closeRoot(root, &err)
+	defer c.closeWorkspace(ctx, root)
 	if err := root.WriteFile(c.strategy.sourceFile, []byte(source), sourceMode); err != nil {
 		return nil, fmt.Errorf("write source: %w", err)
 	}
@@ -86,16 +95,20 @@ func (c *Compiler) Compile(ctx context.Context, workspace string, source string)
 			return nil, err
 		}
 	}
-	module, err = root.ReadFile(moduleFile)
+	module, err := root.ReadFile(moduleFile)
 	if err != nil {
 		return nil, fmt.Errorf("read module: %w", err)
 	}
 	return module, nil
 }
 
-func closeRoot(root *os.Root, err *error) {
-	if closeErr := root.Close(); closeErr != nil {
-		*err = errors.Join(*err, fmt.Errorf("close workspace: %w", closeErr))
+// closeWorkspace logs a close failure: the compilation result is already decided (rules/clean-code.md R6).
+func (c *Compiler) closeWorkspace(ctx context.Context, workspace io.Closer) {
+	if err := workspace.Close(); err != nil {
+		c.config.Logger.WarnContext(ctx, "workspace not closed", slog.String("error", err.Error()))
+		if c.config.OnCleanupFailure != nil {
+			c.config.OnCleanupFailure(ctx)
+		}
 	}
 }
 

@@ -16,7 +16,16 @@ func waitsForContext(ctx context.Context, _ int) error {
 	return ctx.Err()
 }
 
-// takenUntil reports a collision for every attempt before the given one.
+func succeedsLate(ctx context.Context, _ int) error {
+	<-ctx.Done()
+	return nil
+}
+
+func collidesLate(ctx context.Context, _ int) error {
+	<-ctx.Done()
+	return ErrShortIDTaken
+}
+
 func takenUntil(attempt int) func(context.Context, int) error {
 	return func(_ context.Context, current int) error {
 		if current < attempt {
@@ -73,6 +82,8 @@ func TestShortURLFailuresAreAPartialSuccess(t *testing.T) {
 		"retries exhausted": {takenUntil(99), 4, generationCollision},
 		"storage error":     {fails, 1, generationError},
 		"timeout":           {waitsForContext, 1, generationTimeout},
+		"late success":      {succeedsLate, 1, generationTimeout},
+		"late collision":    {collidesLate, 1, generationTimeout},
 	}
 	for name, test := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -197,5 +208,27 @@ func TestClassifyKeepsShortURLFailuresPartial(t *testing.T) {
 	result, err := classify(&ShortURLError{CID: testCID, Err: &UploadError{Err: errors.New("x")}})
 	if err != nil || result.Warning != WarningShortURLUnavailable || result.CID != testCID {
 		t.Fatalf("classify() = %+v, %v", result, err)
+	}
+}
+
+func TestLateLookupsAreAnError(t *testing.T) {
+	for name, late := range map[string]struct {
+		cid string
+		err error
+	}{
+		"found":   {testCID, nil},
+		"unknown": {"", ErrShortIDUnknown},
+	} {
+		t.Run(name, func(t *testing.T) {
+			store := &fakeStore{lookup: func(ctx context.Context) (string, error) {
+				<-ctx.Done()
+				return late.cid, late.err
+			}}
+			pipeline := newSharingPipeline(t, Config{ShortURLTimeout: 10 * time.Millisecond}, sharingPorts(store))
+			cid, result, err := pipeline.ResolveShortURL(t.Context(), "0123456789")
+			if cid != "" || result != ResolutionError || !errors.Is(err, context.DeadlineExceeded) {
+				t.Fatalf("ResolveShortURL() = %q, %q, %v; want the deadline as an error", cid, result, err)
+			}
+		})
 	}
 }

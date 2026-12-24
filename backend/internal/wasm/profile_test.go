@@ -1,9 +1,13 @@
 package wasm
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"math"
+	"os"
 	"reflect"
 	"slices"
 	"strings"
@@ -71,7 +75,6 @@ func TestHotFunctionsRejectBrokenProfiles(t *testing.T) {
 	}
 }
 
-// chainProfile has one sample at the end of a call chain through the named functions.
 func chainProfile(t *testing.T, names ...string) string {
 	t.Helper()
 	indices, callers := make([]int, len(names)), make([]*int, len(names))
@@ -197,13 +200,34 @@ func TestSampleMemoryLeavesTheGuestItsReserve(t *testing.T) {
 	}
 }
 
-func TestStuckProfileKeepsTheCloseError(t *testing.T) {
-	errClose := errors.New("close failed")
-	profile := NewRuntime(Config{ProfileBytes: 1}).stuckProfile(errClose)
-	if profile == nil || !errors.Is(profile.Err, errExecutionStuck) || !errors.Is(profile.Err, errClose) {
-		t.Fatalf("got %+v; want the missed deadline and the close error", profile)
+func TestStuckRunLosesItsProfile(t *testing.T) {
+	profile := NewRuntime(Config{ProfileBytes: 1}).stuckProfile()
+	if profile == nil || !errors.Is(profile.Err, errExecutionStuck) {
+		t.Fatalf("got %+v, want the missed deadline", profile)
 	}
-	if NewRuntime(Config{}).stuckProfile(errClose) != nil {
-		t.Fatal("profile without profiling")
+	if NewRuntime(Config{}).stuckProfile() != nil {
+		t.Fatal("a profile was reported although profiling is off")
+	}
+}
+
+func TestProfilePipeCloseFailureIsLoggedAndCounted(t *testing.T) {
+	reader, writer, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := errors.Join(reader.Close(), writer.Close()); err != nil {
+		t.Fatal(err)
+	}
+	var log bytes.Buffer
+	failures := 0
+	config := Config{Logger: slog.New(slog.NewTextHandler(&log, nil)),
+		OnCleanupFailure: func(context.Context) { failures++ }}
+	NewRuntime(config).closeProfile(t.Context(), &childProcess{profile: reader})
+	if failures != 1 || !strings.Contains(log.String(), "profile pipe not closed") {
+		t.Fatalf("%d failures counted, log %q; want one of each", failures, log.String())
+	}
+	NewRuntime(config).closeProfile(t.Context(), &childProcess{})
+	if failures != 1 {
+		t.Fatalf("%d failures counted without a pipe", failures)
 	}
 }

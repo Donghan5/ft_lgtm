@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -18,7 +20,7 @@ import (
 
 const (
 	workspaceRootMode = 0o700
-	workspacePattern  = "ws-"
+	workspacePrefix   = "ws-"
 	stdoutFile        = "stdout.txt"
 	stderrFile        = "stderr.txt"
 )
@@ -106,7 +108,7 @@ func New(config Config, ports Ports, telemetry Telemetry, logger *slog.Logger) (
 		return nil, err
 	}
 	background, stopBackground := context.WithCancel(context.Background())
-	return &Pipeline{
+	pipeline := &Pipeline{
 		metrics:   metrics,
 		config:    config,
 		compilers: ports.Compilers,
@@ -120,7 +122,27 @@ func New(config Config, ports Ports, telemetry Telemetry, logger *slog.Logger) (
 		verifications:  make(chan struct{}, config.VerificationLimit),
 		background:     background,
 		stopBackground: stopBackground,
-	}, nil
+	}
+	if err := pipeline.removeLeftWorkspaces(background); err != nil {
+		stopBackground()
+		return nil, err
+	}
+	return pipeline, nil
+}
+
+// removeLeftWorkspaces deletes the workspaces of a killed process: the emptyDir outlives its container, and exceeding
+// its size limit evicts the pod (infrastructure.md §5). No other process uses the root.
+func (p *Pipeline) removeLeftWorkspaces(ctx context.Context) error {
+	entries, err := os.ReadDir(p.config.WorkspaceRoot)
+	if err != nil {
+		return fmt.Errorf("find left workspaces: %w", err)
+	}
+	for _, entry := range entries {
+		if entry.IsDir() && strings.HasPrefix(entry.Name(), workspacePrefix) {
+			p.removeWorkspace(ctx, filepath.Join(p.config.WorkspaceRoot, entry.Name()))
+		}
+	}
+	return nil
 }
 
 func (c Config) validate(verifier Verifier) error {
@@ -166,16 +188,13 @@ func (p *Pipeline) Run(ctx context.Context, request Request) (Result, error) {
 		return classify(err)
 	}
 	defer release()
-	status := executionFailure
-	defer func() { p.countExecution(ctx, request.Language, status) }()
-	return p.runAdmitted(ctx, compiler, request, &status)
+	return p.runAdmitted(ctx, compiler, request)
 }
 
-// runAdmitted sets status to success once the execution has succeeded.
-func (p *Pipeline) runAdmitted(ctx context.Context, compiler Compiler, request Request, status *string) (Result,
-	error) {
-	workspace, err := os.MkdirTemp(p.config.WorkspaceRoot, workspacePattern)
+func (p *Pipeline) runAdmitted(ctx context.Context, compiler Compiler, request Request) (Result, error) {
+	workspace, err := os.MkdirTemp(p.config.WorkspaceRoot, workspacePrefix)
 	if err != nil {
+		p.countExecution(ctx, request.Language, executionFailure)
 		return Result{}, fmt.Errorf("create workspace: %w", err)
 	}
 	defer p.removeWorkspace(ctx, workspace)
@@ -183,15 +202,10 @@ func (p *Pipeline) runAdmitted(ctx context.Context, compiler Compiler, request R
 		attribute.String(AttributeSourceHash, sourceHash(request.Source)),
 		attribute.String(AttributeLanguage, string(request.Language)),
 	}
-	module, err := p.compile(ctx, code, compiler, workspace, request.Source)
+	execution, err := p.compileAndExecute(ctx, code, compiler, workspace, request)
 	if err != nil {
 		return classify(err)
 	}
-	execution, err := p.execute(ctx, code, module)
-	if err != nil {
-		return classify(err)
-	}
-	*status = executionSuccess
 	cid, err := p.upload(ctx, code, []File{
 		{Name: compiler.SourceName(), Data: []byte(request.Source)},
 		{Name: stdoutFile, Data: execution.Stdout},
@@ -207,6 +221,23 @@ func (p *Pipeline) runAdmitted(ctx context.Context, compiler Compiler, request R
 	return Result{Outcome: OutcomeSuccess, Execution: execution, CID: cid, ShortID: shortID}, nil
 }
 
+// compileAndExecute counts the execution, a panic as a failure.
+func (p *Pipeline) compileAndExecute(ctx context.Context, code []attribute.KeyValue, compiler Compiler, workspace string,
+	request Request) (Execution, error) {
+	status := executionFailure
+	defer func() { p.countExecution(ctx, request.Language, status) }()
+	module, err := p.compile(ctx, code, compiler, workspace, request.Source)
+	if err != nil {
+		return Execution{}, err
+	}
+	execution, err := p.execute(ctx, code, module)
+	if err != nil {
+		return Execution{}, err
+	}
+	status = executionSuccess
+	return execution, nil
+}
+
 // sourceHash identifies the executed code in telemetry without recording it (observability.md §3.4).
 func sourceHash(source string) string {
 	sum := sha256.Sum256([]byte(source))
@@ -215,18 +246,20 @@ func sourceHash(source string) string {
 
 // upload shares the directory of a successful run. A failure, or a CID that arrives after the upload deadline, is an
 // *UploadError; a pin that Kubo completes after the deadline is left in place (A12). The request deadline is not an
-// upload failure and stays an internal error.
+// upload failure and stays an internal error. Every upload is counted once, a panic as a failure.
 func (p *Pipeline) upload(ctx context.Context, code []attribute.KeyValue, files []File, execution Execution) (string,
 	error) {
 	ctx, stage := p.startStage(ctx, SpanIPFSUpload, code)
 	defer stage.end()
 	upload, cancel := context.WithTimeout(ctx, p.config.UploadTimeout)
 	defer cancel()
+	result := uploadFailure
+	defer func() { p.countUpload(ctx, result) }()
 	cid, err := p.uploader.Upload(upload, files)
 	if err == nil && ctx.Err() == nil {
 		err = upload.Err()
 	}
-	p.countUpload(ctx, errors.Join(err, ctx.Err()))
+	result = uploadResult(errors.Join(err, ctx.Err()))
 	if err == nil && ctx.Err() == nil {
 		stage.span.SetAttributes(attribute.String(AttributeCID, cid))
 		p.endStage(ctx, stage, nil, slog.String(AttributeCID, cid))

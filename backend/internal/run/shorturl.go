@@ -77,19 +77,24 @@ func (p *Pipeline) createShortURL(ctx context.Context, code []attribute.KeyValue
 	return "", err
 }
 
-// insertShortID tries new short IDs while they are taken and retries remain. It returns the number of collisions.
+// insertShortID tries new short IDs while they are taken, retries remain and ctx has not ended. It returns the number of
+// collisions. An insertion that succeeds after the end of ctx is a failure, and its mapping stays.
 func (p *Pipeline) insertShortID(ctx context.Context, cid string) (string, int, error) {
 	for collisions := 0; ; {
 		shortID := newShortID()
 		err := p.shortURLs.Insert(ctx, shortID, cid)
-		if err == nil {
+		ended := ctx.Err()
+		if err == nil && ended == nil {
 			return shortID, collisions, nil
 		}
-		if !errors.Is(err, ErrShortIDTaken) {
-			return "", collisions, fmt.Errorf("insert short ID: %w", err)
+		taken := errors.Is(err, ErrShortIDTaken)
+		if taken {
+			collisions++
 		}
-		collisions++
-		if collisions > p.config.ShortIDRetries {
+		if ended != nil {
+			return "", collisions, fmt.Errorf("insert short ID: %w", errors.Join(err, ended))
+		}
+		if !taken || collisions > p.config.ShortIDRetries {
 			return "", collisions, fmt.Errorf("insert short ID: %w", err)
 		}
 	}
@@ -155,6 +160,9 @@ func (p *Pipeline) lookupShortID(ctx context.Context, shortID string) (string, R
 	ctx, cancel := context.WithTimeout(ctx, p.config.ShortURLTimeout)
 	defer cancel()
 	cid, err := p.shortURLs.Lookup(ctx, shortID)
+	if ended := ctx.Err(); ended != nil {
+		return "", ResolutionError, fmt.Errorf("look up short ID: %w", errors.Join(err, ended))
+	}
 	if errors.Is(err, ErrShortIDUnknown) {
 		return "", ResolutionNotFound, nil
 	}

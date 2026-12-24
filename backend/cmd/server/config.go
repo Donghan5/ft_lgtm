@@ -1,8 +1,10 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"slices"
 	"time"
@@ -47,6 +49,8 @@ const (
 	writeTimeout      = 40 * time.Second
 	idleTimeout       = 60 * time.Second
 	shutdownTimeout   = requestTimeout
+	// With shutdownTimeout and shutdownFlush it stays below terminationGracePeriodSeconds of k8s/app/backend.yaml.
+	cancelledRequestTimeout = 3 * time.Second
 
 	guestMemoryBytes = 10 * mebibyte
 	guestOutputBytes = 10 * kibibyte
@@ -80,7 +84,6 @@ type environment struct {
 	profiling         bool
 }
 
-// readProfiling returns the global profiling setting: on unless LGTM_PROFILING is "off" (application.md §10).
 func readProfiling() (bool, error) {
 	switch setting := os.Getenv("LGTM_PROFILING"); setting {
 	case "", "on":
@@ -153,17 +156,21 @@ func compilerConfig(env environment, toolchainDir string) compiler.Config {
 	}
 }
 
-// newCompilers creates the strategy of every guest language; the keys are the values of the request's language field
-// (application.md §3.3).
-func newCompilers(env environment) (map[run.Language]run.Compiler, error) {
+func newCompilers(env environment, onCleanupFailure func(context.Context),
+	logger *slog.Logger) (map[run.Language]run.Compiler, error) {
 	linkCommand, err := os.ReadFile(env.linkCommandFile)
 	if err != nil {
 		return nil, fmt.Errorf("read link command: %w", err)
 	}
-	c, cErr := compiler.NewC(compilerConfig(env, env.toolchainDir), string(linkCommand))
-	rust, rustErr := compiler.NewRust(compilerConfig(env, env.rustDir))
-	golang, goErr := compiler.NewGo(compilerConfig(env, env.goDir))
-	assemblyScript, assemblyScriptErr := compiler.NewAssemblyScript(compilerConfig(env, env.assemblyScriptDir))
+	config := func(toolchainDir string) compiler.Config {
+		config := compilerConfig(env, toolchainDir)
+		config.OnCleanupFailure, config.Logger = onCleanupFailure, logger
+		return config
+	}
+	c, cErr := compiler.NewC(config(env.toolchainDir), string(linkCommand))
+	rust, rustErr := compiler.NewRust(config(env.rustDir))
+	golang, goErr := compiler.NewGo(config(env.goDir))
+	assemblyScript, assemblyScriptErr := compiler.NewAssemblyScript(config(env.assemblyScriptDir))
 	if err := errors.Join(cErr, rustErr, goErr, assemblyScriptErr); err != nil {
 		return nil, fmt.Errorf("configure compilers: %w", err)
 	}

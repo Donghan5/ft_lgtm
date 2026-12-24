@@ -51,6 +51,7 @@ const (
 	// CleanupVerificationResponse is a verification peer response that failed to close.
 	CleanupVerificationResponse CleanupResource = "verification_response"
 	CleanupShortURLStore        CleanupResource = "short_url_store"
+	CleanupProfilePipe          CleanupResource = "profile_pipe"
 )
 
 const (
@@ -167,20 +168,22 @@ func rejectionReason(err error) RejectionReason {
 	return ReasonInvalidRequest
 }
 
-// countExecution increments code_executions once per admitted execution (observability.md §2.2).
 func (p *Pipeline) countExecution(ctx context.Context, language Language, status string) {
 	p.metrics.executions.Add(ctx, 1, metric.WithAttributes(
 		attribute.String(AttributeLanguage, string(language)), attribute.String(attributeStatus, status)))
 }
 
-func (p *Pipeline) countUpload(ctx context.Context, err error) {
-	result := uploadSuccess
+func uploadResult(err error) string {
 	switch {
 	case errors.Is(err, context.DeadlineExceeded):
-		result = uploadTimeout
+		return uploadTimeout
 	case err != nil:
-		result = uploadFailure
+		return uploadFailure
 	}
+	return uploadSuccess
+}
+
+func (p *Pipeline) countUpload(ctx context.Context, result string) {
 	p.metrics.uploads.Add(ctx, 1, metric.WithAttributes(attribute.String(attributeResult, result)))
 }
 

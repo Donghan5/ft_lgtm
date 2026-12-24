@@ -108,8 +108,26 @@ func TestDiscoverNeedsTheNodeID(t *testing.T) {
 	peer := newTestPeer(t, func(http.ResponseWriter, *http.Request) {
 		t.Error("queried without the node's peer ID")
 	}, func(context.Context) (string, error) { return "", errNoNode })
-	if err := peer.Discover(t.Context(), testCID); !errors.Is(err, errNoNode) {
-		t.Fatalf("Discover() = %v; want %v", err, errNoNode)
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
+	defer cancel()
+	if err := peer.Discover(ctx, testCID); !errors.Is(err, errNoNode) || !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("Discover() = %v; want %v and the deadline", err, errNoNode)
+	}
+}
+
+func TestDiscoverRetriesTheNodeID(t *testing.T) {
+	calls := 0
+	peer := newTestPeer(t, func(w http.ResponseWriter, _ *http.Request) {
+		writeBody(t, w, event(providerEvent, testNode))
+	}, func(context.Context) (string, error) {
+		calls++
+		if calls < 3 {
+			return "", errNoNode
+		}
+		return testNode, nil
+	})
+	if err := peer.Discover(t.Context(), testCID); err != nil || calls != 3 {
+		t.Fatalf("Discover() = %v after %d node ID lookups; want nil after 3", err, calls)
 	}
 }
 

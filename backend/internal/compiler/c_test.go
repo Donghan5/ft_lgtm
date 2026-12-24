@@ -1,7 +1,10 @@
 package compiler
 
 import (
+	"bytes"
+	"context"
 	"errors"
+	"log/slog"
 	"slices"
 	"strings"
 	"testing"
@@ -81,11 +84,30 @@ func TestDiagnosticsHaveNoHostPaths(t *testing.T) {
 
 func TestCrashMarkers(t *testing.T) {
 	crashed := "PLEASE submit a bug report to https://github.com/llvm/llvm-project/issues/\nStack dump:\n0. Program arguments: /opt/wasi-sdk/bin/clang"
-	if !hasCrashMarker([]byte(crashed)) {
+	if !cCrashed([]byte(crashed)) {
 		t.Fatal("clang crash output not recognised")
 	}
-	if hasCrashMarker([]byte("main.c:1:1: error: unknown type name 'x'\n")) {
-		t.Fatal("ordinary error taken for a crash")
+	for _, line := range []string{"LLVM ERROR: out of memory",
+		"clang: error: unable to execute command: Segmentation fault",
+		"/opt/wasi-sdk/bin/clang-23: error: clang frontend command failed with exit code 139"} {
+		if !cCrashed([]byte("main.c:1:1: warning: x\n" + line + "\n")) {
+			t.Errorf("%q not recognised as a crash", line)
+		}
+	}
+	for _, ordinary := range []string{
+		"main.c:1:1: error: unknown type name 'x'\n",
+		"main.c:2:21: error: use of undeclared identifier 'x'\n    2 |   puts(\"Stack dump:\"); x;\n",
+		"main.c:1:2: error: unable to execute command\n    1 | #error unable to execute command\n",
+		"main.c:1:2: error: LLVM ERROR: PLEASE submit a bug report\n",
+		"LLVM ERROR:1:2: error: file named by #line\n",
+		"Stack dump:1:2: error: file named by #line\n",
+		"PLEASE submit a bug report:1:2: error: file named by #line\n",
+		"LLVM ERROR: example:1:2: error: file named by #line\n",
+		"PLEASE submit a bug report to example:1:2: fatal error: file named by #line\n",
+	} {
+		if cCrashed([]byte(ordinary)) {
+			t.Errorf("ordinary error taken for a crash: %q", ordinary)
+		}
 	}
 }
 
@@ -155,5 +177,22 @@ func TestCrashesAreToldFromErrors(t *testing.T) {
 				t.Fatalf("crashed = %v, want %v", got, test.crashed)
 			}
 		})
+	}
+}
+
+type failingCloser struct{}
+
+func (failingCloser) Close() error { return errors.New("injected") }
+
+func TestWorkspaceCloseFailureIsLoggedAndCounted(t *testing.T) {
+	failures, logs := 0, &bytes.Buffer{}
+	compiler, err := NewRust(Config{ToolchainDir: testToolchain, Logger: slog.New(slog.NewTextHandler(logs, nil)),
+		OnCleanupFailure: func(context.Context) { failures++ }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	compiler.closeWorkspace(t.Context(), failingCloser{})
+	if failures != 1 || !strings.Contains(logs.String(), "workspace not closed") {
+		t.Fatalf("%d failures counted, logs %q; want 1 and a record", failures, logs)
 	}
 }

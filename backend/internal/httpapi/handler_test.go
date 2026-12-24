@@ -34,7 +34,6 @@ func (f fakeCompiler) SourceName() string { return "main.c" }
 
 const testShortID = "0123456789"
 
-// fakeStore answers every lookup with one CID and records the short IDs it was asked for.
 type fakeStore struct {
 	insertErr error
 	cid       string
@@ -155,6 +154,13 @@ func TestRejectsInvalidRequests(t *testing.T) {
 		{"no content type", http.MethodPost, "", `{"language":"c","source":""}`, http.StatusUnsupportedMediaType},
 		{"body cap", http.MethodPost, jsonMediaType, `{"language":"c","source":"` + strings.Repeat("a", 600) + `"}`,
 			http.StatusRequestEntityTooLarge},
+		{"malformed over the body cap", http.MethodPost, jsonMediaType, "!" + strings.Repeat("a", 600),
+			http.StatusRequestEntityTooLarge},
+		{"field in another case", http.MethodPost, jsonMediaType, `{"language":"rust","Language":"c","source":""}`,
+			http.StatusBadRequest},
+		{"only another case", http.MethodPost, jsonMediaType, `{"LANGUAGE":"c","source":""}`, http.StatusBadRequest},
+		{"null field", http.MethodPost, jsonMediaType, `{"language":"c","source":null}`, http.StatusBadRequest},
+		{"null body", http.MethodPost, jsonMediaType, `null`, http.StatusBadRequest},
 		{"malformed", http.MethodPost, jsonMediaType, `{"language":`, http.StatusBadRequest},
 		{"unknown field", http.MethodPost, jsonMediaType, `{"language":"c","source":"","flags":"-O0"}`, http.StatusBadRequest},
 		{"missing source", http.MethodPost, jsonMediaType, `{"language":"c"}`, http.StatusBadRequest},

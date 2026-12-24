@@ -8,10 +8,12 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"ft_lgtm/backend/internal/compiler"
 	"ft_lgtm/backend/internal/httpapi"
@@ -105,9 +107,9 @@ func serve(logger *slog.Logger) (err error) {
 	if err != nil {
 		return err
 	}
-	// After listen: the server takes no more requests, so no verification starts once Close has begun.
+	// After listen, which ends every request: no verification starts once Close has begun.
 	defer pipeline.Close()
-	return listen(ctx, server)
+	return listen(ctx, server, shutdownTimeout)
 }
 
 // openShortURLs never fails: without the store only short URLs are unavailable, and the store opens its file again on
@@ -124,19 +126,23 @@ func openShortURLs(ctx context.Context, env environment, telemetry *telemetry) *
 	return store
 }
 
-// listen serves until a shutdown signal cancels ctx, then lets the requests in progress finish.
-func listen(ctx context.Context, server *http.Server) error {
+// listen serves until ctx ends and gives the requests in progress the time finish. It cancels those still running and
+// waits for them too, because its caller closes what they use.
+func listen(ctx context.Context, server *http.Server, finish time.Duration) error {
+	requests, cancelRequests := context.WithCancel(context.WithoutCancel(ctx))
+	defer cancelRequests()
+	server.BaseContext = func(net.Listener) context.Context { return requests }
 	served := make(chan error, 1)
 	go func() { served <- server.ListenAndServe() }()
 	select {
 	case err := <-served:
-		return fmt.Errorf("listen: %w", err)
+		cancelRequests()
+		return errors.Join(fmt.Errorf("listen: %w", err), awaitRequests(ctx, server, cancelledRequestTimeout))
 	case <-ctx.Done():
 	}
-	shutdown, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)
-	defer cancel()
-	if err := server.Shutdown(shutdown); err != nil {
-		return fmt.Errorf("shutdown: %w", err)
+	if err := awaitRequests(ctx, server, finish); err != nil {
+		cancelRequests()
+		return errors.Join(err, awaitRequests(ctx, server, cancelledRequestTimeout))
 	}
 	if err := <-served; !errors.Is(err, http.ErrServerClosed) {
 		return fmt.Errorf("listen: %w", err)
@@ -144,14 +150,23 @@ func listen(ctx context.Context, server *http.Server) error {
 	return nil
 }
 
+func awaitRequests(ctx context.Context, server *http.Server, timeout time.Duration) error {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), timeout)
+	defer cancel()
+	if err := server.Shutdown(ctx); err != nil {
+		return fmt.Errorf("shutdown: %w", err)
+	}
+	return nil
+}
+
 func newServer(env environment, shortURLs run.ShortURLStore, telemetry *telemetry) (*http.Server, *run.Pipeline,
 	error) {
-	logger := telemetry.logger
-	compilers, err := newCompilers(env)
+	logger, cleanup := telemetry.logger, telemetry.run.CleanupFailures
+	compilers, err := newCompilers(env,
+		func(ctx context.Context) { cleanup.Count(ctx, run.CleanupWorkspace) }, logger)
 	if err != nil {
 		return nil, nil, err
 	}
-	cleanup := telemetry.run.CleanupFailures
 	uploader, err := ipfs.NewKubo(env.ipfsRPCURL,
 		func(ctx context.Context) { cleanup.Count(ctx, run.CleanupKuboResponse) }, logger)
 	if err != nil {
@@ -163,9 +178,12 @@ func newServer(env environment, shortURLs run.ShortURLStore, telemetry *telemetr
 	if err != nil {
 		return nil, nil, err
 	}
+	runtime := runtimeConfig(env)
+	runtime.OnCleanupFailure = func(ctx context.Context) { cleanup.Count(ctx, run.CleanupProfilePipe) }
+	runtime.Logger = logger
 	ports := run.Ports{
 		Compilers: compilers,
-		Runtime:   wasm.NewRuntime(runtimeConfig(env)),
+		Runtime:   wasm.NewRuntime(runtime),
 		Uploader:  uploader,
 		ShortURLs: shortURLs,
 		Verifier:  verifier,

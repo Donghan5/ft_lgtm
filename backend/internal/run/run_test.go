@@ -2,6 +2,7 @@ package run
 
 import (
 	"context"
+	"errors"
 	"io"
 	"log/slog"
 	"os"
@@ -33,7 +34,6 @@ func (f fakeUploader) Upload(ctx context.Context, files []File) (string, error) 
 
 const testCID = "bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi"
 
-// fakeStore keeps mappings in memory. insert, when set, decides an insertion before it is stored.
 type fakeStore struct {
 	mu       sync.Mutex
 	mappings map[string]string
@@ -191,5 +191,39 @@ func TestRunRejectsBeforeTakingASlot(t *testing.T) {
 	result, err := pipeline.Run(t.Context(), Request{Language: "c", Source: "1234"})
 	if err != nil || result.Outcome != OutcomeSuccess {
 		t.Fatalf("Run(source at the limit) = %v, %v; want success", result.Outcome, err)
+	}
+}
+
+// TestNewRemovesTheWorkspacesOfAKilledProcess: a killed backend runs no cleanup, and its volume outlives the container.
+// The root is a literal path, so "[1]" matches no other directory.
+func TestNewRemovesTheWorkspacesOfAKilledProcess(t *testing.T) {
+	parent := t.TempDir()
+	root, other := filepath.Join(parent, "jobs[1]"), filepath.Join(parent, "jobs1", "ws-other")
+	if err := errors.Join(os.Mkdir(root, workspaceRootMode), os.MkdirAll(other, workspaceRootMode)); err != nil {
+		t.Fatal(err)
+	}
+	left, err := os.MkdirTemp(root, workspacePrefix)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(left, "main.c"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	pipeline := newTestPipeline(t, Config{WorkspaceRoot: root}, compiles(helloModule()), executes(Execution{}, nil))
+	requireNoWorkspace(t, pipeline)
+	if _, err := os.Stat(other); err != nil {
+		t.Fatalf("a directory outside the root was removed: %v", err)
+	}
+}
+
+func TestNewKeepsAFileInTheWorkspaceRoot(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "workspaces")
+	file := filepath.Join(root, workspacePrefix+"notes")
+	if err := errors.Join(os.Mkdir(root, workspaceRootMode), os.WriteFile(file, []byte("x"), 0o600)); err != nil {
+		t.Fatal(err)
+	}
+	newTestPipeline(t, Config{WorkspaceRoot: root}, compiles(helloModule()), executes(Execution{}, nil))
+	if _, err := os.Stat(file); err != nil {
+		t.Fatalf("a file that is no workspace was removed: %v", err)
 	}
 }

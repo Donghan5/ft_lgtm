@@ -2,6 +2,7 @@ package run
 
 import (
 	"errors"
+	"math"
 	"strings"
 	"testing"
 )
@@ -89,5 +90,16 @@ func TestCheckImportsRejectsMalformedModules(t *testing.T) {
 				t.Fatalf("checkImports() = %v, want *CompileError", err)
 			}
 		})
+	}
+}
+
+func TestULEB128Holds32Bits(t *testing.T) {
+	largest := moduleReader{data: []byte{0xff, 0xff, 0xff, 0xff, 0x0f}}
+	if value, err := largest.uleb128(); value != math.MaxUint32 || err != nil {
+		t.Fatalf("uleb128() = %d, %v; want %d", value, err, uint32(math.MaxUint32))
+	}
+	tooLarge := moduleReader{data: []byte{0x80, 0x80, 0x80, 0x80, 0x10}}
+	if value, err := tooLarge.uleb128(); !errors.Is(err, errMalformedSection) {
+		t.Fatalf("uleb128() = %d, %v; want a malformed section", value, err)
 	}
 }

@@ -26,7 +26,6 @@ const (
 	handledNet = unix.LANDLOCK_ACCESS_NET_BIND_TCP | unix.LANDLOCK_ACCESS_NET_CONNECT_TCP
 )
 
-// pathRule grants Access beneath Path.
 type pathRule struct {
 	Path   string
 	Access uint64

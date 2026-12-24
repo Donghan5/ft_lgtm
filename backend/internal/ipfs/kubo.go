@@ -114,7 +114,6 @@ func (k *Kubo) Upload(ctx context.Context, files []run.File) (string, error) {
 		return "", fmt.Errorf("build add request: %w", err)
 	}
 	request.Header.Set("Content-Type", contentType)
-	// W3C trace context for the upload RPC (observability.md §3.3).
 	propagation.TraceContext{}.Inject(ctx, propagation.HeaderCarrier(request.Header))
 	response, err := k.client.Do(request)
 	if err != nil {
@@ -172,7 +171,6 @@ func directoryBody(files []run.File) (*bytes.Buffer, string, error) {
 	return &body, writer.FormDataContentType(), nil
 }
 
-// directoryCID returns the CID of the wrapping directory from a well-formed add response.
 func directoryCID(response []byte) (string, error) {
 	entries, err := addEntries(response)
 	if err != nil {
@@ -197,7 +195,6 @@ func directoryCID(response []byte) (string, error) {
 	return cid, nil
 }
 
-// addEntries decodes every newline-delimited add entry; each must name a file and its CID.
 func addEntries(response []byte) ([]addEntry, error) {
 	decoder := json.NewDecoder(bytes.NewReader(response))
 	var entries []addEntry

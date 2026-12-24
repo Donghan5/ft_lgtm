@@ -64,12 +64,17 @@ type handler struct {
 	duration metric.Float64Histogram
 }
 
-// reply is a decided response with the labels its telemetry needs.
 type reply struct {
 	status   int
 	body     runResponse
 	language string
 }
+
+// The field names of runRequest.
+const (
+	fieldLanguage = "language"
+	fieldSource   = "source"
+)
 
 // runRequest is the POST /api/run body. Pointers tell a missing field from an empty one.
 type runRequest struct {
@@ -153,6 +158,8 @@ func (h *handler) recovering(ctx context.Context, serve func()) {
 }
 
 func (h *handler) serveRun(ctx context.Context, w http.ResponseWriter, r *http.Request) reply {
+	ctx, cancel := context.WithTimeout(ctx, h.config.RequestTimeout)
+	defer cancel()
 	rejected := func(status int, reason run.RejectionReason) reply {
 		h.pipeline.CountRejection(ctx, reason)
 		return reply{status: status, body: invalidRequestResponse(), language: otherLanguage}
@@ -174,8 +181,6 @@ func (h *handler) serveRun(ctx context.Context, w http.ResponseWriter, r *http.R
 	if h.pipeline.Supports(request.Language) {
 		language = string(request.Language)
 	}
-	ctx, cancel := context.WithTimeout(ctx, h.config.RequestTimeout)
-	defer cancel()
 	result, err := h.pipeline.Run(ctx, request)
 	if err != nil {
 		h.logger.ErrorContext(ctx, "run failed", slog.String("error_kind", run.ErrorKind(err)),
@@ -205,35 +210,38 @@ func isJSON(contentType string) bool {
 // decodeRunRequest validates the form of the body (rules/clean-architecture.md §4) and returns http.StatusOK, or the
 // status of the invalid request: 413 above the body cap, otherwise 400.
 func decodeRunRequest(w http.ResponseWriter, r *http.Request, limit int64) (run.Request, int) {
-	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit))
-	decoder.DisallowUnknownFields()
-	var body runRequest
-	err := decoder.Decode(&body)
-	if err == nil {
-		err = expectEnd(decoder)
-	}
+	content, err := io.ReadAll(http.MaxBytesReader(w, r.Body, limit))
 	var tooLarge *http.MaxBytesError
 	if errors.As(err, &tooLarge) {
 		return run.Request{}, http.StatusRequestEntityTooLarge
 	}
+	if err != nil {
+		return run.Request{}, http.StatusBadRequest
+	}
+	body, err := parseRunRequest(content)
 	if err != nil || body.Language == nil || body.Source == nil {
 		return run.Request{}, http.StatusBadRequest
 	}
 	return run.Request{Language: run.Language(*body.Language), Source: *body.Source}, http.StatusOK
 }
 
-var errTrailingData = errors.New("data after the JSON object")
-
-func expectEnd(decoder *json.Decoder) error {
-	_, err := decoder.Token()
-	if errors.Is(err, io.EOF) {
-		return nil
+// parseRunRequest compares the field names itself: encoding/json also accepts them in another case.
+func parseRunRequest(content []byte) (runRequest, error) {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(content, &fields); err != nil {
+		return runRequest{}, err
 	}
-	if err != nil {
-		return err
+	for name := range fields {
+		if name != fieldLanguage && name != fieldSource {
+			return runRequest{}, errUnknownField
+		}
 	}
-	return errTrailingData
+	var body runRequest
+	err := json.Unmarshal(content, &body)
+	return body, err
 }
+
+var errUnknownField = errors.New("unknown field")
 
 func (h *handler) write(ctx context.Context, w http.ResponseWriter, status int, response runResponse) {
 	header := w.Header()

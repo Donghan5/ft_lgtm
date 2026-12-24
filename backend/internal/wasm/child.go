@@ -91,7 +91,6 @@ func sendProfile(profiler *guestProfiler) (err error) {
 	return profiler.writeProfile(output)
 }
 
-// restrictProcess disables core dumps and caps the child's data segment (application.md §5: child process memory).
 func restrictProcess(dataBytes uint64) error {
 	if _, _, errno := syscall.RawSyscall(syscall.SYS_PRCTL, syscall.PR_SET_DUMPABLE, 0, 0); errno != 0 {
 		return fmt.Errorf("disable core dumps: %w", errno)

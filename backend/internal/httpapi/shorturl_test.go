@@ -155,6 +155,19 @@ func TestAPanicDuringAGenerationIsCounted(t *testing.T) {
 	}
 }
 
+func TestAPanicDuringAnUploadIsCounted(t *testing.T) {
+	ports := sharingPorts(&fakeStore{})
+	ports.Uploader = fakeUploader(func(context.Context, []run.File) (string, error) { panic("SECRET") })
+	o := newObservedHandlerWithPorts(t, ports)
+	recorder := post(t, o.handler, jsonMediaType, `{"language":"c","source":"int main;"}`)
+	if recorder.Code != http.StatusInternalServerError || strings.Contains(recorder.Body.String(), "SECRET") {
+		t.Errorf("got %d %s; want 500", recorder.Code, recorder.Body)
+	}
+	if got := o.metricLabels(t); !slices.Contains(got, "ipfs_uploads result=failure") {
+		t.Errorf("metric attributes = %q, want an upload failure", got)
+	}
+}
+
 func TestAPanicDuringAResolutionIs503(t *testing.T) {
 	o := newObservedHandlerWithPorts(t, sharingPorts(&panickingStore{}))
 	recorder := request(t, o.handler, http.MethodGet, "/s/"+testShortID)

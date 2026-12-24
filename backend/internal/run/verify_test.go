@@ -43,7 +43,6 @@ func newVerifyingPipeline(t *testing.T, config Config, verifier Verifier) observ
 	return o
 }
 
-// discoveries returns the observation count of ipfs_provider_discovery_duration by result.
 func (o observed) discoveries(t *testing.T) map[string]uint64 {
 	t.Helper()
 	var data metricdata.ResourceMetrics
@@ -224,7 +223,6 @@ func TestVerificationLogs(t *testing.T) {
 	}
 }
 
-// logRecords returns the log records whose field key has the given value.
 func logRecords(t *testing.T, o observed, key, value string) []map[string]any {
 	t.Helper()
 	var records []map[string]any

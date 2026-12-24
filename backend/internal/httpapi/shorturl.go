@@ -24,7 +24,6 @@ const (
 	SpanShortURL = "GET " + shortURLRoute
 )
 
-// resolution is a decided answer to GET /s/<short_id>.
 type resolution struct {
 	cid    string
 	result run.ResolutionResult

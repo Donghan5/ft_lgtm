@@ -11,17 +11,14 @@ import (
 	"time"
 )
 
-// selfExecutable re-executes the backend binary as the helper (rules/security.md B4).
 const selfExecutable = "/proc/self/exe"
 
-// stepConfig is how compiler steps are started.
 type stepConfig struct {
 	Environment []string
 	OutputLimit int
 	WaitDelay   time.Duration
 }
 
-// stepStatus is how a compiler step ended.
 type stepStatus struct {
 	exitCode int
 	signaled bool

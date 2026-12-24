@@ -7,7 +7,6 @@ const (
 	trapNoEntryPoint = "missing_entry_point"
 )
 
-// trapName maps a Wasmtime trap code to the fixed trap kind returned in run.trap (application.md §3.3).
 func trapName(code wasmtime.TrapCode) string {
 	names := map[wasmtime.TrapCode]string{
 		wasmtime.StackOverflow:          "stack_overflow",

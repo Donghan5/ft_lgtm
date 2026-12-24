@@ -110,7 +110,6 @@ func (o observedHandler) durations(t *testing.T) map[string]uint64 {
 	return counts
 }
 
-// executions returns the execution counter by status.
 func (o observedHandler) executions(t *testing.T) map[string]int64 {
 	t.Helper()
 	var data metricdata.ResourceMetrics

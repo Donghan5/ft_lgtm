@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"os/exec"
 	"time"
@@ -18,7 +19,6 @@ import (
 const (
 	maxChildReport = 64 << 10
 	maxChildStderr = 4 << 10
-	// selfExecutable re-executes the backend binary as the wasm child (application.md §5).
 	selfExecutable = "/proc/self/exe"
 )
 
@@ -40,6 +40,10 @@ type Config struct {
 	// ProfileBytes bounds the raw profile that the backend reads from the child; 0 turns profiling off
 	// (application.md §10).
 	ProfileBytes int64
+	// OnCleanupFailure counts a profile pipe that fails to close (rules/clean-code.md R6); nil counts nothing.
+	OnCleanupFailure func(context.Context)
+	// Logger records such a failure; nil discards the record.
+	Logger *slog.Logger
 }
 
 // Runtime runs each module in a new child process that it kills on initialization timeout, missed deadline or
@@ -49,6 +53,9 @@ type Runtime struct {
 }
 
 func NewRuntime(config Config) *Runtime {
+	if config.Logger == nil {
+		config.Logger = slog.New(slog.DiscardHandler)
+	}
 	return &Runtime{config: config}
 }
 
@@ -73,26 +80,26 @@ func (s *childStderr) Write(chunk []byte) (int, error) {
 
 // Execute implements run.Runtime.
 func (r *Runtime) Execute(ctx context.Context, module []byte) (run.Execution, error) {
-	ctx, kill := context.WithCancelCause(ctx)
+	running, kill := context.WithCancelCause(ctx)
 	defer kill(nil)
-	child, err := r.start(ctx, kill, module)
+	child, err := r.start(running, kill, module)
 	if err != nil {
 		return run.Execution{}, err
 	}
 	report, followErr := r.follow(child)
 	if followErr == nil && r.config.ProfileBytes > 0 {
-		return r.finishProfiled(child, report)
+		return r.finishProfiled(ctx, child, report)
 	}
 	if followErr != nil {
 		kill(followErr)
 	}
-	exitErr, closeErr := child.exit(r.config.Grace), child.closeProfile()
+	exitErr := child.exit(r.config.Grace)
+	r.closeProfile(ctx, child)
 	if errors.Is(followErr, errExecutionStuck) {
-		return run.Execution{}, &run.RuntimeError{Limit: run.LimitTime, Execution: run.Execution{Profile: r.stuckProfile(closeErr)}}
+		return run.Execution{}, &run.RuntimeError{Limit: run.LimitTime, Execution: run.Execution{Profile: r.stuckProfile()}}
 	}
-	exitErr = errors.Join(exitErr, closeErr)
 	if followErr != nil {
-		return run.Execution{}, errors.Join(context.Cause(ctx), exitErr)
+		return run.Execution{}, errors.Join(context.Cause(running), exitErr)
 	}
 	if exitErr != nil {
 		return run.Execution{}, errors.Join(errChildFailed, exitErr)
@@ -102,8 +109,9 @@ func (r *Runtime) Execute(ctx context.Context, module []byte) (run.Execution, er
 
 // finishProfiled collects the profile of a reported run. The report stands: from here on a failure of the child loses
 // only the profile (application.md §10).
-func (r *Runtime) finishProfiled(child *childProcess, report guestRun) (run.Execution, error) {
+func (r *Runtime) finishProfiled(ctx context.Context, child *childProcess, report guestRun) (run.Execution, error) {
 	raw, err := child.readProfile(r.config.ProfileBytes, r.config.Grace)
+	r.closeProfile(ctx, child)
 	if err != nil {
 		child.kill(err)
 	}
@@ -130,11 +138,11 @@ func toProfiledExecution(report guestRun, raw []byte, lost error) (run.Execution
 	return execution, err
 }
 
-func (r *Runtime) stuckProfile(closeErr error) *run.Profile {
+func (r *Runtime) stuckProfile() *run.Profile {
 	if r.config.ProfileBytes <= 0 {
 		return nil
 	}
-	return &run.Profile{Err: errors.Join(errExecutionStuck, closeErr)}
+	return &run.Profile{Err: errExecutionStuck}
 }
 
 // childEnvironment bounds the helper threads of the Go and Tokio runtimes. Their number otherwise follows the CPUs of the
@@ -167,11 +175,14 @@ func (r *Runtime) start(ctx context.Context, kill context.CancelCauseFunc, modul
 	}
 	closeErr := closeFiles(command.ExtraFiles)
 	if err != nil {
-		return nil, errors.Join(fmt.Errorf("start child: %w", err), closeErr, child.closeProfile())
+		r.closeProfile(ctx, child)
+		return nil, errors.Join(fmt.Errorf("start child: %w", err), closeErr)
 	}
 	if closeErr != nil {
 		kill(closeErr)
-		return nil, errors.Join(closeErr, child.exit(r.config.Grace), child.closeProfile())
+		exitErr := child.exit(r.config.Grace)
+		r.closeProfile(ctx, child)
+		return nil, errors.Join(closeErr, exitErr)
 	}
 	child.events = json.NewDecoder(io.LimitReader(output, maxChildReport))
 	return child, nil
@@ -228,13 +239,12 @@ func (c *childProcess) await(expected stage, timeout time.Duration, timeoutErr e
 	return event, nil
 }
 
-// readProfile returns everything the child writes to the profile pipe until it closes its end, and closes the pipe.
-func (c *childProcess) readProfile(limit int64, timeout time.Duration) (raw []byte, err error) {
-	defer func() { err = errors.Join(err, c.closeProfile()) }()
+// readProfile returns everything the child writes to the profile pipe until it closes its end.
+func (c *childProcess) readProfile(limit int64, timeout time.Duration) ([]byte, error) {
 	if err := c.profile.SetReadDeadline(time.Now().Add(timeout)); err != nil {
 		return nil, fmt.Errorf("bound profile read: %w", err)
 	}
-	raw, err = io.ReadAll(io.LimitReader(c.profile, limit+1))
+	raw, err := io.ReadAll(io.LimitReader(c.profile, limit+1))
 	if err != nil {
 		return nil, fmt.Errorf("read profile: %w", err)
 	}
@@ -244,14 +254,17 @@ func (c *childProcess) readProfile(limit int64, timeout time.Duration) (raw []by
 	return raw, nil
 }
 
-func (c *childProcess) closeProfile() error {
-	if c.profile == nil {
-		return nil
+// closeProfile logs a close failure: neither the run nor a profile already read depends on it (rules/clean-code.md R6).
+func (r *Runtime) closeProfile(ctx context.Context, child *childProcess) {
+	if child.profile == nil {
+		return
 	}
-	if err := c.profile.Close(); err != nil {
-		return fmt.Errorf("close profile pipe: %w", err)
+	if err := child.profile.Close(); err != nil {
+		r.config.Logger.WarnContext(ctx, "profile pipe not closed", slog.String("error", err.Error()))
+		if r.config.OnCleanupFailure != nil {
+			r.config.OnCleanupFailure(ctx)
+		}
 	}
-	return nil
 }
 
 func (c *childProcess) exit(timeout time.Duration) error {

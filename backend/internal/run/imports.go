@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 )
@@ -152,15 +153,18 @@ func (r *moduleReader) byte() (byte, error) {
 }
 
 func (r *moduleReader) uleb128() (uint32, error) {
-	var value uint32
+	var value uint64
 	for shift := 0; shift <= uleb128MaxShift; shift += uleb128PayloadBits {
 		next, err := r.byte()
 		if err != nil {
 			return 0, err
 		}
-		value |= uint32(next&uleb128Payload) << shift
+		value |= uint64(next&uleb128Payload) << shift
+		if value > math.MaxUint32 {
+			break
+		}
 		if next&uleb128Continue == 0 {
-			return value, nil
+			return uint32(value), nil
 		}
 	}
 	return 0, fmt.Errorf("%w: integer longer than 32 bits", errMalformedSection)

@@ -69,15 +69,11 @@ func New(config Config, nodeID NodeID, onCleanupFailure func(context.Context), l
 }
 
 // Discover implements run.Verifier: it repeats the provider query until the IPFS node is among the providers or ctx
-// ends. A failed query is retried; the last failure is returned with the context error.
+// ends. A failed query or node ID lookup is retried; the last failure is returned with the context error.
 func (p *Peer) Discover(ctx context.Context, cid string) error {
-	node, err := p.nodeID(ctx)
-	if err != nil {
-		return fmt.Errorf("IPFS node peer ID: %w", err)
-	}
 	var last error
 	for {
-		found, err := p.query(ctx, cid, node)
+		found, err := p.queryNode(ctx, cid)
 		if found {
 			return nil
 		}
@@ -92,6 +88,14 @@ func (p *Peer) Discover(ctx context.Context, cid string) error {
 	}
 }
 
+func (p *Peer) queryNode(ctx context.Context, cid string) (bool, error) {
+	node, err := p.nodeID(ctx)
+	if err != nil {
+		return false, fmt.Errorf("IPFS node peer ID: %w", err)
+	}
+	return p.query(ctx, cid, node)
+}
+
 // query runs one findprovs call, bounded by Kubo's own timeout and by ctx, and stops reading at the IPFS node.
 func (p *Peer) query(ctx context.Context, cid, node string) (bool, error) {
 	ctx, cancel := context.WithTimeout(ctx, p.config.Attempt)
@@ -103,7 +107,6 @@ func (p *Peer) query(ctx context.Context, cid, node string) (bool, error) {
 	if err != nil {
 		return false, fmt.Errorf("build findprovs request: %w", err)
 	}
-	// W3C trace context on every discovery RPC (observability.md §3.3).
 	propagation.TraceContext{}.Inject(ctx, propagation.HeaderCarrier(request.Header))
 	response, err := p.client.Do(request)
 	if err != nil {
