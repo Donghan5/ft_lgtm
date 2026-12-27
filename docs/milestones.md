@@ -70,7 +70,7 @@ Runtime dependencies and base images also need approval before use (`AGENTS.md` 
 | Frontend runtime image `nginx:1.30.9-alpine`: the 3 fixable HIGH (busybox) are fixed by upgrading only those packages in the runtime stage (2026-12-14, `infrastructure.md` §3.1); drop the upgrade when a newer stable base build is pinned | MS7 |
 | Public gateway: `make check` confirms the run's CID on `ipfs.lgtm.local`; resolution from another network is M2 | MS8 |
 
-Resolved 2026-12-24, not yet run in the cluster: `make check` gives every language its own number of runs, so swapped
+Resolved 2026-12-24, both pass in the cluster (2026-12-27): `make check` gives every language its own number of runs, so swapped
 metric labels fail (MS9); `make check-failures` waits until each counter has a series (MS10).
 
 Resolved 2026-12-14: trace context into the Kubo RPC request and the `ipfs.cid` span attribute, counted cleanup
@@ -456,7 +456,10 @@ Review before the tests (2026-12-25): documents compared with the code, one Code
 `make test` with 0 failures. Committed to the branch before `make test-integration` and `make scan` (human exception to
 TS6, 2026-12-25); both must pass before the merge into `main`.
 
-Next task: `make test-integration`, `scan`, `deploy`, `check` and `check-failures` on the school network, by Claude (§6.2).
+`2b9690d` deployed on the development VM (2026-12-27): `make check` and `make check-failures`, all ten faults included, with
+0 failures.
+
+Next task: `make test-integration` and `make scan` on the school network, by Claude (§6.2).
 
 ### MS12-D3 result (2026-12-21)
 
