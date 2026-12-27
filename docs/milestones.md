@@ -454,12 +454,16 @@ Status (2026-12-25):
 
 Review before the tests (2026-12-25): documents compared with the code, one Codex and one Gemini review, `make lint` and
 `make test` with 0 failures. Committed to the branch before `make test-integration` and `make scan` (human exception to
-TS6, 2026-12-25); both must pass before the merge into `main`.
+TS6, 2026-12-25).
 
 `2b9690d` deployed on the development VM (2026-12-27): `make check` and `make check-failures`, all ten faults included, with
 0 failures.
 
-Next task: `make test-integration` and `make scan` on the school network, by Claude (§6.2).
+M3, M4, M6 and M7 pass again (human, 2026-12-27, `validation.md` §1). Merged into `main` on the human's instruction
+(2026-12-27) before `make test-integration` and `make scan`: neither has run on this change yet, and both must pass before
+the submission candidate is fixed.
+
+Next task: `make test-integration` and `make scan` on `main`, on the school network, by Claude.
 
 ### MS12-D3 result (2026-12-21)
 
@@ -587,10 +591,10 @@ Left out because each needs a decision:
 | Scatter plot, mean per stage and per-minute maximum in Traces | TraceQL metrics, not validated with the deployed Tempo |
 | A Prometheus server next to Mimir | Architecture diagram, collection path, network policy, memory of the 8 GB VM |
 
-Open: `make test-integration`, `scan`, `deploy` and `check` with this change, planned on the school network; then the
-browser checks M3, M4, M6 and M7 again, by the human.
+`make deploy` and `check` pass with this change, and M3, M4, M6 and M7 pass again (2026-12-27). Open:
+`make test-integration` and `scan`.
 Exception to TS6 (human, 2026-12-23): committed and pushed on the branch before `test-integration` and `scan`. The merge into
-`main` waits for them.
+`main` did not wait for them either (human, 2026-12-27, §6).
 
 ### 6.3 Diagrams (MS14-A4, A5; 2026-12-23)
 

@@ -11,11 +11,11 @@ Result values: `pass`, `fail`, `not run`.
 |---|---|---|---|---|---|
 | M1 | Fresh-VM deployment | New VM → `make` → `kubectl get pods -A` | Completes without manual steps; all pods Ready | pass | 2026-12-17 |
 | M2 | Public gateway | Run a program; open `https://ipfs.orbitor.dev/ipfs/<CID>` from a different device and network | Directory with source and output, same content as `ipfs.lgtm.local` | pass | 2026-12-17 |
-| M3 | Dashboard 1 data | Open the metrics dashboard after `make check` | Successful, failed and total execution panels show data | pass | 2026-12-17 |
-| M4 | Dashboard 2 data | Open the traces dashboard after `make check` | Trace duration over time, slowest executions, mean and longest duration panels show data | pass | 2026-12-17 |
+| M3 | Dashboard 1 data | Open the metrics dashboard after `make check` | Successful, failed and total execution panels show data | pass | 2026-12-27 |
+| M4 | Dashboard 2 data | Open the traces dashboard after `make check` | Trace duration over time, slowest executions, mean and longest duration panels show data | pass | 2026-12-27 |
 | M5 | Logs for this span | Open a trace from M4 → a span → "Logs for this span" | Correlated logs of that span are shown | pass | 2026-12-17 |
-| M6 | Exemplar → trace | Click an exemplar on a duration graph | The corresponding trace opens | pass | 2026-12-17 |
-| M7 | Frontend | Load `lgtm.local` and run the pre-loaded example, a compile error and a runtime error | Editor, pre-loaded example, Run button, execution feedback, error display, output display and IPFS link all present and working | pass | 2026-12-17 |
+| M6 | Exemplar → trace | Click an exemplar on a duration graph | The corresponding trace opens | pass | 2026-12-27 |
+| M7 | Frontend | Load `lgtm.local` and run the pre-loaded example, a compile error and a runtime error | Editor, pre-loaded example, Run button, execution feedback, error display, output display and IPFS link all present and working | pass | 2026-12-27 |
 | M8 | README | Compare `README.md` with subject ch. VI | Italic first line, Description, Instructions, Resources with AI usage | pass | 2026-12-17 |
 | M9 | No cloud services | Review manifests, configuration and Makefile for external service dependencies | Everything runs inside the VM; only the public IPFS swarm is external | pass | 2026-12-17 |
 | M10 | Repository content | Compare the repository with `infrastructure.md` §10 | Every listed file and directory present | pass | 2026-12-17 |
@@ -24,6 +24,8 @@ The results recorded for revision `39bd508` (2026-12-15) were reset the same day
 The human performs and records M1–M10 on a new VM.
 M1–M10 pass for revision `31c9aae` on a new VM (2026-12-17): the human checked M2–M7 manually; the agent checked M1
 (`make`, all pods Ready) and M8–M10 and recorded every result on the human's explicit delegation.
+M3, M4, M6 and M7 pass again after the frontend and dashboard changes (`docs/milestones.md` §6.2), checked by the human on
+the development VM with `2b9690d` deployed; recorded by the agent on the human's explicit delegation (2026-12-27).
 
 ## 1.1 Manual checklist — Infrastructure Observability (bonus, MS11)
 
