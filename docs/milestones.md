@@ -21,7 +21,7 @@ Completion criteria are owned by [`rules/testing.md`](../rules/testing.md) §4; 
 | MS10 | Social Sharing (bonus) | A persistent short URL opens the IPFS directory of a run | Done (2026-12-17): merged into `main`; share panel checked in a browser by the human; one review finding carried over (§3) |
 | MS11 | Infrastructure Observability (bonus) | The five panels of `observability.md` §5.3 show live data | Done (2026-12-19): merged into `main` after two review cycles (Codex and Gemini); every gate passes on the development VM; MS11-M1–M5 pass (`validation.md` §1.1) |
 | MS12 | Deep IPFS Integration (bonus) | DI1-DI5 pass, then Kubo spans join the application trace | Done (2026-12-21): merged into `main` after two review cycles (Codex and Gemini); every gate passes on the development VM; MS12-M1–M5 pass (`validation.md` §1.2); cause of the 4 discovery timeouts of 2026-12-20 not determined, risk accepted (§6, MS12-D3) |
-| MS13 | Performance Profiling (bonus) | PF1-PF6 pass | Merged into `main` (2026-12-23) after review; MS13-M1–M5 and PF1–PF6 pass (`validation.md` §1.3, §3); open: `make scan` on the merged tree (§6.1) |
+| MS13 | Performance Profiling (bonus) | PF1-PF6 pass | Merged into `main` (2026-12-23) after review; MS13-M1–M5 and PF1–PF6 pass (`validation.md` §1.3, §3); `make scan` passes on the merged tree (2026-12-28) |
 | MS14 | Pre-evaluation (TS8) | Fresh VM: TS8 and every included bonus pass on the submitted revision | In progress: MS14-A (§6) |
 
 MS2 notes (2026-12-12): Makefile, install and deploy scripts, namespaces with default-deny ingress,
@@ -460,10 +460,14 @@ TS6, 2026-12-25).
 0 failures.
 
 M3, M4, M6 and M7 pass again (human, 2026-12-27, `validation.md` §1). Merged into `main` on the human's instruction
-(2026-12-27) before `make test-integration` and `make scan`: neither has run on this change yet, and both must pass before
-the submission candidate is fixed.
+(2026-12-27) before `make test-integration` and `make scan`.
 
-Next task: `make test-integration` and `make scan` on `main`, on the school network, by Claude.
+`9862ba5` plus the package index update in `scripts/install-tools.sh`, on a new VM of a school computer (2026-12-28): `make`,
+`check` (155 checks), `tools`, `test-integration`, `lint` and `scan` exit 0. The VM disk must be on `/goinfre`: on the network
+storage `/sgoinfre` writes stalled for up to 36 s, `make test-integration` failed twice and the file system of the VM broke.
+VirtualBox puts a new VM in its default machine folder: `VBoxManage setproperty machinefolder /goinfre/<login>` before `make`.
+
+Next task: the rest of MS14-B: `make check-failures`, the review of the candidate, then the candidate revision by the human.
 
 ### MS12-D3 result (2026-12-21)
 
@@ -591,8 +595,8 @@ Left out because each needs a decision:
 | Scatter plot, mean per stage and per-minute maximum in Traces | TraceQL metrics, not validated with the deployed Tempo |
 | A Prometheus server next to Mimir | Architecture diagram, collection path, network policy, memory of the 8 GB VM |
 
-`make deploy` and `check` pass with this change, and M3, M4, M6 and M7 pass again (2026-12-27). Open:
-`make test-integration` and `scan`.
+`make deploy` and `check` pass with this change, and M3, M4, M6 and M7 pass again (2026-12-27).
+`make test-integration` and `scan` pass on `main` (2026-12-28, §6).
 Exception to TS6 (human, 2026-12-23): committed and pushed on the branch before `test-integration` and `scan`. The merge into
 `main` did not wait for them either (human, 2026-12-27, §6).
 
