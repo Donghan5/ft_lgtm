@@ -308,7 +308,7 @@
       "id": 5,
       "type": "table",
       "title": "Failed executions",
-      "description": "The 20 newest root spans of failed executions in the time range, from Tempo. The Trace column opens the span. Rejected requests are not executions. Exact up to 5000 failed executions in the range.",
+      "description": "The 20 newest root spans of failed executions in the time range, from Tempo. The Trace column opens the span. Rejected requests are not executions. An internal error is listed even when the program itself had succeeded. Exact up to 5000 failed executions in the range.",
       "datasource": {
         "type": "tempo",
         "uid": "tempo"

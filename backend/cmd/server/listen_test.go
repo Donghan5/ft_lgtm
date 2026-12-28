@@ -2,9 +2,11 @@ package main
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strings"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -69,7 +71,7 @@ func getWhenServed(ctx context.Context, t *testing.T, endpoint string) {
 			}
 			return
 		}
-		if !strings.Contains(err.Error(), "connection refused") {
+		if !errors.Is(err, syscall.ECONNREFUSED) {
 			return
 		}
 		time.Sleep(5 * time.Millisecond)

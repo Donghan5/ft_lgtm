@@ -470,7 +470,18 @@ VirtualBox puts a new VM in its default machine folder: `VBoxManage setproperty 
 `33da321` on the same VM (2026-12-28): `make check` (155 checks) and `make check-failures` (116 checks) with 0 failures; every
 pod is Ready afterwards.
 
-Next task: the rest of MS14-B: the Codex and Gemini review of the candidate, then the candidate revision by the human.
+Review of the candidate `16f58b7` (2026-12-28): Gemini, whole repository against the subject: no issues. Codex, changes since
+`e87e8b8`: two findings applied (a test compared an error by its message; the *Failed executions* panel now says that it lists
+internal errors after a successful run). Not applied:
+
+| Finding (Codex) | Reason |
+|---|---|
+| high: the startup cleanup can delete outside the workspace root when the root is a path like `link/..` | Rejected: the root is the constant `/tmp/workspaces` of `k8s/app/backend.yaml`, no user input reaches it |
+| med: a request that ignores its cancellation for 3 s is still running when the shared resources close | Deferred: the process exits right after, and a longer wait would run into the grace period of the pod |
+| med: the success rate includes the previous backend process | Deferred: only while its last samples are in the lookback window of Mimir, some minutes after a restart; the count panels do the same |
+| med: undoing the choice of an example also moves the target of Reset | Deferred: Reset then belongs to the example that the editor shows |
+
+Next task: the candidate revision by the human (B8), then MS14-C.
 
 ### MS12-D3 result (2026-12-21)
 

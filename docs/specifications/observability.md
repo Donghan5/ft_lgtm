@@ -240,7 +240,8 @@ Sources (C, 2026-12-14); every panel measures the root span (§2.2):
 | Longest execution duration | Tempo: the maximum duration of the same search, as one number; a histogram cannot give an exact maximum. Its trace is the first row of the slowest executions (C, 2026-12-15) |
 
 Added on 2026-12-23 (human decision, `docs/milestones.md` §6.2). Status: C. p99 next to p50 and p95; *Failed executions* and
-*Latest executions*: the 20 newest root spans with outcome, language, duration and a trace link, from Tempo.
+*Latest executions*: the 20 newest root spans with outcome, language, duration and a trace link, from Tempo. *Failed executions* selects by the
+outcome of the request, so it also lists an internal error after a successful run, which `code_executions_total` counts as `success`.
 
 Tempo returns the first matches it finds, not the slowest or newest, so its panels are exact up to their search limit of
 5000 executions in the time range.
