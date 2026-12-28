@@ -91,6 +91,25 @@ flowchart LR
     OC --> LGTM[Loki, Tempo, Mimir] --> G[Grafana]
 ```
 
+What happens when a user presses Run:
+
+```mermaid
+sequenceDiagram
+    actor U as Browser
+    participant B as Go backend
+    participant S as Compiler and sandbox
+    participant I as IPFS
+    participant G as Grafana
+
+    U->>B: source code
+    B->>S: compile to WASM, then run (5 s, 10 MB)
+    S-->>B: output
+    B->>I: save code and output
+    I-->>B: CID
+    B-->>U: output, IPFS link, short URL
+    B-)G: traces, metrics, logs (through the Collector)
+```
+
 Diagram sources for the application, infrastructure and observability flows are in `docs/architecture/*.mmd`.
 
 ### Team and contributions
