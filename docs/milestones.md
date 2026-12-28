@@ -487,6 +487,32 @@ one test, and run again in MS14-C.
 
 Next task: MS14-C on a new VM: `make` and `make check`, then the manual checks by the human.
 
+#### Speed of the telemetry and of the build (2026-12-28)
+
+Asked by the human after a test with the team. From the configuration and earlier logs; the delay per language was not
+measured.
+
+| Step until a run is visible in Grafana | Traces, *Profiling* | Metrics |
+|---|---|---|
+| Backend export interval | 5 s (SDK default) | 10 s (`metricInterval`) |
+| Collector `batch` | 1 s | 1 s |
+| Storage until a search finds it | Tempo: presumably the longest step, not measured | Not measured |
+| Dashboard refresh | 10 s | 10 s |
+
+One run (2026-12-22) was not found by a Tempo search after about 26 s and was found after about 40 s.
+
+Build: a repeated `make deploy` takes about 113 s, because `free_docker_storage` removes the build cache each time to keep the
+31 GB VM disk below the eviction threshold (`infrastructure.md` §3.1). A kept cache would not help a new VM, where `make`
+takes about 4 minutes. Recommendation: no change.
+
+Open decision (human), telemetry delay:
+
+| Option | Gain | Cost |
+|---|---|---|
+| A. No change (recommended) | The candidate `ac27798` stays | Up to about 40 s of waiting in a demonstration |
+| B. Export every 1 s (traces) and 5 s (metrics), refresh every 5 s | Up to about 10 s | A new candidate: gates and manual checks again |
+| C. B and the Tempo settings | Possibly the most | Measurement and tests first; the highest risk |
+
 ### MS12-D3 result (2026-12-21)
 
 Examined on the VM that ran the soak, from Tempo, Mimir and Loki; Gemini reviewed the analysis. Cause not determined.
