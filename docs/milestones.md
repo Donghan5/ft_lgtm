@@ -449,8 +449,8 @@ Status (2026-12-25):
   into the existing traces; no flame graph. Pyroscope was refused for its risk, stopping after the PoC was refused too.
   Plan written by Codex, its decisions D1–D9 and the document changes approved by the human (2026-12-22), §6.1. The PoC
   passed PF1–PF5 in the backend image and the human approved the start of the product change (2026-12-22).
-- Step 4, MS14-A: in progress. A1: the evaluation is planned for about 2027-01-10 (human, 2026-12-23), the exact day is not
-  fixed; all five bonuses are included: MS9–MS13 (human, 2026-12-25).
+- Step 4, MS14-A: in progress. A1: the evaluation is on one day between 2027-01-04 and 2027-01-07 (human,
+  2026-12-28); all five bonuses are included: MS9–MS13 (human, 2026-12-25).
 
 Review before the tests (2026-12-25): documents compared with the code, one Codex and one Gemini review, `make lint` and
 `make test` with 0 failures. Committed to the branch before `make test-integration` and `make scan` (human exception to
@@ -467,7 +467,10 @@ M3, M4, M6 and M7 pass again (human, 2026-12-27, `validation.md` §1). Merged in
 storage `/sgoinfre` writes stalled for up to 36 s, `make test-integration` failed twice and the file system of the VM broke.
 VirtualBox puts a new VM in its default machine folder: `VBoxManage setproperty machinefolder /goinfre/<login>` before `make`.
 
-Next task: the rest of MS14-B: `make check-failures`, the review of the candidate, then the candidate revision by the human.
+`33da321` on the same VM (2026-12-28): `make check` (155 checks) and `make check-failures` (116 checks) with 0 failures; every
+pod is Ready afterwards.
+
+Next task: the rest of MS14-B: the Codex and Gemini review of the candidate, then the candidate revision by the human.
 
 ### MS12-D3 result (2026-12-21)
 
