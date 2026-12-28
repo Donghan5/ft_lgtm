@@ -22,7 +22,7 @@ Completion criteria are owned by [`rules/testing.md`](../rules/testing.md) §4; 
 | MS11 | Infrastructure Observability (bonus) | The five panels of `observability.md` §5.3 show live data | Done (2026-12-19): merged into `main` after two review cycles (Codex and Gemini); every gate passes on the development VM; MS11-M1–M5 pass (`validation.md` §1.1) |
 | MS12 | Deep IPFS Integration (bonus) | DI1-DI5 pass, then Kubo spans join the application trace | Done (2026-12-21): merged into `main` after two review cycles (Codex and Gemini); every gate passes on the development VM; MS12-M1–M5 pass (`validation.md` §1.2); cause of the 4 discovery timeouts of 2026-12-20 not determined, risk accepted (§6, MS12-D3) |
 | MS13 | Performance Profiling (bonus) | PF1-PF6 pass | Merged into `main` (2026-12-23) after review; MS13-M1–M5 and PF1–PF6 pass (`validation.md` §1.3, §3); `make scan` passes on the merged tree (2026-12-28) |
-| MS14 | Pre-evaluation (TS8) | Fresh VM: TS8 and every included bonus pass on the submitted revision | In progress: MS14-A (§6) |
+| MS14 | Pre-evaluation (TS8) | Fresh VM: TS8 and every included bonus pass on the submitted revision | In progress: MS14-C, candidate `ac27798` (§6) |
 
 MS2 notes (2026-12-12): Makefile, install and deploy scripts, namespaces with default-deny ingress,
 hosts entries, `make check`, the gate targets and `.claude/settings.json`; parts without inputs then reported NOT
@@ -481,7 +481,11 @@ internal errors after a successful run). Not applied:
 | med: the success rate includes the previous backend process | Deferred: only while its last samples are in the lookback window of Mimir, some minutes after a restart; the count panels do the same |
 | med: undoing the choice of an example also moves the target of Reset | Deferred: Reset then belongs to the example that the editor shows |
 
-Next task: the candidate revision by the human (B8), then MS14-C.
+B8: the submission candidate is `ac27798` (human, 2026-12-28); later commits change documents only. `make lint` and `make test`
+pass on it. The other gates passed on the revisions just before it, which differ in documents, a dashboard description and
+one test, and run again in MS14-C.
+
+Next task: MS14-C on a new VM: `make` and `make check`, then the manual checks by the human.
 
 ### MS12-D3 result (2026-12-21)
 
