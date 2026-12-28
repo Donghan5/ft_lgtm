@@ -75,6 +75,7 @@ install_wasmtime_binding() {
 }
 
 main() {
+  sudo apt-get update -qq
   sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq gcc xz-utils >/dev/null
   sudo apt-get clean
   install_go
