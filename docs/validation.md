@@ -10,12 +10,12 @@ Result values: `pass`, `fail`, `not run`.
 | # | Item | Procedure | Expected result | Result | Date |
 |---|---|---|---|---|---|
 | M1 | Fresh-VM deployment | New VM → `make` → `kubectl get pods -A` | Completes without manual steps; all pods Ready | pass | 2026-12-17 |
-| M2 | Public gateway | Run a program; open `https://ipfs.orbitor.dev/ipfs/<CID>` from a different device and network | Directory with source and output, same content as `ipfs.lgtm.local` | pass | 2026-12-17 |
-| M3 | Dashboard 1 data | Open the metrics dashboard after `make check` | Successful, failed and total execution panels show data | pass | 2026-12-27 |
-| M4 | Dashboard 2 data | Open the traces dashboard after `make check` | Trace duration over time, slowest executions, mean and longest duration panels show data | pass | 2026-12-27 |
-| M5 | Logs for this span | Open a trace from M4 → a span → "Logs for this span" | Correlated logs of that span are shown | pass | 2026-12-17 |
-| M6 | Exemplar → trace | Click an exemplar on a duration graph | The corresponding trace opens | pass | 2026-12-27 |
-| M7 | Frontend | Load `lgtm.local` and run the pre-loaded example, a compile error and a runtime error | Editor, pre-loaded example, Run button, execution feedback, error display, output display and IPFS link all present and working | pass | 2026-12-27 |
+| M2 | Public gateway | Run a program; open `https://ipfs.orbitor.dev/ipfs/<CID>` from a different device and network | Directory with source and output, same content as `ipfs.lgtm.local` | pass | 2026-12-28 |
+| M3 | Dashboard 1 data | Open the metrics dashboard after `make check` | Successful, failed and total execution panels show data | pass | 2026-12-28 |
+| M4 | Dashboard 2 data | Open the traces dashboard after `make check` | Trace duration over time, slowest executions, mean and longest duration panels show data | pass | 2026-12-28 |
+| M5 | Logs for this span | Open a trace from M4 → a span → "Logs for this span" | Correlated logs of that span are shown | pass | 2026-12-28 |
+| M6 | Exemplar → trace | Click an exemplar on a duration graph | The corresponding trace opens | pass | 2026-12-28 |
+| M7 | Frontend | Load `lgtm.local` and run the pre-loaded example, a compile error and a runtime error | Editor, pre-loaded example, Run button, execution feedback, error display, output display and IPFS link all present and working | pass | 2026-12-28 |
 | M8 | README | Compare `README.md` with subject ch. VI | Italic first line, Description, Instructions, Resources with AI usage | pass | 2026-12-17 |
 | M9 | No cloud services | Review manifests, configuration and Makefile for external service dependencies | Everything runs inside the VM; only the public IPFS swarm is external | pass | 2026-12-17 |
 | M10 | Repository content | Compare the repository with `infrastructure.md` §10 | Every listed file and directory present | pass | 2026-12-17 |
@@ -26,6 +26,11 @@ M1–M10 pass for revision `31c9aae` on a new VM (2026-12-17): the human checked
 (`make`, all pods Ready) and M8–M10 and recorded every result on the human's explicit delegation.
 M3, M4, M6 and M7 pass again after the frontend and dashboard changes (`docs/milestones.md` §6.2), checked by the human on
 the development VM with `2b9690d` deployed; recorded by the agent on the human's explicit delegation (2026-12-27).
+M2–M7 pass again on the candidate `ac27798` (2026-12-28), checked by the human with the team member on the development VM and
+recorded by the agent on the human's report. The same check covered the bonuses in short form, all passed: a run in each of
+the four languages (MS9), opening a short URL (MS10), data in every kind of *Infrastructure* panel (MS11), Kubo spans under
+`ipfs.upload` and the provider discovery latency (MS12), data in the three *Profiling* tables and the trace link (MS13). The rows
+of §1.1–§1.3 keep the dates of their full checks.
 
 ## 1.1 Manual checklist — Infrastructure Observability (bonus, MS11)
 
