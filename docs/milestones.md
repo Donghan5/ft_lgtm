@@ -22,7 +22,7 @@ Completion criteria are owned by [`rules/testing.md`](../rules/testing.md) §4; 
 | MS11 | Infrastructure Observability (bonus) | The five panels of `observability.md` §5.3 show live data | Done (2026-12-19): merged into `main` after two review cycles (Codex and Gemini); every gate passes on the development VM; MS11-M1–M5 pass (`validation.md` §1.1) |
 | MS12 | Deep IPFS Integration (bonus) | DI1-DI5 pass, then Kubo spans join the application trace | Done (2026-12-21): merged into `main` after two review cycles (Codex and Gemini); every gate passes on the development VM; MS12-M1–M5 pass (`validation.md` §1.2); cause of the 4 discovery timeouts of 2026-12-20 not determined, risk accepted (§6, MS12-D3) |
 | MS13 | Performance Profiling (bonus) | PF1-PF6 pass | Merged into `main` (2026-12-23) after review; MS13-M1–M5 and PF1–PF6 pass (`validation.md` §1.3, §3); `make scan` passes on the merged tree (2026-12-28) |
-| MS14 | Pre-evaluation (TS8) | Fresh VM: TS8 and every included bonus pass on the submitted revision | In progress: MS14-C, candidate `ac27798` (§6) |
+| MS14 | Pre-evaluation (TS8) | Fresh VM: TS8 and every included bonus pass on the submitted revision | In progress: MS14-C, candidate `d422cfd` (§6) |
 
 MS2 notes (2026-12-12): Makefile, install and deploy scripts, namespaces with default-deny ingress,
 hosts entries, `make check`, the gate targets and `.claude/settings.json`; parts without inputs then reported NOT
@@ -481,9 +481,14 @@ internal errors after a successful run). Not applied:
 | med: the success rate includes the previous backend process | Deferred: only while its last samples are in the lookback window of Mimir, some minutes after a restart; the count panels do the same |
 | med: undoing the choice of an example also moves the target of Reset | Deferred: Reset then belongs to the example that the editor shows |
 
-B8: the submission candidate is `ac27798` (human, 2026-12-28); later commits change documents only. `make lint` and `make test`
-pass on it. The other gates passed on the revisions just before it, which differ in documents, a dashboard description and
+B8: the submission candidate was `ac27798` (human, 2026-12-28). `make lint` and `make test` pass on it. The other gates passed on the revisions just before it, which differ in documents, a dashboard description and
 one test, and run again in MS14-C.
+
+The candidate is now `d422cfd` (human, 2026-12-29); later commits change documents only. It adds `make browser` for Firefox and
+Chrome: only `scripts/browser.sh`, `Makefile` and `README.md` differ in it, so the images and manifests are those of `ac27798`. No
+gate ran on it; `shellcheck` passes on the script. Checked by the agent on the development VM with both browsers headless: a C run,
+its local IPFS link, Grafana and an outside site open. Not checked: a school computer, and the dashboard panels in Firefox, where the
+WebSocket of Grafana does not connect.
 
 Next task: MS14-C on a new VM: `make` and `make check`, then the manual checks by the human.
 
@@ -505,11 +510,11 @@ Build: a repeated `make deploy` takes about 113 s, because `free_docker_storage`
 31 GB VM disk below the eviction threshold (`infrastructure.md` §3.1). A kept cache would not help a new VM, where `make`
 takes about 4 minutes. Recommendation: no change.
 
-Open decision (human), telemetry delay:
+Telemetry delay: option A, no change (human, 2026-12-29).
 
 | Option | Gain | Cost |
 |---|---|---|
-| A. No change (recommended) | The candidate `ac27798` stays | Up to about 40 s of waiting in a demonstration |
+| A. No change (chosen) | No new candidate for it | Up to about 40 s of waiting in a demonstration |
 | B. Export every 1 s (traces) and 5 s (metrics), refresh every 5 s | Up to about 10 s | A new candidate: gates and manual checks again |
 | C. B and the Tempo settings | Possibly the most | Measurement and tests first; the highest risk |
 
