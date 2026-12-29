@@ -57,19 +57,18 @@ endef
 $(filter-out all re,$(VM_TARGETS)):
 	$(run_in_vm)
 
-# A host without Firefox or a display still deploys successfully.
+# A host without a browser or a display still deploys successfully.
 all re:
 	$(run_in_vm)
 	@scripts/grafana-password.sh
-	@if [[ -n "$$DISPLAY$$WAYLAND_DISPLAY" ]] && command -v firefox >/dev/null; then scripts/browser.sh $(URL); \
-	else echo "No Firefox or no display: open http://lgtm.local as described in README.md"; fi
+	@scripts/browser.sh $(URL)
 
 endif
 
 password:
 	scripts/grafana-password.sh
 
-# Runs on the host, not in the VM: opens Firefox through a SOCKS proxy into the VM (scripts/browser.sh).
-# make browser URL=http://grafana.lgtm.local opens another page.
+# Runs on the host, not in the VM: opens the sites in Firefox or Chrome (scripts/browser.sh).
+# make browser URL=http://grafana.lgtm.local opens another page, LGTM_BROWSER=google-chrome selects the browser.
 browser:
 	scripts/browser.sh $(URL)

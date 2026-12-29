@@ -127,7 +127,7 @@ From the repository on the host (no root needed there):
 ```sh
 make          # start the VM, then inside it: install packages, Docker Engine and k3s, add the hostnames to the VM's
               # /etc/hosts, build and deploy; then on the host: show the Grafana login and open http://lgtm.local in
-              # Firefox. It returns when Firefox closes
+              # Firefox or Chrome. It returns when the browser closes
 make check    # smoke runs, telemetry and network policy checks against the cluster
 make check-failures   # after make check: injects one infrastructure fault at a time, checks the behaviour and restores it
 make clean    # remove build output, build caches and unused Docker images in the VM; the cluster, its data and the installed tools stay
@@ -147,29 +147,22 @@ To open the sites from the host machine, the three hostnames must resolve to `19
   192.168.56.10 lgtm.local grafana.lgtm.local ipfs.lgtm.local
   ```
 
-- **Without root (e.g. 42 school computers):** start Chromium or Chrome with its own host mapping. A separate
-  `--user-data-dir` makes the flag apply even when the browser is already open:
-
-  ```sh
-  chromium-browser --user-data-dir=/tmp/lgtm-browser \
-    --host-resolver-rules="MAP lgtm.local 192.168.56.10, MAP *.lgtm.local 192.168.56.10" \
-    http://lgtm.local
-  ```
-
-  For the Chrome flatpak, replace `chromium-browser` with `flatpak run com.google.Chrome`.
-
-- **Without root, with Firefox:** send Firefox through an SSH SOCKS proxy into the VM, whose `/etc/hosts` already
-  holds the three hostnames (`make` adds them). Run on the host, from the repository, once `make` has deployed:
+- **Without root (e.g. 42 school computers):** run on the host, from the repository, once `make` has deployed:
 
   ```sh
   make browser                                      # what make does at the end: opens http://lgtm.local
+  make browser LGTM_BROWSER=google-chrome           # any Firefox, Chrome or Chromium command; default: the first one found
   make browser URL=http://grafana.lgtm.local        # or any other URL (same as scripts/browser.sh <url>)
   ```
 
-  It starts the proxy (`vagrant ssh -- -N -D 127.0.0.1:1080`), writes a separate Firefox profile so your usual
-  browsing stays direct, and stops the proxy when Firefox closes. The profile is under `/tmp`, or under
-  `~/snap/firefox/common` for the Firefox snap, which cannot see the host's `/tmp`. `LGTM_PROXY_PORT` and
-  `LGTM_FIREFOX_PROFILE` change the port and the profile directory.
+  It opens the browser with a separate profile that sends the three hostnames to the VM; every other site stays direct, and
+  so does your usual browsing. If the browser is not in `PATH`, start any Chromium-based one with the same options:
+
+  ```sh
+  google-chrome --user-data-dir=/tmp/lgtm-browser \
+    --host-resolver-rules="MAP lgtm.local 192.168.56.10, MAP *.lgtm.local 192.168.56.10" \
+    http://lgtm.local
+  ```
 
 Then open `http://lgtm.local`, run the example program, and follow the IPFS link in the result.
 Grafana is at `http://grafana.lgtm.local`, user `admin`. `make` generates the password and shows it at the end;

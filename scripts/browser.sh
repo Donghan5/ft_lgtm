@@ -1,73 +1,48 @@
 #!/bin/bash
-# Runs on the host, not in the VM: opens the sites in Firefox without root. Firefox goes through an SSH SOCKS proxy into
-# the VM, whose /etc/hosts holds the three hostnames (make adds them), so the host's hosts file is never touched.
+# Runs on the host, not in the VM: opens the sites in Firefox, Chrome or Chromium without root and without the host's hosts
+# file. The browser itself sends the three hostnames to the VM; every other site stays direct.
 #   scripts/browser.sh [url]    default http://lgtm.local
-# A separate profile keeps the usual browsing direct. The proxy started here stops when Firefox closes.
+# LGTM_BROWSER=<command> selects the browser; without it the first one installed is used.
 set -euo pipefail
-cd "$(dirname "$0")/.."
 
 readonly URL=${1:-http://lgtm.local}
-readonly PROXY_PORT=${LGTM_PROXY_PORT:-1080}
-# The Firefox snap (Ubuntu's /usr/bin/firefox is a wrapper around it) has a private /tmp and cannot read hidden
-# directories of $HOME, so its profile goes under the snap's own directory.
-if [[ -x /snap/bin/firefox ]]; then
-  readonly DEFAULT_PROFILE=$HOME/snap/firefox/common/lgtm-firefox
-else
-  readonly DEFAULT_PROFILE=/tmp/lgtm-firefox-$USER
-fi
-readonly PROFILE=${LGTM_FIREFOX_PROFILE:-$DEFAULT_PROFILE}
-readonly PROXY_WAIT=20
+readonly VM_IP=192.168.56.10
 
-proxy_listens() {
-  (exec 3<>"/dev/tcp/127.0.0.1/$PROXY_PORT") 2>/dev/null
-}
-
-# The proxy answers for the VM only if lgtm.local resolves and responds through it.
-proxy_reaches_vm() {
-  curl -s -o /dev/null --max-time 5 --socks5-hostname "127.0.0.1:$PROXY_PORT" http://lgtm.local/
-}
-
-start_proxy() {
-  vagrant ssh -- -N -D "127.0.0.1:$PROXY_PORT" -o ExitOnForwardFailure=yes &
-  proxy_pid=$!
-  trap 'kill "$proxy_pid" 2>/dev/null || true' EXIT
-  local deadline=$((SECONDS + PROXY_WAIT))
-  until proxy_listens; do
-    if ((SECONDS >= deadline)) || ! kill -0 "$proxy_pid" 2>/dev/null; then
-      echo "the SOCKS proxy did not start: is the VM running (vagrant status)?" >&2
-      exit 1
+find_browser() {
+  local candidate
+  for candidate in ${LGTM_BROWSER:-firefox google-chrome google-chrome-stable chromium chromium-browser}; do
+    if command -v "$candidate" >/dev/null; then
+      echo "$candidate"
+      return
     fi
-    sleep 1
   done
+  return 1
 }
 
-write_profile() {
-  mkdir -p "$PROFILE"
-  cat >"$PROFILE/user.js" <<EOF
-user_pref("network.proxy.type", 1);
-user_pref("network.proxy.socks", "127.0.0.1");
-user_pref("network.proxy.socks_port", $PROXY_PORT);
-user_pref("network.proxy.socks_version", 5);
-user_pref("network.proxy.socks_remote_dns", true);
+# Firefox has no option to map a hostname, so a proxy rule sends the hostnames to the ingress, which also answers requests
+# in proxy form.
+open_firefox() {
+  local profile=/tmp/lgtm-firefox-$USER
+  # The Firefox snap has a private /tmp and cannot read hidden directories of $HOME.
+  if [[ -x /snap/bin/firefox ]]; then profile=$HOME/snap/firefox/common/lgtm-firefox; fi
+  mkdir -p "$profile"
+  cat >"$profile/user.js" <<EOF
+user_pref("network.proxy.type", 2);
+user_pref("network.proxy.autoconfig_url", "data:,function FindProxyForURL(url, host) { return dnsDomainIs('.' + host, '.lgtm.local') ? 'PROXY $VM_IP:80' : 'DIRECT'; }");
 user_pref("browser.shell.checkDefaultBrowser", false);
 EOF
+  "$1" --no-remote --profile "$profile" "$URL"
 }
 
-main() {
-  command -v firefox >/dev/null || { echo "firefox not found" >&2; exit 1; }
-  if proxy_listens; then
-    echo "Using the SOCKS proxy already on 127.0.0.1:$PROXY_PORT"
-  else
-    start_proxy
-  fi
-  if ! proxy_reaches_vm; then
-    echo "lgtm.local does not answer through 127.0.0.1:$PROXY_PORT: run make inside the VM first," >&2
-    echo "or free the port / set LGTM_PROXY_PORT if another program holds it" >&2
-    exit 1
-  fi
-  write_profile
-  echo "Opening $URL (profile $PROFILE); close Firefox to stop the proxy"
-  firefox --no-remote --profile "$PROFILE" "$URL"
+open_chrome() {
+  "$1" --user-data-dir="/tmp/lgtm-chrome-$USER" --no-first-run --no-default-browser-check \
+    --host-resolver-rules="MAP lgtm.local $VM_IP, MAP *.lgtm.local $VM_IP" "$URL"
 }
 
-main
+if [[ -z ${DISPLAY:-}${WAYLAND_DISPLAY:-} ]] || ! browser=$(find_browser); then
+  echo "No browser or no display: open $URL as described in README.md"
+  exit
+fi
+
+echo "Opening $URL in $browser"
+if [[ $browser == *firefox* ]]; then open_firefox "$browser"; else open_chrome "$browser"; fi
