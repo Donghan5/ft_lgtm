@@ -22,7 +22,7 @@ Completion criteria are owned by [`rules/testing.md`](../rules/testing.md) §4; 
 | MS11 | Infrastructure Observability (bonus) | The five panels of `observability.md` §5.3 show live data | Done (2026-12-19): merged into `main` after two review cycles (Codex and Gemini); every gate passes on the development VM; MS11-M1–M5 pass (`validation.md` §1.1) |
 | MS12 | Deep IPFS Integration (bonus) | DI1-DI5 pass, then Kubo spans join the application trace | Done (2026-12-21): merged into `main` after two review cycles (Codex and Gemini); every gate passes on the development VM; MS12-M1–M5 pass (`validation.md` §1.2); cause of the 4 discovery timeouts of 2026-12-20 not determined, risk accepted (§6, MS12-D3) |
 | MS13 | Performance Profiling (bonus) | PF1-PF6 pass | Merged into `main` (2026-12-23) after review; MS13-M1–M5 and PF1–PF6 pass (`validation.md` §1.3, §3); `make scan` passes on the merged tree (2026-12-28) |
-| MS14 | Pre-evaluation (TS8) | Fresh VM: TS8 and every included bonus pass on the submitted revision | In progress: MS14-C, candidate `d422cfd` (§6) |
+| MS14 | Pre-evaluation (TS8) | Fresh VM: TS8 and every included bonus pass on the submitted revision | In progress: MS14-C, candidate `ec71890` (§6) |
 
 MS2 notes (2026-12-12): Makefile, install and deploy scripts, namespaces with default-deny ingress,
 hosts entries, `make check`, the gate targets and `.claude/settings.json`; parts without inputs then reported NOT
@@ -484,11 +484,19 @@ internal errors after a successful run). Not applied:
 B8: the submission candidate was `ac27798` (human, 2026-12-28). `make lint` and `make test` pass on it. The other gates passed on the revisions just before it, which differ in documents, a dashboard description and
 one test, and run again in MS14-C.
 
-The candidate is now `d422cfd` (human, 2026-12-29); later commits change documents only. It adds `make browser` for Firefox and
+The candidate was `d422cfd` (human, 2026-12-29). It adds `make browser` for Firefox and
 Chrome: only `scripts/browser.sh`, `Makefile` and `README.md` differ in it, so the images and manifests are those of `ac27798`. No
 gate ran on it; `shellcheck` passes on the script. Checked by the agent on the development VM with both browsers headless: a C run,
 its local IPFS link, Grafana and an outside site open. Not checked: a school computer, and the dashboard panels in Firefox, where the
 WebSocket of Grafana does not connect.
+
+The candidate is now `ec71890` (human, 2026-12-30); later commits change documents only. It removes 14 decorative section
+dividers and 2 redundant or inaccurate comments in `scripts/check.sh`, `scripts/check-failures.sh`, `scripts/check/faults.sh`
+and `scripts/check/cluster.sh` (`AGENTS.md` §10), leaving images, manifests and application code identical to `ac27798`.
+Reviewed by Codex (diff: no issues) and Claude (consistency: no diff findings). Host checks pass (`bash -n`,
+`shellcheck -S error -x`, `git diff --check`, R8/F13/contrast checks); VM gates (`make lint`, `test`, `test-integration`,
+`scan`, `check`, `check-failures`) did not run on the WSL2 host (TS6 exception approved by the human, 2026-12-30) and run in
+MS14-C on a new VM.
 
 Next task: MS14-C on a new VM: `make` and `make check`, then the manual checks by the human.
 
