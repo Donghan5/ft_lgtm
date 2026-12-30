@@ -141,8 +141,6 @@ short_url_redirects() {
   [[ $answer == "302 $GATEWAY_URL/ipfs/$cid" ]] || { echo "      /s/$id -> $answer, want the CID $cid"; return 1; }
 }
 
-# --- TS16: Tempo, Mimir and Loki through the Grafana HTTP API, from a one-shot Job ---
-
 # Runs the smoke Job once and keeps its output lines as $work/telemetry.jsonl. Traces are searched from the start of
 # this check only, so an earlier run of the same fixture cannot stand in for this one. RESOLVED_SHORT_ID, when set, is
 # a short ID whose resolution trace and logs are queried too, under the short ID instead of a source hash.
@@ -341,8 +339,6 @@ resolution_is_traced() {
     and .attributes.result == "found")' >/dev/null &&
     jq -se --arg hash "$RESOLVED_SHORT_ID" "$SPAN_LOGS_MATCH" "$work/telemetry.jsonl" >/dev/null
 }
-
-# --- Infrastructure metrics (bonus, docs/milestones.md §5.3 DEC-10) ---
 
 # up = 1 for each of the three sources, and the newest sample of each is younger than INFRASTRUCTURE_MAX_AGE and, when
 # a Unix time is given, taken after it.

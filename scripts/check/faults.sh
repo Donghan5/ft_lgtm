@@ -26,8 +26,6 @@ undo_faults() {
   return "$status"
 }
 
-# --- Pods, containers and their processes on the VM ---
-
 running_pod() {
   kube -n app get pod -l "app=$1" --field-selector=status.phase=Running -o json |
     jq -er '[.items[] | select(.metadata.deletionTimestamp == null)] | first | .metadata.name // empty'
@@ -56,7 +54,6 @@ workspaces_of() {
   sudo find "/var/lib/kubelet/pods/$uid/volumes/kubernetes.io~empty-dir/tmp/workspaces" -mindepth 1 -maxdepth 1
 }
 
-# Waits up to $1 seconds for a command to succeed.
 eventually() {
   local deadline=$((SECONDS + $1))
   shift
@@ -65,8 +62,6 @@ eventually() {
     sleep 1
   done
 }
-
-# --- A run that is in progress when the fault comes ---
 
 # The time limit fixture keeps its slot, workspace and child process for 5 s.
 start_long_run() {
@@ -93,8 +88,6 @@ long_run_is_lost() {
   ! wait "$inflight"
 }
 
-# --- I3: Kubo accepts connections and never answers ---
-
 freeze_kubo() {
   local pod first
   pod=$(running_pod ipfs) && first=$(container_process "$pod") || return 1
@@ -120,8 +113,6 @@ kubo_frozen() {
   step "I3 restore: a new run is shared" run_returns kubo_resumed "$RUN_SUCCEEDS"
   step "I3 restore: its directory is on the gateway" gateway_holds_the_run kubo_resumed
 }
-
-# --- I4: the short URL store refuses writes ---
 
 # SQLite creates its rollback journal next to the database, so a write fails while the mapping file stays untouched.
 seal_short_url_store() {
@@ -158,8 +149,6 @@ short_url_store_sealed() {
   step "I4 restore: it redirects" short_url_redirects store_back
   step "I4: the backend did not restart" backend_is_unchanged "$pod" "$restarts"
 }
-
-# --- I5: one telemetry store stopped, the other two keep receiving ---
 
 # Without Tempo a run's trace ID is unknown, so its logs are found by source.hash.
 run_is_logged() {
@@ -207,8 +196,6 @@ telemetry_store_stopped() {
 mimir_stopped() { telemetry_store_stopped mimir; }
 loki_stopped() { telemetry_store_stopped loki; }
 tempo_stopped() { telemetry_store_stopped tempo; }
-
-# --- I1, I2: the backend ends while a run is in progress ---
 
 # The counters of a new backend process start from 0.
 backend_serves_again() {

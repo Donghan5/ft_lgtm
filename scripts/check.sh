@@ -46,8 +46,6 @@ resolves_to_ingress() {
   [[ $(getent ahostsv4 "$1" | awk 'NR == 1 {print $1}') == "$INGRESS_ADDRESS" ]]
 }
 
-# --- Backend smoke runs through the ingress (rules/testing.md §4, Backend and Security rows) ---
-
 # Runs a catalog example of the frontend and compares the response with every field of its expected result (TS26).
 readonly EXAMPLE_MATCHES='
   . as $response
@@ -182,8 +180,6 @@ dashboards_are_provisioned() {
     "$work/telemetry.jsonl" >/dev/null
 }
 
-# --- Infrastructure metrics (bonus, docs/milestones.md §5.3 DEC-02, DEC-10) ---
-
 # The metric names stored under source=infrastructure are exactly those of the Collector's allow-list.
 infrastructure_names_are_allowed() {
   local allowed
@@ -299,8 +295,6 @@ shared_again_under_a_new_url() {
     "$work/success.json" "$work/success_again.json" >/dev/null
 }
 
-# --- TS17-TS19: deny tests from one-shot probe pods, each paired with a positive control ---
-
 start_probe() {
   local name=$1 namespace=$2 labels=$3
   sed -e "s/PROBE_NAME/$name/" -e "s/PROBE_NAMESPACE/$namespace/" -e "s/PROBE_LABELS/ft-lgtm-probe: \"true\", $labels/" \
@@ -398,7 +392,6 @@ verification_peer_is_apart() {
   [[ $peers != *"$node"* ]]
 }
 
-# Arguments: namespace, probe pod, Service.
 probe_is_not_an_endpoint() {
   local namespace=$1 probe=$2 service=$3 address slices
   address=$(kube -n "$namespace" get pod "$probe" -o jsonpath='{.status.podIP}') || return 1

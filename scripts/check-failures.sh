@@ -25,8 +25,6 @@ stopped=
 trap 'trap "" HUP INT TERM; undo_faults; restore_stopped; delete_smoke_query; rm -rf "$work"' EXIT
 trap 'trap "" HUP INT TERM; exit 1' HUP INT TERM
 
-# --- Stopping and restoring a workload ---
-
 # The manifests declare one replica for each of them, so restoring means one replica.
 has_one_replica() {
   [[ $(kube -n "$1" get deployment "$2" -o jsonpath='{.spec.replicas}/{.status.readyReplicas}') == 1/1 ]]
@@ -64,8 +62,6 @@ restore_stopped() {
   echo "NOT RESTORED: run 'sudo k3s kubectl -n $namespace scale deployment/$deployment --replicas=1' in the VM" >&2
   return 1
 }
-
-# --- Runs and their signals ---
 
 # A fixture under a new name with a comment of its own, so its source.hash finds this run only.
 name_run() {
@@ -149,8 +145,6 @@ upload_failure_is_logged() {
     | any(.stream.event == "ipfs.upload" and (.stream.error_kind // "" | length > 0))
       and (tostring | (contains("hello from ft_lgtm") or contains("#include")) | not)' "$work/telemetry.jsonl" >/dev/null
 }
-
-# --- Scenarios ---
 
 kubo_stopped() {
   local before down
