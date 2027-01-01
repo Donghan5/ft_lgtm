@@ -22,7 +22,7 @@ Completion criteria are owned by [`rules/testing.md`](../rules/testing.md) §4; 
 | MS11 | Infrastructure Observability (bonus) | The five panels of `observability.md` §5.3 show live data | Done (2026-12-19): merged into `main` after two review cycles (Codex and Gemini); every gate passes on the development VM; MS11-M1–M5 pass (`validation.md` §1.1) |
 | MS12 | Deep IPFS Integration (bonus) | DI1-DI5 pass, then Kubo spans join the application trace | Done (2026-12-21): merged into `main` after two review cycles (Codex and Gemini); every gate passes on the development VM; MS12-M1–M5 pass (`validation.md` §1.2); cause of the 4 discovery timeouts of 2026-12-20 not determined, risk accepted (§6, MS12-D3) |
 | MS13 | Performance Profiling (bonus) | PF1-PF6 pass | Merged into `main` (2026-12-23) after review; MS13-M1–M5 and PF1–PF6 pass (`validation.md` §1.3, §3); `make scan` passes on the merged tree (2026-12-28) |
-| MS14 | Pre-evaluation (TS8) | Fresh VM: TS8 and every included bonus pass on the submitted revision | In progress: MS14-C, candidate `ec71890` (§6) |
+| MS14 | Pre-evaluation (TS8) | Fresh VM: TS8 and every included bonus pass on the submitted revision | In progress: MS14-C, candidate `ec71890`; every gate passes on a new VM on the school network (2027-01-01, §6) |
 
 MS2 notes (2026-12-12): Makefile, install and deploy scripts, namespaces with default-deny ingress,
 hosts entries, `make check`, the gate targets and `.claude/settings.json`; parts without inputs then reported NOT
@@ -498,7 +498,12 @@ Reviewed by Codex (diff: no issues) and Claude (consistency: no diff findings). 
 `scan`, `check`, `check-failures`) did not run on the WSL2 host (TS6 exception approved by the human, 2026-12-30) and run in
 MS14-C on a new VM.
 
-Next task: MS14-C on a new VM: `make` and `make check`, then the manual checks by the human.
+School network test complete (human, 2027-01-01): `f9c30b6`, which differs from `ec71890` in documents only, on a new VM of a
+school computer with its disk on `/goinfre`. `make`, `tools`, `lint`, `test`, `test-integration`, `scan`, `check` (155 checks)
+and `check-failures` (116 checks) exit 0 with 0 failures; every pod is Ready afterwards. This closes the TS6 exception of
+2026-12-30. Not covered: `make browser` on a school computer and the manual checklist (`validation.md` §1).
+
+Next task: MS14-C: the manual checks by the human; `make` and `make check` run again on the VM used for the evaluation.
 
 #### Speed of the telemetry and of the build (2026-12-28)
 
