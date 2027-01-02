@@ -7,7 +7,7 @@ import (
 )
 
 // patchedRuntimeVersion is the Wasmtime C API that backend/wasmtime-binding.sh installs. 51.0.0, which the published
-// binding embeds, has two critical sandbox escapes that govulncheck cannot see (poc/wasmtime-go/RESULTS.md §6).
+// binding embeds, has two critical sandbox escapes that govulncheck cannot see (docs/poc/wasmtime-go.md §6).
 const patchedRuntimeVersion = "51.0.1"
 
 func TestPatchedRuntimeIsLinked(t *testing.T) {

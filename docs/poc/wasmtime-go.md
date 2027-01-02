@@ -1,5 +1,8 @@
 # Wasmtime Go 바인딩 PoC 결과 (A8, A9, A10, R4)
 
+> PoC code and logs were removed after the implementation landed (TS22, 2027-01-02). Paths below refer to
+> `poc/wasmtime-go/` at commit `3121322`: `git show 3121322:poc/wasmtime-go/<file>`.
+
 2026-12-10. 프로젝트 VM(6 CPU, Linux 6.8), Go 1.27.5, `wasmtime-go` v51.0.0 + Wasmtime 51.0.1 라이브러리(§6), wasi-sdk 34.0.
 판정은 에이전트의 제안이다. A8, A9, A10은 사람이 승인해 `application.md`에 기록했고(A8·A9는 2026-12-11), R4는 `rules/clean-code.md`에 반영했다(2026-12-11).
 `docs/validation.md`는 사람이 기록한다.

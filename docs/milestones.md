@@ -65,7 +65,7 @@ Runtime dependencies and base images also need approval before use (`AGENTS.md` 
 |---|---|
 | The 45 s ingress timeout is deployed as the `app/backend` ServersTransport (checked 2026-12-14); the backend Service must carry its annotation (`infrastructure.md` §4.1) | MS7 |
 | Backend runtime image: the 7 fixable HIGH in `debian:trixie-20261123-slim` are fixed by upgrading only the affected packages in the runtime stage (2026-12-13, `infrastructure.md` §3.1); drop the upgrade when a newer base build is pinned. Manifest images name their registry (`docker.io/…`) for KSV-0125 | MS5 / MS7 |
-| Wasmtime must be pinned to 51.0.1: the bindings v51.0.0 ship two critical vulnerabilities (`poc/wasmtime-go/RESULTS.md` §6). Pinned by `backend/wasmtime-binding.sh`; `TestPatchedRuntimeIsLinked` checks the linked version | MS3 |
+| Wasmtime must be pinned to 51.0.1: the bindings v51.0.0 ship two critical vulnerabilities (`docs/poc/wasmtime-go.md` §6). Pinned by `backend/wasmtime-binding.sh`; `TestPatchedRuntimeIsLinked` checks the linked version | MS3 |
 | `LGTM_WORKSPACE_ROOT` must name a subdirectory of the workspace emptyDir, not its mount point: the backend refuses an existing root whose mode is not `0700`, and kubelet creates emptyDir mounts `0777` (`infrastructure.md` §5) | MS7 |
 | Frontend runtime image `nginx:1.30.9-alpine`: the 3 fixable HIGH (busybox) are fixed by upgrading only those packages in the runtime stage (2026-12-14, `infrastructure.md` §3.1); drop the upgrade when a newer stable base build is pinned | MS7 |
 | Public gateway: `make check` confirms the run's CID on `ipfs.lgtm.local`; resolution from another network is M2 | MS8 |
@@ -87,7 +87,8 @@ gateway addresses on their own rows (`DESIGN.md` §7).
 
 The Landlock PoC must not be run again (G2). PoC Ingresses use the product hostnames (`grafana.lgtm.local`,
 `ipfs.lgtm.local`); remove the PoC namespaces before product routes are deployed.
-Each PoC is deleted once its implementation lands (TS22); done 2026-12-15 except `poc/wasmtime-go/`.
+Each PoC is deleted once its implementation lands (TS22); done 2026-12-15, `poc/wasmtime-go/` on 2027-01-02
+(results: `docs/poc/wasmtime-go.md`).
 
 ## 4. MS8 plan
 
@@ -130,8 +131,8 @@ Decided with the plan (2026-12-16):
 - MS2, MS5, MS6 and MS7 close together with MS8, on the evidence of the same fresh-VM run.
 - The public gateway stays `ipfs.orbitor.dev`. Deleting the development VM needs a separate approval.
 
-Kept from 2026-12-15: the example selector (`DESIGN.md` §4) and `poc/wasmtime-go/` for the A9 re-tests; results of the
-removed PoCs are in `docs/poc/`.
+Kept from 2026-12-15: the example selector (`DESIGN.md` §4) and, until 2027-01-02, `poc/wasmtime-go/` for the A9
+re-tests; results of the removed PoCs are in `docs/poc/`.
 
 No run request is sent from a browser while `make check` or `make check-failures` runs: both compare exact counter changes.
 
@@ -502,6 +503,10 @@ School network test complete (human, 2027-01-01): `f9c30b6`, which differs from 
 school computer with its disk on `/goinfre`. `make`, `tools`, `lint`, `test`, `test-integration`, `scan`, `check` (155 checks)
 and `check-failures` (116 checks) exit 0 with 0 failures; every pod is Ready afterwards. This closes the TS6 exception of
 2026-12-30. Not covered: `make browser` on a school computer and the manual checklist (`validation.md` §1).
+
+PoC code removed (human, 2027-01-02): `poc/wasmtime-go/` is deleted and its results are in `docs/poc/wasmtime-go.md`. Three
+backend files change in the path of one comment each, so the candidate has to move from `ec71890` to a revision with this
+change. Committed before the gates on the human's instruction (TS6 exception, 2027-01-02); they have not run on it yet.
 
 Next task: MS14-C: the manual checks by the human; `make` and `make check` run again on the VM used for the evaluation.
 

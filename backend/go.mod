@@ -46,5 +46,5 @@ require (
 )
 
 // The published v51.0.0 bundles a Wasmtime with two critical sandbox escapes. wasmtime-binding.sh installs
-// the same binding with the patched 51.0.1 library here; without it the build fails (poc/wasmtime-go/RESULTS.md §6).
+// the same binding with the patched 51.0.1 library here; without it the build fails (docs/poc/wasmtime-go.md §6).
 replace github.com/bytecodealliance/wasmtime-go/v51 v51.0.0 => ./third_party/wasmtime-go

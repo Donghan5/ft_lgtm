@@ -1,6 +1,6 @@
 #!/bin/bash
 # Installs wasmtime-go v51.0.0 with its bundled Wasmtime library replaced by the patched 51.0.1 release
-# (GHSA-wpp4-fx5c-2pjv, GHSA-grwg-pjfq-cww7; poc/wasmtime-go/RESULTS.md 6). backend/go.mod replaces the module with
+# (GHSA-wpp4-fx5c-2pjv, GHSA-grwg-pjfq-cww7; docs/poc/wasmtime-go.md 6). backend/go.mod replaces the module with
 # this copy, so a build without it fails instead of linking the vulnerable library.
 set -euo pipefail
 

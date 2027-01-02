@@ -197,7 +197,7 @@ specifications, versions, security posture and the values of every open question
 dates in `docs/specifications/`.
 
 - **Claude (Claude Code)**: drafted specifications and rules from our decisions, ran isolated proofs of concept
-  (`poc/`), and implemented the backend, frontend, manifests, dashboards and scripts. It also ran lint, tests and
+  (results in `docs/poc/`), and implemented the backend, frontend, manifests, dashboards and scripts. It also ran lint, tests and
   scans.
 - **Codex and Gemini**: read-only reviewers. Codex reviewed diffs, and Gemini checked consistency across the
   repository (`agent-workflow.md`). Claude applied or rejected each finding with a recorded reason.
